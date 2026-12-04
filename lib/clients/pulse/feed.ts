@@ -110,18 +110,28 @@ export function parsePulseWireFeed(value: unknown, now = Math.floor(Date.now() /
   return parsePulseInput(value, now).wire;
 }
 
+export class PulseRequestError extends Error {
+  constructor(readonly kind: "timeout" | "server") {
+    super(kind === "timeout" ? "Pulse request timed out." : "Pulse feed is unavailable.");
+  }
+}
+
 export const PULSE_FEED_POLICY: FeedTransportPolicy = {
   maximumPayloadBytes: 8 * 1024 * 1024, fatalUtf8: true, requestTimeoutMs: 15000,
   fetchOptions: { cache: "no-store", redirect: "manual" },
   createPayloadTooLargeError: () => new Error("Pulse feed is too large."),
-  createTimeoutError: () => new Error("Pulse request timed out."),
+  createTimeoutError: () => new PulseRequestError("timeout"),
   payloadTooLargeCancelReason: "Pulse payload limit", timeoutCancelReason: "Pulse deadline",
 };
 // The compact accepted representation is smaller than the decoded chart model.
 const wireByFeed = new WeakMap<PulseFeed, string>();
 export async function fetchPulseFeed() {
   return withFeedRequest("/api/pulse-data", PULSE_FEED_POLICY, async (r, context) => {
-    if (!r.ok) { await r.body?.cancel(); throw new Error("Pulse feed is unavailable."); }
+    if (!r.ok) {
+      await r.body?.cancel();
+      if (r.status >= 500) throw new PulseRequestError("server");
+      throw new Error("Pulse feed is unavailable.");
+    }
     const { feed, wire } = parsePulseInput(await readBoundedJson(r, context, PULSE_FEED_POLICY), Math.floor(Date.now() / 1000));
     wireByFeed.set(feed, JSON.stringify(wire));
     return feed;

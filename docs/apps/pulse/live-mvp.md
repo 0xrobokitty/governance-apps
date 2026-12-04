@@ -138,8 +138,14 @@ Harvest fees, governance turnout, combined yLocker staking flows, and Plausible 
 
 The parser rejects malformed observations, duplicates, fixture mode, and future publications.
 The reader rejects older or conflicting publications.
-A failed refresh retains the last accepted data and shows an error.
+On first load, a request timeout or HTTP 5xx triggers one retry after one second.
+If the request still fails, the page shows “Couldn’t load Pulse” and a “Try again” button.
+A failed refresh keeps the last verified charts and their collection time visible.
 A feed older than one hour shows a stale warning.
+
+For a proxy failure, find the request in the governance-apps Worker logs by its Cloudflare Ray ID.
+The “Pulse feed request failed” entry includes the failure stage, elapsed time, and timeout flag.
+If the upstream sent headers, the entry also includes its HTTP status and time to headers.
 
 Unit tests use a recorded live feed.
 Browser tests cover range controls, cards, mobile overflow, errors, and unavailable data.

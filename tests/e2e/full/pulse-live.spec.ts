@@ -50,11 +50,40 @@ test("Pulse live feed uses nine cards, real observations and visible gaps", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
-test("Pulse does not replace failed live data with illustrative metrics", async ({ page }) => {
-  await page.route("**/api/pulse-data", route => route.fulfill({status:503,json:{error:"unavailable"}}));
+test("Pulse retries a first-load 502 and retains the verified charts on a failed refresh", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/api/pulse-data", route => {
+    requests++;
+    return requests === 2 ? route.fulfill({ json: fixture }) : route.fulfill({ status: 502 });
+  });
   await page.goto("/pulse");
-  await expect(page.getByText(/Pulse is not available yet/)).toBeVisible();
-  await expect(page.getByTestId("pulse-live-card")).toHaveCount(0);
+  const cards = page.getByTestId("pulse-live-card");
+  await expect(cards).toHaveCount(10);
+  expect(requests).toBe(2);
+  const collected = page.getByText(/^Feed collected /);
+  const timestamp = await collected.innerText();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("Refresh failed. Showing the last verified observations.")).toBeVisible();
+  await expect(cards).toHaveCount(10);
+  await expect(collected).toHaveText(timestamp);
+  expect(requests).toBe(3);
+});
+
+test("Pulse shows one first-load error and supports a manual retry", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/api/pulse-data", route => {
+    requests++;
+    return requests <= 2 ? route.fulfill({ status: 503 }) : route.fulfill({ json: fixture });
+  });
+  await page.goto("/pulse");
+  const dashboard = page.getByRole("region", { name: "Pulse dashboard" });
+  await expect(dashboard.getByRole("status")).toHaveText("Couldn’t load Pulse.");
+  await expect(dashboard.getByText(/Loading the Pulse feed/)).toHaveCount(0);
+  await expect(dashboard.getByTestId("pulse-live-card")).toHaveCount(0);
+  expect(requests).toBe(2);
+  await dashboard.getByRole("button", { name: "Try again" }).click();
+  await expect(dashboard.getByTestId("pulse-live-card")).toHaveCount(10);
+  expect(requests).toBe(3);
 });
 
 test("Pulse global overview keeps chain and price detail inside compact cards",async({page},testInfo)=>{
