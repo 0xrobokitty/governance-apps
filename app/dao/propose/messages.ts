@@ -204,6 +204,7 @@ export const daoProposeCopy = {
     safeHash: "Wallet submission hash",
     safePendingBody: "The Safe proposal is saved. Its hash is not a confirmed DAO action. Check execution without submitting another proposal.",
     viewSafe: "Check in Safe",
+    recoveryFailed: "The wallet submission could not be verified. Check your wallet and try again.",
     submissionUnknown: "The wallet submission is unresolved. Recover its transaction or Safe proposal hash before submitting again.",
     recoverHash: "Transaction or Safe proposal hash from your wallet",
       executionHash: "Execution transaction hash (optional)",
