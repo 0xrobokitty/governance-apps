@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { parseRecoveryFeed, referenceSchema, uint } from "@/lib/clients/yeth/recovery/feed-schema";
 import { recoverySourceUrl, fetchRecoveryEnvelope } from "@/lib/clients/yeth/recovery/feed-server";
-import { buildRecoverySnapshot } from "@/lib/clients/yeth/recovery/feed-adapter";
+import { buildRecoverySnapshot, createRecoverySnapshotBuilder } from "@/lib/clients/yeth/recovery/feed-adapter";
 import { recoveryChoices, recoveryTarget } from "@/lib/clients/yeth/recovery/decisions";
 import { recoveryFunding, exitedClaims, holderDistribution, poolProgress } from "@/lib/clients/yeth/recovery/journey";
 import { recoveryProjectionYears, WAD } from "@/lib/clients/yeth/recovery/model";
@@ -64,6 +64,23 @@ function chain() {
 const snapshot = () => buildRecoverySnapshot(parseRecoveryFeed(fixture(), NOW), { now: NOW, address: ADDRESS, chain: chain() });
 
 describe("live recovery accounting", () => {
+  it("reuses history while time, wallet and transaction eligibility change", () => {
+    const data = parseRecoveryFeed(fixture(), NOW);
+    const build = createRecoverySnapshotBuilder(data);
+    const initial = build({ now: NOW, address: ADDRESS, chain: chain() });
+    const later = { now: NOW + 61, address: ADDRESS, chain: chain() };
+    const stale = build(later);
+    expect(stale).toEqual(buildRecoverySnapshot(data, later));
+    expect(initial.live?.chainFresh).toBe(true);
+    expect(stale.live?.chainFresh).toBe(false);
+    expect(stale.progressHistory).toBe(initial.progressHistory);
+    expect(stale.holders).toBe(initial.holders);
+    expect(stale.auctionHistory).toBe(initial.auctionHistory);
+    expect(stale.live?.ppsHistory).toBe(initial.live?.ppsHistory);
+    expect(build({ now: NOW }).shares).toBe(0n);
+    expect(createRecoverySnapshotBuilder(structuredClone(data))(later).progressHistory).not.toBe(initial.progressHistory);
+  });
+
   it("uses remaining represented principal and never treats wallet WETH as paid recovery", () => {
     const s = snapshot();
     expect(s.originalClaimEth).toBe(400n * WAD);

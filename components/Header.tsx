@@ -29,16 +29,8 @@ export function Header() {
   const segment = segments?.[0] ?? null;
   const isReadOnlyPulse = segment === "pulse" || pathname === "/pulse";
   const hostname = useHostname();
-  const clock = useEpochClock({ tickMs: 1000 });
-  const preferMocks =
-    process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
-    process.env.NEXT_PUBLIC_E2E === "true";
   const appKey = resolveHeaderAppKey(pathname, segment, hostname);
   const shouldShowEpochPill = appKey === "styfi" || appKey === "veyfi";
-  const { isLoading: isGlobalLoading } = useGlobalData(
-    shouldShowEpochPill && !preferMocks
-  );
-  const { publicClient } = useProtocol();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const daoRuntime = useDaoMockRuntime(
@@ -63,8 +55,6 @@ export function Header() {
   const primaryNav = hostname
     ? resolveHeaderPrimaryNav(pathname, segment, hostname)
     : { label: null, path: "/" };
-  const showEpochPill =
-    shouldShowEpochPill && (!!publicClient || !isGlobalLoading);
   const governanceLink =
     appKey === "styfi" && isDaoEnabled()
       ? {
@@ -99,11 +89,7 @@ export function Header() {
           <div className="flex items-center gap-2">
             {shouldShowEpochPill ? (
               <div className="hidden sm:block">
-                {showEpochPill ? (
-                  <EpochCountdownBadge epoch={clock.epochInfo} now={clock.now} />
-                ) : (
-                  <Skeleton className="h-7 w-36" />
-                )}
+                <HeaderEpochClock />
               </div>
             ) : null}
             <div className="hidden items-center gap-2 md:flex">
@@ -133,6 +119,19 @@ export function Header() {
       />
     </>
   );
+}
+
+function HeaderEpochClock() {
+  const clock = useEpochClock({ tickMs: 1000 });
+  const preferMocks =
+    process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
+    process.env.NEXT_PUBLIC_E2E === "true";
+  const { isLoading: isGlobalLoading } = useGlobalData(
+    !preferMocks
+  );
+  const { publicClient } = useProtocol();
+  if (!publicClient && isGlobalLoading) return <Skeleton className="h-7 w-36" />;
+  return <EpochCountdownBadge epoch={clock.epochInfo} now={clock.now} />;
 }
 
 function EpochCountdownBadge({

@@ -15,6 +15,8 @@ const { rpcClient, state } = vi.hoisted(() => {
   return {
     rpcClient,
     state: {
+      app: "ybc",
+      yethQuery: vi.fn(),
       rpc: rpcClient,
       wallet: null as { chain: { id: number } } | null,
       globalData: null as GlobalData | null,
@@ -30,12 +32,12 @@ vi.mock("wagmi", async (importOriginal) => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ybc",
-  useSelectedLayoutSegments: () => ["ybc"],
+  usePathname: () => "/" + state.app,
+  useSelectedLayoutSegments: () => [state.app],
 }));
 
 vi.mock("@/lib/hooks/useHostname", () => ({
-  useHostname: () => "ybc.yearn.fi",
+  useHostname: () => state.app + ".yearn.fi",
 }));
 
 vi.mock("@/lib/hooks/useGlobalData", () => ({
@@ -43,7 +45,7 @@ vi.mock("@/lib/hooks/useGlobalData", () => ({
 }));
 
 vi.mock("@/lib/hooks/useYethGlobalData", () => ({
-  useYethGlobalData: () => ({ data: state.yethGlobalData }),
+  useYethGlobalData: (enabled: boolean) => { state.yethQuery(enabled); return { data: state.yethGlobalData }; },
 }));
 
 vi.mock("@/components/TestBridgeListener", () => ({
@@ -103,6 +105,7 @@ describe("ProtocolProvider client lifetime", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "false");
     vi.stubEnv("NEXT_PUBLIC_E2E", "false");
+    state.app = "ybc";
     state.rpc = rpcClient;
     state.wallet = { chain: { id: 1 } };
     state.globalData = null;
@@ -117,6 +120,17 @@ describe("ProtocolProvider client lifetime", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+  });
+
+  it("polls the legacy yETH feed only on the legacy page", async () => {
+    state.app = "yeth";
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_YETH", "true");
+    vi.stubEnv("NEXT_PUBLIC_YETH_RECOVERY_LIVE", "true");
+    const { rerender } = await renderProtocol();
+    expect(state.yethQuery).toHaveBeenLastCalledWith(false);
+    vi.stubEnv("NEXT_PUBLIC_YETH_RECOVERY_LIVE", "false");
+    rerender();
+    expect(state.yethQuery).toHaveBeenLastCalledWith(true);
   });
 
   it("keeps a mainnet read client for disconnected and wrong-chain viewers", async () => {
