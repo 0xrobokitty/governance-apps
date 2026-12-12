@@ -34,7 +34,7 @@ export function CrossAppNudge({
         {nudge && (
           <Banner
             variant="brand"
-            className="relative animate-in slide-in-from-top-2 duration-500 pr-12"
+            className="relative motion-safe:animate-[slide-down_500ms] pr-12"
           >
             <button
               type="button"

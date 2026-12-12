@@ -20,7 +20,7 @@ export function TrustFooter({ global }: { global: YethGlobalState }) {
         <IconChevron className="w-4 h-4 transition-transform group-open:rotate-180" />
       </summary>
 
-      <div className="pb-8 space-y-6 text-sm text-text-secondary animate-in slide-in-from-top-2">
+      <div className="pb-8 space-y-6 text-sm text-text-secondary motion-safe:animate-[slide-down_150ms]">
         <section className="space-y-2">
           <h3 className="font-bold text-text-primary">Contracts</h3>
           <ul className="w-full space-y-2 text-sm text-text-secondary">

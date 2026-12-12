@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@plugin "tailwindcss-animate";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -64,6 +63,26 @@
   --color-text-main: var(--color-text-primary);
 
   --radius-box: 0.5rem; /* 8px */
+}
+
+/* Only applied through motion-safe utilities. */
+@keyframes slide-down {
+  from { transform: translateY(-0.5rem); }
+}
+@keyframes slide-up {
+  from { transform: translateY(1.25rem); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(1rem); }
+}
+@keyframes hint-in {
+  from { opacity: 0; transform: translateY(-0.25rem); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes zoom-in {
+  from { transform: scale(0.95); }
 }
 
 @layer base {

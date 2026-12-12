@@ -14,7 +14,7 @@ export function ContractsFooter({ contracts }: { contracts: ContractItem[] }) {
         <IconChevron className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
 
-      <div className="animate-in slide-in-from-top-2 pb-8">
+      <div className="motion-safe:animate-[slide-down_150ms] pb-8">
         <ul className="mx-auto max-w-sm space-y-2 text-sm text-text-secondary">
           {contracts.map((contract) => (
             <li

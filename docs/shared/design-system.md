@@ -223,9 +223,7 @@ We maintain a "Kitchen Sink" page to audit components without needing to connect
 
 ## 7. Animation & Motion
 
-We use `tailwindcss-animate` for declarative, hardware-accelerated transitions.
-
-- **Entrance Standard:** `duration-700` with `ease-out`.
-- **Direction:** "Drawer" content slides **down** (`slide-in-from-top-4`) to mimic physical expansion.
-- **Stagger:** Sequential elements use `delay-150`.
-- **Beacon:** Important, unselected recommendations may use `animate-pulse` subtly.
+Use the entrance keyframes in `app/globals.css` through Tailwind’s `motion-safe:` variant.
+For example, contract details use `motion-safe:animate-[slide-down_150ms]`.
+The mobile menu enters from below. Modal backdrops fade in while the dialog scales up.
+With reduced motion enabled, these surfaces appear immediately.
