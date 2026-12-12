@@ -93,6 +93,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # Playwright 1.57's browser downloader can stall under Node 26.
+      # Use Node 24 only for that CLI. Builds and tests use the project runtime.
+      - name: Set up the browser installer runtime
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.1"
+
+      - name: Save browser installer path
+        run: echo "INSTALLER_NODE=$(command -v node)" >> "$GITHUB_ENV"
+
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -115,7 +125,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: node_modules/.bin/playwright install --only-shell chromium
+        run: '"$INSTALLER_NODE" node_modules/playwright/cli.js install --only-shell chromium'
 
       - name: Check production DAO routes with a local upstream
         env:
