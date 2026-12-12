@@ -1,7 +1,7 @@
 import { DAO_FEED_MAX_PROPOSALS } from "@/lib/schemas/dao-feed";
 import { z } from "@/lib/schemas/zod";
 import { DAO_FEED_STALE_SECONDS } from "./feed";
-import type { DaoSnapshot } from "./types";
+import type { DaoProposal, DaoSnapshot } from "./types";
 
 const time = z.number().int().nonnegative();
 export const DaoNoticePeriodsSchema = z.object({
@@ -23,7 +23,14 @@ export type DaoVotingNotice = {
   periodKeys: string[];
 };
 
-export function projectDaoVotingPeriods(snapshot: DaoSnapshot) {
+export type DaoVotingSnapshot = Pick<DaoSnapshot, "generatedAt" | "chainId"> & {
+  canonicalBlock: Pick<DaoSnapshot["canonicalBlock"], "timestamp">;
+  contracts: Pick<DaoSnapshot["contracts"][number], "votingAddress">[];
+  proposals: (Pick<DaoProposal, "protocolStatus" | "retracted" | "flagged" | "vetoed" | "executed" |
+    "voteStartsAt" | "voteEndsAt"> & { ref: Pick<DaoProposal["ref"], "chainId" | "votingAddress"> })[];
+};
+
+export function projectDaoVotingPeriods(snapshot: DaoVotingSnapshot) {
   const periods = new Map<string, DaoNoticePeriods["periods"][number]>();
   const contracts = new Set(snapshot.contracts.map(contract => contract.votingAddress.toLowerCase()));
   for (const proposal of snapshot.proposals) {

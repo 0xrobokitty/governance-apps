@@ -3,6 +3,8 @@ import saved from "@/docs/apps/dao/examples/feed-v2/dao-feed-v2.example.json";
 import { DaoFeedReader, fetchDaoFeed, DAO_FEED_REQUEST_TIMEOUT_MS } from "@/lib/clients/dao/feed";
 import { parseDaoFeed, DAO_FEED_MAX_PAYLOAD_BYTES } from "@/lib/schemas/dao-feed";
 import { V2_DEPLOYMENTS, v2Hash } from "../../../fixtures/dao-feed-v2";
+import { adaptDaoFeed, adaptDaoVotingFeed } from "@/lib/clients/dao/feed-adapter";
+import { projectDaoVotingPeriods } from "@/lib/clients/dao/voting-notice";
 import { GET, HEAD } from "@/app/api/dao-data/route";
 
 const apiRequest = new Request("https://app.example/api/dao-data");
@@ -117,6 +119,15 @@ describe("DAO real transport and snapshot retention", () => {
     await expect(fetchDaoFeed()).rejects.toMatchObject({ kind });
   });
 
+  it("keeps notice timing and deployment checks for non-voting history", () => {
+    const wire = parseDaoFeed(structuredClone(saved));
+    const inactive = wire.proposals.find(p => p.status !== "VOTING")!;
+    inactive.epoch = "999999999999999999";
+    expect(() => adaptDaoVotingFeed(wire, V2_DEPLOYMENTS)).toThrow(/timing/);
+    const late = [{ ...V2_DEPLOYMENTS[0], deploymentBlock: wire.block.number }];
+    expect(() => adaptDaoVotingFeed(wire, late)).toThrow(/precedes deployment/);
+  });
+
   it("serves voting periods from a configured deployment without proposal bodies", async () => {
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DAO", "true");
     vi.stubEnv("DAO_DATA_URL", "https://operator.example/dao.json");
@@ -126,7 +137,7 @@ describe("DAO real transport and snapshot retention", () => {
     const response = await GET(request);
     expect(response.status).toBe(200);
     const view = await response.json() as { periods: { count: number }[] };
-    expect(view).toMatchObject({ generatedAt: saved.observedAt, blockTimestamp: saved.block.timestamp });
+    expect(view).toEqual(projectDaoVotingPeriods(adaptDaoFeed(parseDaoFeed(saved), V2_DEPLOYMENTS)));
     expect(view.periods.reduce((sum, p) => sum + p.count, 0)).toBe(saved.proposals.filter(p => p.status === "VOTING").length);
     expect(view).not.toHaveProperty("proposals");
     vi.stubEnv("NEXT_PUBLIC_DAO_DEPLOYMENTS", "[]");
