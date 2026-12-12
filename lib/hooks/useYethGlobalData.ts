@@ -9,6 +9,7 @@ export function useYethGlobalData(enabled = true) {
     queryFn: fetchYethGlobalData,
     staleTime: 60_000,
     refetchInterval: 60_000,
+    retry: false,
     enabled,
   });
 }

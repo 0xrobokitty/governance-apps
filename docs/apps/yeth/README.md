@@ -70,3 +70,7 @@ See the runbook for receipt verification, pending actions, and fork acceptance c
 The shared transaction writer retains unresolved Safe submissions across reloads.
 The wallet status panel checks execution without sending another transaction.
 See [Safe transaction tracking](../../shared/frontend-architecture.md#safe-transaction-tracking) for receipt checks and recovery limits.
+
+## Refresh failures
+
+The legacy recovery page keeps the previous global data in its query cache when a refresh fails. The notice shows the publication time and a retry control. A first-load failure has no previous timestamp. The live recovery feed is separate.

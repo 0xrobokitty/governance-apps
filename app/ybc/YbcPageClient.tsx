@@ -95,14 +95,12 @@ export function YbcPageClient({
   );
   const {
     data,
-    error,
     isError,
     isLoading,
     isRefreshing,
     lastUpdatedAt,
     readStatus,
     refetch,
-    warning,
   } = ybcState;
   const createProposal =
     ybcState.backend === "feed"
@@ -148,7 +146,6 @@ export function YbcPageClient({
   if (isError) {
     return (
       <YbcPageErrorState
-        errorMessage={error instanceof Error ? error.message : null}
         isRetrying={isRefreshing}
         onRetry={() => {
           void refetch();
@@ -191,7 +188,7 @@ export function YbcPageClient({
           void refetch();
         }}
         readStatus={readStatus}
-        warningMessage={warning?.message ?? null}
+        warningMessage={readStatus === "stale" ? copy.page.staleBody : null}
       />
       {ybcUsesMockBackend ? <MockControls /> : null}
     </>
@@ -484,11 +481,9 @@ function scrollToHashTarget(id: string) {
 }
 
 export function YbcPageErrorState({
-  errorMessage,
   isRetrying = false,
   onRetry,
 }: {
-  errorMessage?: string | null;
   isRetrying?: boolean;
   onRetry?: () => void;
 }) {
@@ -504,11 +499,6 @@ export function YbcPageErrorState({
             <p className="max-w-2xl text-sm leading-6 text-text-secondary">
               {copy.page.errorBody}
             </p>
-            {errorMessage ? (
-              <p className="font-number text-xs text-text-tertiary">
-                {errorMessage}
-              </p>
-            ) : null}
           </div>
           {onRetry ? (
             <div>

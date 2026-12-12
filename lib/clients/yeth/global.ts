@@ -7,7 +7,6 @@ import {
 
 const YETH_GLOBAL_DATA_URL = process.env.NEXT_PUBLIC_YETH_GLOBAL_DATA_URL;
 const YETH_GLOBAL_DATA_PROXY_URL = "/api/yeth-global-data";
-let lastValidYethGlobalData: YethGlobalData | null = null;
 
 function isBrowserRuntime() {
   return typeof window !== "undefined";
@@ -50,9 +49,8 @@ export async function fetchYethGlobalData(): Promise<YethGlobalData | null> {
     url,
     isBrowserRuntime() ? "same-origin proxy" : "direct"
   );
-  if (data) {
-    lastValidYethGlobalData = data;
-    return data;
-  }
-  return lastValidYethGlobalData;
+  // The query owns the last valid value and its update time. Rejecting a
+  // refresh keeps that value visible without reporting a new publication.
+  if (!data) throw new Error("Unable to refresh yETH global data.");
+  return data;
 }
