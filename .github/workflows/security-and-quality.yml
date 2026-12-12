@@ -83,3 +83,57 @@ jobs:
 
       - name: Validate Worker Runtime
         run: npm run validate:worker-runtime -- wrangler.jsonc
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+          check-latest: true
+          cache: "npm"
+
+      - name: Setup npm
+        env:
+          npm_config_min_release_age: "0"
+        run: npm install --global npm@11.14.0
+
+      - name: Validate Dependency Policy
+        run: npm run validate:deps
+
+      - name: Configure npm Install Policy
+        run: node ./scripts/configure-npm-install-policy.mjs >> "$GITHUB_ENV"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: node_modules/.bin/playwright install --with-deps --only-shell chromium
+
+      - name: Check production DAO routes with a local upstream
+        env:
+          NEXT_PUBLIC_WC_PROJECT_ID: "ci-placeholder"
+          NEXT_PUBLIC_GLOBAL_DATA_URL: "https://example.invalid/global-data.json"
+          NEXT_PUBLIC_RPC_URLS: "https://example.invalid/rpc"
+        run: npm run test:e2e:dao-feed -- endpoint.spec.ts production-hosts.spec.ts
+
+      - name: Exercise enabled applications with deterministic fixtures
+        env:
+          NEXT_PUBLIC_RUNTIME_MODE: "development"
+          NEXT_PUBLIC_USE_MOCKS: "true"
+          NEXT_PUBLIC_E2E: "true"
+          NEXT_PUBLIC_YETH_RECOVERY_PREVIEW: "true"
+          NEXT_PUBLIC_RPC_URLS: "http://127.0.0.1:8546"
+          E2E_PORT: "3375"
+          E2E_BASE_URL: "http://127.0.0.1:3375"
+          E2E_WEB_SERVER_COMMAND: "npm run start -- --hostname 127.0.0.1 --port 3375"
+        run: |
+          npm run build
+          node_modules/.bin/playwright test --workers=2 --project=smoke --project=full --grep @enabled-apps

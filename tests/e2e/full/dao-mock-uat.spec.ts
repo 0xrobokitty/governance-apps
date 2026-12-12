@@ -196,7 +196,7 @@ test("keeps the deterministic account presentation consistent across shared and 
   ).toHaveCount(0);
 });
 
-test("synchronizes read-only E2E wallet truth for connected, disconnected, and wrong-network states", async ({
+test("synchronizes read-only E2E wallet truth for connected, disconnected, and wrong-network states", { tag: "@enabled-apps" }, async ({
   page,
 }) => {
   await page.goto("/dao");
