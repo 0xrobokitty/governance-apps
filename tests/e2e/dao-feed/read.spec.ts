@@ -31,15 +31,22 @@ test("renders saved V2 through real routes without wallet RPC or mocks", async (
   await zero.click();
   await expect(page.getByRole("heading", { name: "Proposal content" })).toBeVisible();
   await expect(page.getByText(/Connect.*wallet.*(vote|eligibility|participate)/i).first()).toBeVisible();
+  const lifecycle = page.locator("#dao-proposal-lifecycle > details > summary");
+  const openLifecycle = async () => {
+    await page.getByRole("tab", { name: "Details", exact: true }).click();
+    await lifecycle.click();
+  };
+  await openLifecycle();
   await expect(page.getByText("Vote account", { exact: true }).first()).toBeVisible();
 
+  await lifecycle.click();
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }, { width: 1280, height: 600 }]) {
     await page.setViewportSize(viewport);
     const technical = page.locator("summary").filter({ hasText: "Technical details" });
     await technical.focus();
     await page.keyboard.press("Enter");
     await expect(technical.locator("..")).toHaveAttribute("open", "");
-    await expect(page.getByText("0xdeadbeef", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("#dao-proposal-technical").getByText(saved.proposals[0].scriptBytes!, { exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: captureDirectory + "/detail-" + viewport.width + "x" + viewport.height + ".png", fullPage: true });
@@ -48,24 +55,32 @@ test("renders saved V2 through real routes without wallet RPC or mocks", async (
     await page.screenshot({ path: captureDirectory + "/technical-" + viewport.width + "x" + viewport.height + ".png" });
     await technical.press("Enter");
   }
+  await page.getByRole("tab", { name: "Proposal", exact: true }).click();
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   failed = true;
-  await page.getByRole("button", { name: "Retry" }).first().click();
+  await refresh.click();
   await expect(page.getByText(/last.*valid|last.*good/i).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Proposal content" })).toBeVisible();
   failureStatus = 409;
-  await page.getByRole("button", { name: "Retry" }).first().click();
-  await expect(page.getByText(/feed version is incompatible/)).toBeVisible();
+  const incompatible = page.waitForResponse(r => r.url().endsWith("/api/dao-data") && r.status() === 409);
+  await refresh.click();
+  await incompatible;
+  await expect(page.getByRole("alert").filter({ hasText: "Showing the last valid snapshot" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Proposal content" })).toBeVisible();
   failed = false;
 
   await page.goto("/dao/proposals/9?chain=1&voting=0x1111111111111111111111111111111111111111");
   await expect(page.getByTestId("dao-approved-signal")).toBeVisible();
+  await openLifecycle();
+  await expect(page.getByRole("heading", { name: "Recorded events" })).toBeVisible();
   // Protocol EXECUTED remains visible as an observed status; it creates no event/action.
   await expect(page.getByRole("heading", { name: "Recorded events" }).locator("..").getByText(/^Executed/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Execute proposal", exact: true })).toHaveCount(0);
   await page.goto("/dao/proposals/7?chain=1&voting=0x1111111111111111111111111111111111111111");
+  await openLifecycle();
   await expect(page.getByText("This proposal is retracted and vetoed. Voting and execution are blocked.")).toBeVisible();
   await page.goto("/dao/proposals/8?chain=1&voting=0x1111111111111111111111111111111111111111");
+  await openLifecycle();
   await expect(page.getByText(/Participation voting remains available/)).toBeVisible();
   await page.goto("/dao/proposals/16?chain=1&voting=0x1111111111111111111111111111111111111111");
   await expect(page.getByText("Immutable content could not be retrieved").first()).toBeVisible();
@@ -75,7 +90,6 @@ test("renders saved V2 through real routes without wallet RPC or mocks", async (
 
   response = { ...saved, proposals: [], deployments: saved.deployments.map(d => ({ ...d, proposalCount: "0" })), observedAt: saved.observedAt + 1 };
   await page.goto("/dao");
-  await page.getByRole("button", { name: "Retry" }).first().click();
   await expect(page.getByRole("heading", { name: "No proposals yet" })).toBeVisible();
   expect(rpcRequests).toEqual([]);
   expect(pageErrors).toEqual([]);
