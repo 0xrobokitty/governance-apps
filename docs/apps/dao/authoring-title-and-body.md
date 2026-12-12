@@ -45,3 +45,7 @@ No transaction pipeline, hosting configuration, or deployment flag changes are r
 Authoring setup can repeat once if a development reload destroys the page during fixture setup.
 Other errors fail immediately. Review, publication, and transaction actions never repeat automatically.
 Progress-state checks pause the browser clock before publication and advance each step explicitly.
+
+## Publication and recovery
+
+Editing replaces the review and clears consent until publication begins. A published review stays locked to its bytes. Receipt recovery and indexing reuse the recorded transaction. Repeating a recovery request while the first is pending has no effect. If a wallet submission is unresolved, a failed lookup keeps creation blocked until the author resolves the original intent.
