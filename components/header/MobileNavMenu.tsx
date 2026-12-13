@@ -201,7 +201,7 @@ export function MobileNavMenu({
     <div
       ref={dialogRef}
       data-testid="mobile-navigation-dialog"
-      className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-app text-text-primary animate-in fade-in slide-in-from-bottom-4 duration-300 motion-reduce:animate-none motion-reduce:transition-none md:hidden"
+      className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-app text-text-primary motion-safe:animate-[menu-in_300ms] motion-reduce:transition-none md:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"

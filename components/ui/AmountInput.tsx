@@ -94,7 +94,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
         <div className="mt-2 flex justify-between text-xs min-h-[1.25em]">
           <div className="flex-1">
             {error ? (
-              <span className="text-red-500 font-medium animate-in fade-in slide-in-from-top-1">
+              <span className="text-red-500 font-medium motion-safe:animate-[hint-in_150ms]">
                 {error}
               </span>
             ) : (

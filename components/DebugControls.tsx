@@ -157,7 +157,7 @@ export function DebugControls({
   }
 
   return (
-    <div className="fixed bottom-3 left-1/2 z-50 flex max-h-[min(82vh,44rem)] w-[min(calc(100vw-1.5rem),42rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-xl animate-in slide-in-from-bottom-5 motion-reduce:animate-none sm:bottom-4">
+    <div className="fixed bottom-3 left-1/2 z-50 flex max-h-[min(82vh,44rem)] w-[min(calc(100vw-1.5rem),42rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-xl motion-safe:animate-[slide-up_150ms] sm:bottom-4">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h4 className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
           Debug Controls
