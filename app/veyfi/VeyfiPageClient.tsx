@@ -32,7 +32,7 @@ export function VeyfiPageClient({ hostname }: VeyfiPageClientProps) {
     const search = new URLSearchParams(window.location.search);
     const action = search.get("action");
     const focus = search.get("focus");
-    const hash = window.location.hash.replace(/^#/, "");
+    const hash = window.location.hash.slice(1);
     const targetId =
       hash ||
       (action === "migration"

@@ -28,6 +28,9 @@ import type {
   UnixTimestampSeconds,
   UsdDecimalString,
 } from "./types";
+import { CANONICAL_UINT_PATTERN, TRAILING_ZEROS_PATTERN } from "@/lib/patterns";
+
+const DECIMAL_PARTS_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/;
 
 export type TeamsScenarioCatalogEntry = {
   id: TeamsMockScenarioId;
@@ -378,7 +381,7 @@ export function isPositiveRawTokenAmount(
 ): boolean {
   return (
     typeof value === "string" &&
-    /^(0|[1-9]\d*)$/.test(value) &&
+    CANONICAL_UINT_PATTERN.test(value) &&
     BigInt(value) > 0n
   );
 }
@@ -977,7 +980,7 @@ type ParsedDecimal = {
 };
 
 function parseSignedDecimal(value: string): ParsedDecimal | null {
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+  const match = DECIMAL_PARTS_PATTERN.exec(value.trim());
   if (!match) return null;
 
   const fraction = match[3] ?? "";
@@ -1020,7 +1023,7 @@ function scaledBigIntToDecimalString(
 
   const padded = absolute.toString().padStart(scale + 1, "0");
   const whole = padded.slice(0, -scale) || "0";
-  const fraction = padded.slice(-scale).replace(/0+$/, "");
+  const fraction = padded.slice(-scale).replace(TRAILING_ZEROS_PATTERN, "");
   const normalized = fraction ? `${whole}.${fraction}` : whole;
   return `${negative && absolute > 0n ? "-" : ""}${normalized}`;
 }

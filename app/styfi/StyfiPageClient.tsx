@@ -130,7 +130,7 @@ function StyfiPageShell({ hostname }: StyfiPageClientProps) {
 
     const search = new URLSearchParams(window.location.search);
     const focus = search.get("focus");
-    const hash = window.location.hash.replace(/^#/, "");
+    const hash = window.location.hash.slice(1);
     const targetId =
       hash ||
       (focus === "rewards"

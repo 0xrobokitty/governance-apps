@@ -116,6 +116,7 @@ The list card footer shows compact snapshot freshness, such as `Snapshot · 2m a
 The disclosure contains the exact UTC time and explains that status and countdowns describe that snapshot.
 The snapshot age uses the canonical block timestamp, not the feed publication time.
 Delayed updates and retained data after an error keep a visible message and a `Refresh` control.
+During a refresh the control reads `Refreshing`, reports its busy state and ignores additional clicks.
 
 ## 4. Proposal detail
 

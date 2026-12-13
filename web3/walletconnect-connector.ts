@@ -10,6 +10,10 @@ import {
 import {
   getWalletSessionGrant, parseWalletChainId, type WalletSession,
 } from "./walletconnect-session";
+import { HASH_32_PATTERN } from "@/lib/patterns";
+
+const USER_REJECTION_PATTERN = /user rejected|rejected by|request rejected/i;
+const PAIRING_TOPIC_PATTERN = /^wc:([^@]+)@2\?/;
 
 type RpcRequest = { method: string; params?: unknown[] | Record<string, unknown> | object };
 type InitOptions = Parameters<typeof UniversalProvider.init>[0];
@@ -72,7 +76,7 @@ function userError(error: unknown) {
   if (error instanceof UserRejectedRequestError) return error;
   if (error && typeof error === "object" &&
       ("code" in error && error.code === 4001 ||
-       "message" in error && /user rejected|rejected by|request rejected/i.test(String(error.message))))
+       "message" in error && USER_REJECTION_PATTERN.test(String(error.message))))
     return new UserRejectedRequestError(error as Error);
   return error instanceof Error ? error : new Error("Wallet connection failed. Try again.");
 }
@@ -244,7 +248,7 @@ export function walletConnect(parameters: WalletConnectParameters) {
               name: "Yearn Governance Apps",
               description: "Yearn governance and staking",
               url: typeof window === "undefined" ? "https://gov.yearn.fi" : window.location.origin,
-              icons: typeof window === "undefined" ? [] : [new URL("/favicon.ico", window.location.origin).href],
+              icons: typeof window === "undefined" ? [] : [window.location.origin + "/favicon.ico"],
             },
             customStoragePrefix: "yearn-wallet-v1",
             telemetryEnabled: false,
@@ -321,7 +325,7 @@ export function walletConnect(parameters: WalletConnectParameters) {
         if (!grant().methods.has(args.method))
           throw rpcError(4200, "The wallet did not approve execution-status requests. Use the execution transaction hash instead.");
         const values = Array.isArray(args.params) ? args.params : [];
-        if (values.length !== 1 || typeof values[0] !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(values[0]))
+        if (values.length !== 1 || typeof values[0] !== "string" || !HASH_32_PATTERN.test(values[0]))
           throw rpcError(-32602, "A valid submission hash is required.");
         // Status is wallet-owned and optional. It must never fall through to RPC.
         return sdk.request(args, "eip155:" + activeChain);
@@ -442,7 +446,7 @@ export function walletConnect(parameters: WalletConnectParameters) {
             displayUri = (...args: unknown[]) => {
               if (id !== attempt || typeof args[0] !== "string") return;
               const uri = args[0];
-              const match = /^wc:([^@]+)@2\?/.exec(uri);
+              const match = PAIRING_TOPIC_PATTERN.exec(uri);
               if (!match) return;
               pairingTopic = match[1];
               if (cancelled) {

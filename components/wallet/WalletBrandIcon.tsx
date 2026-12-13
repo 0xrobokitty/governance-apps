@@ -4,6 +4,8 @@ import { useState } from "react";
 import { IconWallet } from "@/components/icons/IconWallet";
 import { cn } from "@/lib/cn";
 
+const IMAGE_DATA_URL_PATTERN = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)(?:;charset=(?:utf-8|us-ascii))?(?:;base64)?,\S/i;
+
 type WalletBrandIconProps = {
   id?: string;
   name?: string;
@@ -31,7 +33,7 @@ export function getWalletIconSource({ id, rdns, icon }: WalletBrandIconProps): s
   if (brand) return "/wallets/" + brand + ".svg";
   // Unknown wallets may supply EIP-6963 data images. Never fetch an arbitrary URL.
   // SVG is safe here only because it remains an inert img, never document markup.
-  if (typeof icon === "string" && icon.length <= 131_072 && /^data:image\/(?:png|jpeg|gif|webp|svg\+xml)(?:;charset=(?:utf-8|us-ascii))?(?:;base64)?,\S/i.test(icon)) {
+  if (typeof icon === "string" && icon.length <= 131_072 && IMAGE_DATA_URL_PATTERN.test(icon)) {
     return icon;
   }
   return undefined;

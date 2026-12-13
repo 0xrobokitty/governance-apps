@@ -7,6 +7,9 @@ import {
   type GovernanceApp,
 } from "@/lib/runtime/governance-hosts";
 
+const TRAILING_SLASHES_PATTERN = /\/+$/;
+const LEADING_SLASHES_PATTERN = /^\/+/;
+
 const APP_BY_PATH: Map<string, GovernanceApp> = new Map(
   Object.entries(GOVERNANCE_APP_PATHS).map(([app, path]) => [
     path,
@@ -16,7 +19,7 @@ const APP_BY_PATH: Map<string, GovernanceApp> = new Map(
 
 function normalizePath(path: string): string {
   if (!path.startsWith("/")) return path;
-  const normalized = path.toLowerCase().replace(/\/+$/, "");
+  const normalized = path.toLowerCase().replace(TRAILING_SLASHES_PATTERN, "");
   return normalized || "/";
 }
 
@@ -28,7 +31,7 @@ function normalizeAppPath(path: string): `/${string}` {
     .reduce((first, index) => Math.min(first, index), path.length);
   const pathname = path.slice(0, stateIndex);
   const state = path.slice(stateIndex);
-  const normalizedPathname = `/${pathname.replace(/^\/+/, "")}`;
+  const normalizedPathname = `/${pathname.replace(LEADING_SLASHES_PATTERN, "")}`;
   return `${normalizedPathname}${state}` as `/${string}`;
 }
 

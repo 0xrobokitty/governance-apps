@@ -71,7 +71,7 @@ export function DaoProposalPageClient({
       <DaoProposalView
         isMock={Boolean(runtime)}
         voterPanel={envelope ? <ConnectedProposalVoters proposal={envelope.proposal} isMock={Boolean(runtime)} hostname={hostname} /> : null}
-        snapshotNotice={!runtime ? <DaoSnapshotNotice snapshot={envelope?.feed} error={proposalQuery.error} onRetry={() => { void proposalQuery.refetch(); }} /> : null}
+        snapshotNotice={!runtime ? <DaoSnapshotNotice snapshot={envelope?.feed} error={proposalQuery.error} refreshing={proposalQuery.isFetching} onRetry={() => { void proposalQuery.refetch(); }} /> : null}
         actionPanel={
           envelope ? (
             <DaoProposalActionPanel

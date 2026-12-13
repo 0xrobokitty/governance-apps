@@ -1,6 +1,9 @@
 import { encodeFunctionData, parseAbi, type Address } from "viem";
 import type { AlertEventBlockPriceEvidence } from "./evidence";
 import type { RpcClient } from "./rpc";
+import { HASH_32_PATTERN } from "../../../lib/patterns";
+
+const FIVE_WORDS_PATTERN = /^0x[0-9a-fA-F]{320}$/;
 
 export interface AlertEventBlockPriceSource {
   readYfiUsdPrice(input: {
@@ -56,7 +59,7 @@ function unavailable(input: Readonly<{
 }
 
 function decodeRoundWords(value: string): readonly bigint[] {
-  if (!/^0x[0-9a-fA-F]{320}$/.test(value)) {
+  if (!FIVE_WORDS_PATTERN.test(value)) {
     throw new Error("alert_chainlink_yfi_usd_result_invalid");
   }
   const words: bigint[] = [];
@@ -68,7 +71,7 @@ function decodeRoundWords(value: string): readonly bigint[] {
 }
 
 function decodeDecimals(value: string): bigint {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
+  if (!HASH_32_PATTERN.test(value)) {
     throw new Error("alert_chainlink_yfi_usd_decimals_invalid");
   }
   const decimals = BigInt(value);

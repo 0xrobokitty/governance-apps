@@ -288,9 +288,9 @@ function SummarySectionTitle({ title }: { title: string }) {
 }
 
 function resolveVeyfiHref(href: string, veyfiBaseHref: string): string {
-  if (/^https?:\/\//i.test(href)) return href;
-  if (!veyfiBaseHref.startsWith("http")) return href;
-  return new URL(href, veyfiBaseHref).toString();
+  return veyfiBaseHref.startsWith("https://") && href.startsWith("/veyfi")
+    ? veyfiBaseHref + href
+    : href;
 }
 
 function PositionRow({

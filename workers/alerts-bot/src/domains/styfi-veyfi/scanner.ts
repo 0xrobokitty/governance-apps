@@ -55,6 +55,13 @@ import {
   STYFI_LOG_QUERY_PARTITIONS,
   VEYFI_LOG_QUERY_PARTITIONS,
 } from "./log-partitions";
+import { ADDRESS_HEX_PATTERN, HASH_32_PATTERN, HEX_BYTES_PATTERN } from "../../../../../lib/patterns";
+
+const HEX_PREFIX_PATTERN = /^0x/;
+const LOWERCASE_HEX_PATTERN = /^[0-9a-f]+$/;
+const HEX_DATA_PATTERN = /^0x[0-9a-fA-F]*$/;
+const TWO_WORDS_PATTERN = /^0x[0-9a-fA-F]{128}$/;
+const THREE_WORDS_PATTERN = /^0x[0-9a-fA-F]{192}$/;
 export {
   STYFI_LOG_QUERY_PARTITIONS,
   VEYFI_LOG_QUERY_PARTITIONS,
@@ -154,7 +161,7 @@ function normalizeAddress(address: string): string {
 }
 
 function requireNonZeroAddress(address: Address, label: string): Address {
-  if (!/^0x[0-9a-fA-F]{40}$/.test(address) || isZeroAddress(address)) {
+  if (!ADDRESS_HEX_PATTERN.test(address) || isZeroAddress(address)) {
     throw new Error(`${label}_invalid`);
   }
   return address;
@@ -255,10 +262,10 @@ function getRequiredSupportedLogPair(log: RpcLog): {
 }
 
 function requireCanonicalIndexedAddressTopic(topic: string): void {
-  const payload = topic.toLowerCase().replace(/^0x/, "");
+  const payload = topic.toLowerCase().replace(HEX_PREFIX_PATTERN, "");
   if (
     payload.length !== 64 ||
-    !/^[0-9a-f]+$/.test(payload) ||
+    !LOWERCASE_HEX_PATTERN.test(payload) ||
     payload.slice(0, 24) !== "0".repeat(24)
   ) {
     throw new Error("indexed_address_topic_noncanonical");
@@ -290,7 +297,7 @@ function validateCanonicalLogShape(log: RpcLog): void {
     shape === null ||
     log.topics.length !== shape.topics ||
     log.data.length !== 2 + shape.dataWords * 64 ||
-    !/^0x[0-9a-fA-F]*$/.test(log.data)
+    !HEX_DATA_PATTERN.test(log.data)
   ) {
     throw new Error("event_abi_shape_noncanonical");
   }
@@ -616,7 +623,7 @@ async function seedParentSnapshotsForBlock(params: {
     const read = reads[index]!;
     try {
       if (read.kind === "legacy_lock") {
-        if (!/^0x[0-9a-fA-F]{128}$/.test(responses[index] ?? "")) {
+        if (!TWO_WORDS_PATTERN.test(responses[index] ?? "")) {
           throw new Error("legacy_lock_result_noncanonical");
         }
         const [amount, end] = decodeFunctionResult({
@@ -631,7 +638,7 @@ async function seedParentSnapshotsForBlock(params: {
         );
         continue;
       }
-      if (!/^0x[0-9a-fA-F]{192}$/.test(responses[index] ?? "")) {
+      if (!THREE_WORDS_PATTERN.test(responses[index] ?? "")) {
         throw new Error("cooldown_stream_result_noncanonical");
       }
       const [, total, claimed] = decodeFunctionResult({
@@ -1283,7 +1290,7 @@ function buildStyfixInternalCompanions(logs: readonly RpcLog[]): {
 
 function asNonZeroAddress(value: unknown): Address | null {
   return typeof value === "string" &&
-    /^0x[0-9a-fA-F]{40}$/.test(value) &&
+    ADDRESS_HEX_PATTERN.test(value) &&
     !isZeroAddress(value)
     ? (value as Address)
     : null;
@@ -1859,14 +1866,14 @@ export async function scanChunkForActionsWithProgress(
       blockNumber < fromBlock ||
       blockNumber > toBlock ||
       log.transactionHash === null ||
-      !/^0x[0-9a-fA-F]{64}$/.test(log.transactionHash) ||
+      !HASH_32_PATTERN.test(log.transactionHash) ||
       log.blockHash === null ||
-      !/^0x[0-9a-fA-F]{64}$/.test(log.blockHash) ||
-      !/^0x[0-9a-fA-F]{40}$/.test(log.address) ||
+      !HASH_32_PATTERN.test(log.blockHash) ||
+      !ADDRESS_HEX_PATTERN.test(log.address) ||
       !Array.isArray(log.topics) ||
-      !log.topics.every((topic) => /^0x[0-9a-fA-F]{64}$/.test(topic)) ||
+      !log.topics.every((topic) => HASH_32_PATTERN.test(topic)) ||
       typeof log.data !== "string" ||
-      !/^0x(?:[0-9a-fA-F]{2})*$/.test(log.data) ||
+      !HEX_BYTES_PATTERN.test(log.data) ||
       typeof log.removed !== "boolean"
     ) {
       return {
@@ -1906,8 +1913,8 @@ export async function scanChunkForActionsWithProgress(
       !Number.isSafeInteger(block.number) ||
       block.number < fromBlock ||
       block.number > toBlock ||
-      !/^0x[0-9a-fA-F]{64}$/.test(block.hash) ||
-      !/^0x[0-9a-fA-F]{64}$/.test(block.parentHash)
+      !HASH_32_PATTERN.test(block.hash) ||
+      !HASH_32_PATTERN.test(block.parentHash)
     ) {
       return {
         actions: [],
@@ -1927,8 +1934,8 @@ export async function scanChunkForActionsWithProgress(
       const block = await rpc.getBlockByNumber(blockNumber);
       if (
         block.number !== blockNumber ||
-        !/^0x[0-9a-fA-F]{64}$/.test(block.hash) ||
-        !/^0x[0-9a-fA-F]{64}$/.test(block.parentHash)
+        !HASH_32_PATTERN.test(block.hash) ||
+        !HASH_32_PATTERN.test(block.parentHash)
       ) {
         throw new Error("event_block_header_invalid");
       }

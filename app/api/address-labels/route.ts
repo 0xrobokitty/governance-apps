@@ -7,8 +7,8 @@ import { isDaoEnabled, isYbcEnabled } from "@/lib/runtime/features";
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request): Response {
-  const hostname = resolveRequestHostname(request.headers, new URL(request.url).hostname);
-  const pair = ADDRESS_LABEL_BRIDGE_PAIRS.find((candidate) => new URL(candidate.ybc).hostname === hostname);
+  const hostname = resolveRequestHostname(request.headers, "") || new URL(request.url).hostname;
+  const pair = ADDRESS_LABEL_BRIDGE_PAIRS.find((candidate) => candidate.ybc === `https://${hostname}`);
   if (!pair || !isDaoEnabled() || !isYbcEnabled()) return new Response(null, { status: 404, headers: { "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Cache-Control": "no-store" } });
   const nonce = crypto.randomUUID().replaceAll("-", "");
   const script = createAddressLabelBridgeScript(pair.dao, pair.ybc);

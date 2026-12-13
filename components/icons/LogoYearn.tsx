@@ -9,7 +9,7 @@ type LogoYearnProps = React.SVGProps<SVGSVGElement> & {
 export function LogoYearn(
   { back = "text-neutral-900", front = "text-neutral-900", gradient, ...svgProps }: LogoYearnProps,
 ) {
-  const gradientId = `logo-yearn-gradient-${React.useId().replace(/:/g, "")}`;
+  const gradientId = `logo-yearn-gradient-${React.useId().replaceAll(":", "")}`;
 
   return (
     <svg

@@ -16,6 +16,12 @@ import {
 } from "./evidence";
 import type { ActiveAlertDomainId } from "./domain-registry";
 import type { NormalizedAction } from "./types";
+import { HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN } from "../../../lib/patterns";
+
+const THOUSANDS_BOUNDARY_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
+const HTML_TAG_PATTERN = /<[^>]*>/g;
+const EXPLORER_LINK_PATTERN = /^<a href="https:\/\/etherscan\.io\/(?:address\/0x[0-9a-f]{40}|tx\/0x[0-9a-f]{64}|block\/[0-9]+)">$/;
+const ANGLE_BRACKET_PATTERN = /[<>]/;
 
 const ETHERSCAN = "https://etherscan.io";
 const ONE = 10n ** 18n;
@@ -67,7 +73,7 @@ function escapeHtml(value: string): string {
 
 function normalizeAddress(value: string): string {
   const normalized = value.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+  if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
     throw new Error("alert_catalogue_address_invalid");
   }
   return normalized;
@@ -96,7 +102,7 @@ function accountLink(
 }
 
 function commaInteger(value: bigint | number): string {
-  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return value.toString().replace(THOUSANDS_BOUNDARY_PATTERN, ",");
 }
 
 function fixedFromScaled(value: bigint, decimals: number): string {
@@ -241,7 +247,7 @@ function footer(
       ? formatDate(BigInt(eventTime.seconds), true)
       : "UTC time unavailable";
   if (action.source.kind === "synthetic") return `${blockLink} · ${time}`;
-  if (!/^0x[0-9a-fA-F]{64}$/.test(action.txHash)) {
+  if (!HASH_32_PATTERN.test(action.txHash)) {
     throw new Error("alert_catalogue_transaction_invalid");
   }
   const txHash = action.txHash.toLowerCase();
@@ -265,21 +271,21 @@ function validateTelegramHtml(html: string): string {
   if (html.length < 1 || html.length > MAX_HTML_LENGTH) {
     throw new Error("alert_catalogue_html_length_invalid");
   }
-  const tags = html.match(/<[^>]*>/g) ?? [];
+  const tags = html.match(HTML_TAG_PATTERN) ?? [];
   for (const tag of tags) {
     if (
       tag !== "<b>" &&
       tag !== "</b>" &&
       tag !== "</a>" &&
-      !/^<a href="https:\/\/etherscan\.io\/(?:address\/0x[0-9a-f]{40}|tx\/0x[0-9a-f]{64}|block\/[0-9]+)">$/.test(
+      !EXPLORER_LINK_PATTERN.test(
         tag,
       )
     ) {
       throw new Error("alert_catalogue_html_tag_invalid");
     }
   }
-  const withoutTags = html.replace(/<[^>]*>/g, "");
-  if (/[<>]/.test(withoutTags)) {
+  const withoutTags = html.replace(HTML_TAG_PATTERN, "");
+  if (ANGLE_BRACKET_PATTERN.test(withoutTags)) {
     throw new Error("alert_catalogue_html_escape_invalid");
   }
   return html;

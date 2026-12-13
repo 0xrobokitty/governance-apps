@@ -1,7 +1,5 @@
 import { isProductionMode } from "./runtime-mode";
 
-let checked = false;
-
 function isEnabled(value: string | undefined) {
   return (value || "").trim().toLowerCase() === "true";
 }
@@ -13,15 +11,19 @@ function hasConfiguredRpcUrls(value: string | undefined) {
 }
 
 export function shouldEnforceProductionRuntimeInvariants(
-  env: Record<string, string | undefined> = process.env
+  // Next inlines public flags only when the client reads them directly.
+  env: Record<string, string | undefined> = {
+    NEXT_PUBLIC_RUNTIME_MODE: process.env.NEXT_PUBLIC_RUNTIME_MODE,
+    NODE_ENV: process.env.NODE_ENV,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    CF_PAGES_ENV: process.env.CF_PAGES_ENV,
+    DEPLOYMENT_ENV: process.env.DEPLOYMENT_ENV,
+  }
 ) {
   return isProductionMode(env);
 }
 
 export function assertProductionRuntimeInvariants(context: string) {
-  if (checked) return;
-  checked = true;
-
   if (!shouldEnforceProductionRuntimeInvariants()) return;
 
   const forbiddenEnabled = [

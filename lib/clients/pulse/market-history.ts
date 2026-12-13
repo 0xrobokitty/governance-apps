@@ -1,8 +1,10 @@
 import {z} from "zod";
 import type {LiveMetric} from "./feed";
 const time=z.number().int().nonnegative();
-const price=(decimals:number)=>z.string().regex(new RegExp("^(?:0|[1-9]\\d{0,17})(?:\\.\\d{1,"+decimals+"})?$")).refine(v=>Number(v)>0&&Number(v)<=1e15);
-const point=z.object({day:time,yfiUsd:price(12),wethUsd:price(12),yfiEth:price(18),yfiQuoteAt:time,wethQuoteAt:time,yfiConfidence:z.number().min(.9).max(1),wethConfidence:z.number().min(.9).max(1),sourceSha256:z.string().regex(/^[0-9a-f]{64}$/)});
+const positivePrice = (value: string) => Number(value) > 0 && Number(value) <= 1e15;
+const usdPrice = z.string().regex(/^(?:0|[1-9]\d{0,17})(?:\.\d{1,12})?$/).refine(positivePrice);
+const ethPrice = z.string().regex(/^(?:0|[1-9]\d{0,17})(?:\.\d{1,18})?$/).refine(positivePrice);
+const point=z.object({day:time,yfiUsd:usdPrice,wethUsd:usdPrice,yfiEth:ethPrice,yfiQuoteAt:time,wethQuoteAt:time,yfiConfidence:z.number().min(.9).max(1),wethConfidence:z.number().min(.9).max(1),sourceSha256:z.string().regex(/^[0-9a-f]{64}$/)});
 export const marketHistorySchema=z.object({
  schema:z.literal("pulse-market-history/v1"),sourceUrl:z.literal("https://coins.llama.fi"),definition:z.string().min(1).max(2048),checkedAt:time,status:z.enum(["estimated","partial","stale","unavailable"]),reason:z.string().max(2048).nullable(),
  history:z.array(point).max(365),coverage:z.object({fromInclusive:time,untilExclusive:time,expectedDays:z.literal(365),observedDays:time.max(365),missingDays:z.array(time).max(365)}),

@@ -93,6 +93,8 @@ The first admission stores the complete limits in a singleton policy row.
 A replica with different limits fails closed. Changing an environment variable alone cannot replace the stored policy.
 
 Admission and reservation use one transaction on D1's primary.
+D1 checks the exact document bytes, length and CID during reservation. Only recovery reads
+return the stored CID and content, after checking publication and upload acceptance.
 Concurrent requests for a digest obtain one lease. Distinct digests compete against the same rows.
 No process counter, eventual-consistency update, or IP identity enforces the global budget.
 The implementation uses the documented [D1 transactional batch API](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).

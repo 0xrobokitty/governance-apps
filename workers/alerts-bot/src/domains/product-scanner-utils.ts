@@ -7,6 +7,9 @@ import {
 } from "viem";
 
 import type { RpcBlock, RpcCallRequest, RpcClient, RpcLog } from "../rpc";
+import { HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN } from "../../../../lib/patterns";
+
+const HEX_DATA_PATTERN = /^0x[0-9a-fA-F]*$/;
 
 export interface CanonicalProductLog extends RpcLog {
   readonly address: Address;
@@ -21,7 +24,7 @@ export interface CanonicalProductLog extends RpcLog {
 
 export function normalizeAddress(value: string): Address {
   const normalized = value.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+  if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
     throw new Error("product_scan_address_invalid");
   }
   return normalized as Address;
@@ -35,12 +38,12 @@ export function canonicalProductLog(log: RpcLog): CanonicalProductLog | null {
     log.logIndex === null ||
     !Number.isSafeInteger(log.logIndex) ||
     log.transactionHash === null ||
-    !/^0x[0-9a-fA-F]{64}$/.test(log.transactionHash) ||
+    !HASH_32_PATTERN.test(log.transactionHash) ||
     log.blockHash === null ||
-    !/^0x[0-9a-fA-F]{64}$/.test(log.blockHash) ||
-    !/^0x[0-9a-fA-F]*$/.test(log.data) ||
+    !HASH_32_PATTERN.test(log.blockHash) ||
+    !HEX_DATA_PATTERN.test(log.data) ||
     log.topics.length === 0 ||
-    log.topics.some((topic) => !/^0x[0-9a-fA-F]{64}$/.test(topic))
+    log.topics.some((topic) => !HASH_32_PATTERN.test(topic))
   ) {
     throw new Error("product_scan_log_metadata_invalid");
   }
@@ -74,7 +77,7 @@ export async function exactBlock(
   if (
     block.number !== blockNumber ||
     block.timestamp === null ||
-    !/^0x[0-9a-fA-F]{64}$/.test(block.hash)
+    !HASH_32_PATTERN.test(block.hash)
   ) {
     throw new Error("product_scan_block_invalid");
   }

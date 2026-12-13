@@ -36,7 +36,7 @@ describe("DAO proposal board", () => {
       <ProposalBoard
         now={now}
         proposals={DAO_MOCK_FEED.proposals}
-        selectedGroup="active"
+        currentHref="/dao?group=active"
       />
     );
 
@@ -171,7 +171,7 @@ describe("DAO proposal board", () => {
       <ProposalBoard
         now={now}
         proposals={proposals}
-        selectedGroup="active"
+        currentHref="/dao?group=active"
         onSelectGroup={onSelectGroup}
       />
     );
@@ -224,7 +224,7 @@ describe("DAO proposal board", () => {
         proposals={DAO_MOCK_FEED.proposals.filter(
           (proposal) => proposal.displayGroup === "closed"
         )}
-        selectedGroup="active"
+        currentHref="/dao?group=active"
       />
     );
 
@@ -255,7 +255,7 @@ describe("DAO proposal board", () => {
       <ProposalBoard
         now={now}
         proposals={DAO_MOCK_FEED.proposals}
-        selectedGroup="active"
+        currentHref="/dao?group=active"
       />
     );
 
@@ -309,7 +309,7 @@ describe("DAO proposal board", () => {
         hostname="dao-beta.dao-ops.com"
         now={now}
         proposals={DAO_MOCK_FEED.proposals}
-        selectedGroup="active"
+        currentHref="/dao?group=active"
       />
     );
 

@@ -174,20 +174,22 @@ export async function readStyfiVotingPower({
         throw new Error("The YBC roster does not match the current voter.");
       }
       const candidates = [...new Set(ybcFeed.members.map((member) => member.address.toLowerCase()))] as Address[];
-      const [memberCount, delegatedPoolPower, collectivePoolPower] = await publicClient.multicall({
-        blockNumber,
-        allowFailure: false,
-        contracts: [
-          { address: ybc, abi: ybcAbi, functionName: "num_members" },
-          { address: measure, abi: measureAbi, functionName: "weight", args: [delegatedStaking] },
-          { address: measure, abi: measureAbi, functionName: "weight", args: [ybc] },
-        ],
-      });
-      const memberships = await publicClient.multicall({
-        blockNumber,
-        allowFailure: false,
-        contracts: candidates.map((address) => ({ address: ybc, abi: ybcAbi, functionName: "members" as const, args: [address] as const })),
-      });
+      const [[memberCount, delegatedPoolPower, collectivePoolPower], memberships] = await Promise.all([
+        publicClient.multicall({
+          blockNumber,
+          allowFailure: false,
+          contracts: [
+            { address: ybc, abi: ybcAbi, functionName: "num_members" },
+            { address: measure, abi: measureAbi, functionName: "weight", args: [delegatedStaking] },
+            { address: measure, abi: measureAbi, functionName: "weight", args: [ybc] },
+          ],
+        }),
+        publicClient.multicall({
+          blockNumber,
+          allowFailure: false,
+          contracts: candidates.map((address) => ({ address: ybc, abi: ybcAbi, functionName: "members" as const, args: [address] as const })),
+        }),
+      ]);
       const members = candidates.filter((_, index) => memberships[index]);
       if (BigInt(members.length) !== memberCount || !members.includes(account.toLowerCase() as Address)) {
         throw new Error("The YBC member roster is incomplete.");

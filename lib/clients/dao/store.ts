@@ -69,6 +69,7 @@ import type {
   DaoProposerState,
   DaoVoteDirection,
 } from "./types";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 const DAY_SECONDS = 86_400;
 const DEFAULT_FIXTURE_ID: DaoMockFixtureId = "voting";
@@ -534,7 +535,7 @@ function createAuthoringState(stateId: DaoMockAuthoringState): DaoMockAuthoring 
 }
 
 function parseUnsignedBigInt(value: string, label: string): bigint {
-  if (!/^(0|[1-9]\d*)$/.test(value)) {
+  if (!CANONICAL_UINT_PATTERN.test(value)) {
     throw new Error(`${label} must be a canonical unsigned decimal.`);
   }
   return BigInt(value);

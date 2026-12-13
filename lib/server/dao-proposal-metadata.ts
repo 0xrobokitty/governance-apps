@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { DAO_FEED_TRANSPORT_POLICY } from "@/lib/clients/dao/feed";
 import { assertDaoDeployments, getDaoDeployments } from "@/lib/clients/dao/deployment";
 import { parseDaoProposalContent } from "@/lib/clients/dao/content";
@@ -8,6 +8,9 @@ import { getDaoDisplayTitle } from "@/lib/clients/dao/title-overrides";
 import { isDaoEnabled, isDaoMockRuntimeEnabled } from "@/lib/runtime/features";
 import { parseDaoFeed } from "@/lib/schemas/dao-feed";
 import type { Hex } from "viem";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
+
+const WHITESPACE_PATTERN = /\s+/g;
 
 export type DaoProposalMetadataInput = {
   id: string;
@@ -29,11 +32,11 @@ const metadataTransport = {
 };
 
 function proposalIdIsValid(id: string): boolean {
-  return id.length <= 78 && /^(0|[1-9]\d*)$/.test(id) && BigInt(id) < 2n ** 256n;
+  return id.length <= 78 && CANONICAL_UINT_PATTERN.test(id) && BigInt(id) < 2n ** 256n;
 }
 
 function summaryExcerpt(summary: string): string {
-  const text = summary.replace(/\s+/g, " ").trim();
+  const text = summary.replace(WHITESPACE_PATTERN, " ").trim();
   const characters = Array.from(text);
   if (characters.length <= 200) return text;
   const excerpt = characters.slice(0, 197).join("");
@@ -70,7 +73,7 @@ export async function readDaoProposalShareDetails(
     if (!selected) return null;
     const feed = await withFeedRequest(url, metadataTransport, async (response, context) => {
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
+        cancelBody(response.body);
         throw new Error("DAO metadata feed is unavailable.");
       }
       return parseDaoFeed(await readBoundedJson(response, context, metadataTransport));

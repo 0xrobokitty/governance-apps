@@ -1,4 +1,4 @@
-import { withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, withFeedRequest } from "@/lib/feed-transport";
 import { findRecoveryReferences, parseRecoveryFeed, type RecoveryFeedEnvelope, type RecoveryReference } from "./feed-schema";
 
 export const RECOVERY_FEED_URL = "https://data.dao-ops.com/prod/yeth-recovery.json";
@@ -49,9 +49,9 @@ export async function fetchRecoveryEnvelope(source: URL, fetcher: typeof fetch =
       payloadTooLargeCancelReason: "Recovery size limit", timeoutCancelReason: "Recovery deadline",
       fetchOptions: { cache: "no-store", redirect: "manual", headers: { Accept: "application/json" } },
     }, async (response, context) => {
-      if (!response.ok || !response.body) { await response.body?.cancel(); throw new Error("Recovery source unavailable"); }
+      if (!response.ok || !response.body) { cancelBody(response.body); throw new Error("Recovery source unavailable"); }
       const declared = Number(response.headers.get("content-length"));
-      if (declared > OBJECT_LIMIT) { await response.body.cancel(); throw new Error("Recovery payload exceeds limits"); }
+      if (declared > OBJECT_LIMIT) { cancelBody(response.body); throw new Error("Recovery payload exceeds limits"); }
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let bytes = 0;
@@ -63,7 +63,7 @@ export async function fetchRecoveryEnvelope(source: URL, fetcher: typeof fetch =
           const { done, value } = await reader.read();
           if (done) break;
           bytes += value.byteLength; totalBytes += value.byteLength;
-          if (bytes > OBJECT_LIMIT || totalBytes > GRAPH_LIMIT) { await reader.cancel(); throw new Error("Recovery payload exceeds limits"); }
+          if (bytes > OBJECT_LIMIT || totalBytes > GRAPH_LIMIT) { cancel(); throw new Error("Recovery payload exceeds limits"); }
           chunks.push(value);
         }
       } finally { context.signal.removeEventListener("abort", cancel); try { reader.releaseLock(); } catch { /* pending abort */ } }

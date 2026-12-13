@@ -1,5 +1,6 @@
 import {z} from "zod";
 import type {LiveMetric} from "./feed";
+import { DIGITS_PATTERN } from "@/lib/patterns";
 const timestamp=z.number().int().nonnegative();
 const decimal=z.string().regex(/^\d{1,78}(?:\.\d{1,36})?$/).refine(v=>Number.isFinite(Number(v)));
 const status=z.enum(["estimated","partial","stale","unavailable"]);
@@ -28,7 +29,7 @@ export function validateFlex(flex:FlexFeed,generatedAt:number){
   for(const point of metric.history){
    const day=Math.floor(point.observedAt/86400);
    if(day<=priorDay||point.observedAt>flex.checkedAt)throw new Error("Invalid Flex observation order.");
-   if(accounts&&(!/^\d+$/.test(point.value)||BigInt(point.value)>10000n))throw new Error("Flex account count must be an integer.");
+   if(accounts&&(!DIGITS_PATTERN.test(point.value)||BigInt(point.value)>10000n))throw new Error("Flex account count must be an integer.");
    priorDay=day;
   }
   if(JSON.stringify(metric.latest)!==JSON.stringify(metric.history.at(-1)??null))throw new Error("Flex latest disagrees with history.");

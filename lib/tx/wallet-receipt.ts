@@ -2,6 +2,10 @@ import {
   decodeEventLog, isAddress, parseAbi,
   type Address, type Hash, type PublicClient, type TransactionReceipt,
 } from "viem";
+import { HASH_32_PATTERN } from "@/lib/patterns";
+
+const UNSUPPORTED_METHOD_PATTERN = /not (?:implemented|supported)|unsupported method|method not found/i;
+const HEX_NUMBER_PATTERN = /^0x[0-9a-f]+$/i;
 
 export type WalletReceiptProvider = {
   request(request: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -39,7 +43,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const isWalletTransactionHash = (value: unknown): value is Hash =>
-  typeof value === "string" && /^0x[0-9a-fA-F]{64}$/.test(value);
+  typeof value === "string" && HASH_32_PATTERN.test(value);
 
 const walletReads = new WeakMap<WalletReceiptProvider, Map<string, Promise<unknown>>>();
 async function readWalletStatus(provider: WalletReceiptProvider, method: string, hash: Hash) {
@@ -72,7 +76,7 @@ async function readWalletStatus(provider: WalletReceiptProvider, method: string,
 }
 function unsupported(error: unknown) {
   return object(error) && (error.code === 4200 || error.code === -32601 ||
-    typeof error.message === "string" && /not (?:implemented|supported)|unsupported method|method not found/i.test(error.message));
+    typeof error.message === "string" && UNSUPPORTED_METHOD_PATTERN.test(error.message));
 }
 function isMissingReceipt(error: unknown) {
   return object(error) && error.name === "TransactionReceiptNotFoundError";
@@ -84,7 +88,7 @@ async function walletCandidate(provider: WalletReceiptProvider, pending: WalletS
   try {
     const result = await readWalletStatus(provider, "wallet_getCallsStatus", pending.submissionHash);
     if (!object(result) || !isWalletTransactionHash(result.id) || !same(result.id, pending.submissionHash) ||
-        typeof result.chainId !== "string" || !/^0x[0-9a-f]+$/i.test(result.chainId) ||
+        typeof result.chainId !== "string" || !HEX_NUMBER_PATTERN.test(result.chainId) ||
         BigInt(result.chainId) !== BigInt(pending.chainId) ||
         typeof result.status !== "number" || !Number.isSafeInteger(result.status) || result.status < 100 || result.status >= 600) {
       throw new Error("The wallet returned an invalid Safe proposal status.");

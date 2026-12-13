@@ -75,10 +75,10 @@ export function StakeTab({ asset }: Props) {
 
     await approve(YFI_ADDRESS, spender, amount, {
       invalidate: async () => {
-        await refetchAllowance();
-        await queryClient.invalidateQueries({
-          queryKey: styfiKeys.account(styfiData?.address),
-        });
+        await Promise.all([
+          refetchAllowance(),
+          queryClient.invalidateQueries({ queryKey: styfiKeys.account(styfiData?.address) }),
+        ]);
       },
     });
   };

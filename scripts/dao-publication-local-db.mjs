@@ -14,9 +14,11 @@ export function inspectLocalDatabase(directory) {
   try {
     if (db.prepare("PRAGMA quick_check").get().quick_check !== "ok") throw new Error("Database integrity check failed. Preserve and inspect it.");
     // Explicit columns also reject incomplete or unrelated schemas.
-    const documents = db.prepare("SELECT digest, cid, byte_length, published_at, upload_attempts, retrieval_attempts, reservations FROM dao_publications").all();
-    const policies = db.prepare("SELECT singleton, limits_json FROM dao_publication_policy").all();
-    return { database: path, documents: documents.length, policies: policies.length, integrity: "ok" };
+    const { documents } = db.prepare(`SELECT COUNT(*) AS documents FROM (
+      SELECT digest, cid, byte_length, published_at, upload_attempts, retrieval_attempts, reservations FROM dao_publications
+    )`).get();
+    const { policies } = db.prepare("SELECT COUNT(*) AS policies FROM (SELECT singleton, limits_json FROM dao_publication_policy)").get();
+    return { database: path, documents, policies, integrity: "ok" };
   } finally { db.close(); }
 }
 
@@ -28,8 +30,8 @@ async function initialize(directory) {
   });
   try {
     const db = platform.env.DAO_PUBLICATION_DB;
-    const existing = await db.prepare("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all();
-    if (existing.results.length) throw new Error("Database is not empty. Initialization refused.");
+    const existing = await db.prepare("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' LIMIT 1").first();
+    if (existing) throw new Error("Database is not empty. Initialization refused.");
     const sql = await readFile(new URL("../migrations/dao-publication/0001_publications.sql", import.meta.url), "utf8");
     await db.batch(sql.split(";").filter(statement => statement.trim()).map(statement => db.prepare(statement)));
   } finally { await platform.dispose(); }

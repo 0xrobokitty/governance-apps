@@ -6,6 +6,11 @@ import type {
   ProposalType,
   TeamPeriodFinancials,
 } from "./product-types";
+import { HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN } from "../../../lib/patterns";
+
+const THOUSANDS_BOUNDARY_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
+const ZERO_ADDRESS_PATTERN = /^0x0{40}$/i;
+const UNSUPPORTED_TAG_PATTERN = /<(?!\/?(?:a|b)(?:\s|>|\/))/i;
 
 const ETHERSCAN = "https://etherscan.io";
 const TEAMS_UI = "https://teams.yearn.fi/";
@@ -38,7 +43,7 @@ function escapeHtml(value: string): string {
 
 function address(value: string): string {
   const normalized = value.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+  if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
     throw new Error("product_alert_address_invalid");
   }
   return normalized;
@@ -62,7 +67,7 @@ function resolvedAddressLink(
 }
 
 function commaInteger(value: bigint | number): string {
-  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return value.toString().replace(THOUSANDS_BOUNDARY_PATTERN, ",");
 }
 
 function scaled(value: bigint, decimals: number, requestedDecimals?: number): string {
@@ -188,7 +193,7 @@ function footer(action: ProductAlertAction, eventTime: AlertEventTimeEvidence): 
   const blockLink = `<a href="${ETHERSCAN}/block/${action.blockNumber}">Block ${commaInteger(action.blockNumber)}</a>`;
   const time = formatDate(BigInt(eventTime.seconds), true);
   if (action.source.kind === "synthetic") return `${blockLink} · ${time}`;
-  if (!/^0x[0-9a-fA-F]{64}$/.test(action.txHash)) {
+  if (!HASH_32_PATTERN.test(action.txHash)) {
     throw new Error("product_alert_transaction_invalid");
   }
   return `<a href="${ETHERSCAN}/tx/${action.txHash.toLowerCase()}">Tx</a> · ${blockLink} · ${time}`;
@@ -288,7 +293,7 @@ function renderBody(
         `Claimed: ${tokenAmount(d.claimed)}`,
         `Recorded cost: ${usd(d.costUsd)}`,
         `Recipient: ${addressLink(d.recipient)}`,
-        `Delivery: ${/^0x0{40}$/i.test(d.vest) ? "Direct transfer" : `Vesting contract ${addressLink(d.vest)}`}`,
+        `Delivery: ${ZERO_ADDRESS_PATTERN.test(d.vest) ? "Direct transfer" : `Vesting contract ${addressLink(d.vest)}`}`,
         `Remaining approval: ${tokenAmount(d.remaining)}`,
       ], link: teamLink(d.team, "funding", "View current team funding") };
     }
@@ -485,7 +490,7 @@ function renderBody(
 
 function validateHtml(html: string): string {
   if (html.length > MAX_HTML_LENGTH) throw new Error("product_alert_too_long");
-  if (/<(?!\/?(?:a|b)(?:\s|>|\/))/i.test(html)) {
+  if (UNSUPPORTED_TAG_PATTERN.test(html)) {
     throw new Error("product_alert_html_tag_invalid");
   }
   return html;

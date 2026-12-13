@@ -1,3 +1,7 @@
+const IPOD_PATTERN = /\biPod\b/i;
+const IOS_DEVICE_PATTERN = /\b(iPhone|iPad)\b/i;
+const PAIRING_URI_PATTERN = /^wc:[a-f0-9]{64}@2\?/i;
+
 /** Keep provider error details (which can contain connection URIs) out of the UI. */
 export function walletErrorMessage(error: unknown, action: "connect" | "switch" | "disconnect"): string {
   let current: unknown = error;
@@ -28,14 +32,14 @@ export function isAppleMobileWalletBrowser(browser?: {
   platform?: string;
   maxTouchPoints?: number;
 }): boolean {
-  if (!browser || /\biPod\b/i.test(browser.userAgent ?? "")) return false;
-  return /\b(iPhone|iPad)\b/i.test(browser.userAgent ?? "") ||
+  if (!browser || IPOD_PATTERN.test(browser.userAgent ?? "")) return false;
+  return IOS_DEVICE_PATTERN.test(browser.userAgent ?? "") ||
     browser.platform === "MacIntel" && (browser.maxTouchPoints ?? 0) > 1;
 }
 
 /** Source-verified wallet routes. Navigation happens only on an explicit link click. */
 export function walletLaunchUrl(wallet: "metamask" | "rabby" | "oath", uri: string): string | undefined {
-  if (uri.length > 4096 || !/^wc:[a-f0-9]{64}@2\?/i.test(uri)) return undefined;
+  if (uri.length > 4096 || !PAIRING_URI_PATTERN.test(uri)) return undefined;
   const prefixes = {
     metamask: "metamask://wc",
     rabby: "rabby://walletconnect",

@@ -1,5 +1,7 @@
 import type { DaoMarkdownNode, DaoParsedProposalContent } from "./content";
 
+const SUMMARY_HEADING_PATTERN = /^(?:\d+[.)]?\s+)?summary$/i;
+
 function nodeText(node: DaoMarkdownNode): string {
   if (node.type === "text" || node.type === "inlineCode") return node.value ?? "";
   if (node.type === "break") return " ";
@@ -12,7 +14,7 @@ function nodeText(node: DaoMarkdownNode): string {
 export function getDaoProposalSummary(parsed: DaoParsedProposalContent): string | null {
   const nodes = parsed.ast.children;
   const start = nodes.findIndex((node) => node.type === "heading" &&
-    /^(?:\d+[.)]?\s+)?summary$/i.test(nodeText(node).trim()));
+    SUMMARY_HEADING_PATTERN.test(nodeText(node).trim()));
   if (start >= 0) {
     const section: string[] = [];
     for (const node of nodes.slice(start + 1)) {

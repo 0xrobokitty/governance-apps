@@ -1,6 +1,8 @@
 import { isAddress } from "viem";
 import { hasUnsafeIdentityDisplayCharacters } from "./display-safety";
 
+const WHITESPACE_PATTERN = /\s+/gu;
+
 // Keep the deployed key so existing YBC labels remain available in both apps.
 export const ADDRESS_ALIASES_STORAGE_KEY =
   "yearn.ybc.member-aliases.v1";
@@ -52,7 +54,7 @@ export function normalizeAddressAlias(value: string): string | null {
   const unicodeNormalized = value.normalize("NFC");
   if (hasUnsafeIdentityDisplayCharacters(unicodeNormalized)) return null;
 
-  const normalized = unicodeNormalized.trim().replace(/\s+/gu, " ");
+  const normalized = unicodeNormalized.trim().replace(WHITESPACE_PATTERN, " ");
   const characterCount = Array.from(normalized).length;
 
   if (

@@ -7,6 +7,12 @@ App key / slug: `teams`
 Route key: `/teams`
 Display label: `Team Finances`
 
+## Feed status
+
+Show the last successful update in UTC while refreshing. On stale data, keep that
+timestamp beside the warning. Disable Retry and show Retrying until the request
+settles. Omit the status region when there is no message or timestamp.
+
 ## 1. Why `teams` is the app key
 
 `teams` is the best durable app key because the surface is team-centric and lifecycle-centric.

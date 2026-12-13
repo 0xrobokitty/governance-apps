@@ -1,3 +1,4 @@
+import { cancelBody } from "@/lib/feed-transport";
 import { TeamsFeedSchema, type TeamsFeed } from "@/lib/schemas/teams-feed";
 import {
   readBoundedTeamsJson,
@@ -17,7 +18,7 @@ async function fetchAndValidate(url: string, label: string) {
   try {
     return await withTeamsFeedRequest(url, async (response, context) => {
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
+        cancelBody(response.body);
         throw new Error(
           `Teams feed fetch failed (${label}) with status ${response.status}.`
         );

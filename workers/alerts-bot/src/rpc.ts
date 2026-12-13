@@ -1,4 +1,8 @@
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "../../../lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "../../../lib/feed-transport";
+import { ADDRESS_HEX_PATTERN, HASH_32_PATTERN, HEX_BYTES_PATTERN } from "../../../lib/patterns";
+
+const RPC_QUANTITY_PATTERN = /^0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)$/;
+const BLOCK_RANGE_ERROR_PATTERN = /limited to (?:a )?(?:[0-9][0-9,]* )?blocks? range/;
 
 export type BlockTag = number | "latest";
 
@@ -381,7 +385,7 @@ class EthereumRpcClient implements RpcClient {
     hash: string,
     signal?: AbortSignal,
   ): Promise<RpcCallTraceFrame> {
-    if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) {
+    if (!HASH_32_PATTERN.test(hash)) {
       throw new RpcRequestError(
         "Expected a 32-byte transaction hash",
         "debug_traceTransaction",
@@ -495,7 +499,7 @@ class EthereumRpcClient implements RpcClient {
     try {
       return await withFeedRequest(this.rpcUrl, policy, async (response, context) => {
         if (!response.ok) {
-          void response.body?.cancel().catch(() => undefined);
+          cancelBody(response.body);
           throw new RpcRequestError(
             `RPC request failed with HTTP ${response.status}`,
             method, undefined, undefined, response.status, false, "http",
@@ -590,9 +594,9 @@ function parseBlock(raw: RawRpcBlock): RpcBlock {
 
   if (
     typeof raw.hash !== "string" ||
-    !/^0x[0-9a-fA-F]{64}$/.test(raw.hash) ||
+    !HASH_32_PATTERN.test(raw.hash) ||
     typeof raw.parentHash !== "string" ||
-    !/^0x[0-9a-fA-F]{64}$/.test(raw.parentHash)
+    !HASH_32_PATTERN.test(raw.parentHash)
   ) {
     throw new RpcRequestError(
       "Block payload has invalid identity fields",
@@ -746,21 +750,21 @@ function parseCallTraceLog(
 }
 
 function isAddress(value: string): boolean {
-  return /^0x[0-9a-fA-F]{40}$/.test(value);
+  return ADDRESS_HEX_PATTERN.test(value);
 }
 
 function isHash(value: string): boolean {
-  return /^0x[0-9a-fA-F]{64}$/.test(value);
+  return HASH_32_PATTERN.test(value);
 }
 
 function isHexData(value: string): boolean {
-  return /^0x(?:[0-9a-fA-F]{2})*$/.test(value);
+  return HEX_BYTES_PATTERN.test(value);
 }
 
 function parseHexQuantity(value: string): number {
   if (
     typeof value !== "string" ||
-    !/^0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)$/.test(value)
+    !RPC_QUANTITY_PATTERN.test(value)
   ) {
     throw new RpcRequestError(
       `Expected hex quantity, received "${value}"`,
@@ -814,7 +818,7 @@ function toBlockReference(
     typeof reference !== "object" ||
     reference.requireCanonical !== true ||
     typeof reference.blockHash !== "string" ||
-    !/^0x[0-9a-fA-F]{64}$/.test(reference.blockHash)
+    !HASH_32_PATTERN.test(reference.blockHash)
   ) {
     throw new RpcRequestError(
       "Expected a canonical 32-byte block-hash reference",
@@ -919,5 +923,5 @@ function isClosedRangeLimitMessage(message: string): boolean {
     "response size exceeded",
     "log response size exceeded",
   ].some((marker) => normalized.includes(marker)) ||
-    /limited to (?:a )?(?:[0-9][0-9,]* )?blocks? range/.test(normalized);
+    BLOCK_RANGE_ERROR_PATTERN.test(normalized);
 }

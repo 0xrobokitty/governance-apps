@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EPOCH_LENGTH, GENESIS, LIQUID_LOCKERS, STYFI_ADDRESS, STYFIX_ADDRESS, VEYFI_REWARD_DISTRIBUTOR_ADDRESS } from "@/lib/constants";
 import { STYFI_GOVERNANCE } from "@/lib/clients/styfi/deployment";
 import { YBC_MAINNET_DEPLOYMENT } from "@/lib/clients/ybc/deployment";
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
 
 const uint = z.string().regex(/^(0|[1-9][0-9]*)$/).max(78).refine((value) => BigInt(value) < 2n ** 256n);
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
@@ -61,7 +61,10 @@ const policy: FeedTransportPolicy = {
 
 export async function fetchDaoVotingPowerSnapshot(url: string): Promise<DaoVotingPowerSnapshot> {
   return withFeedRequest(url, policy, async (response, context) => {
-    if (!response.ok) throw new Error("The voting-power snapshot is unavailable.");
+    if (!response.ok) {
+      cancelBody(response.body);
+      throw new Error("The voting-power snapshot is unavailable.");
+    }
     return parseDaoVotingPowerSnapshot(await readBoundedJson(response, context, policy));
   });
 }

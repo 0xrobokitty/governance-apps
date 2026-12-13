@@ -4,6 +4,10 @@ import { approval, approvalBar, approvalChange, thresholdStatus } from "./vote-d
 import { daoIsSignal, daoTiming } from "./lifecycle";
 import type { DaoAlertAction } from "./types";
 import type { DaoAlertContent } from "./content";
+import { LOWERCASE_ADDRESS_PATTERN, LOWERCASE_HASH_PATTERN } from "../../../../../lib/patterns";
+
+const UNSAFE_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
+const THOUSANDS_BOUNDARY_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -19,7 +23,7 @@ function escape(value: string): string {
 
 function text(value: string, limit: number): string {
   let result = "";
-  for (const character of value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ")) {
+  for (const character of value.replace(UNSAFE_CHARACTER_PATTERN, " ")) {
     const escaped = escape(character);
     if (result.length + escaped.length > limit) return `${result}…`;
     result += escaped;
@@ -28,7 +32,7 @@ function text(value: string, limit: number): string {
 }
 
 function account(value: string): string {
-  if (!/^0x[0-9a-f]{40}$/.test(value)) throw new Error("dao_render_address_invalid");
+  if (!LOWERCASE_ADDRESS_PATTERN.test(value)) throw new Error("dao_render_address_invalid");
   return `<a href="https://etherscan.io/address/${value}">${value.slice(0, 6)}…${value.slice(-4)}</a>`;
 }
 
@@ -46,7 +50,7 @@ function weight(value: string): string {
   const rounded = (raw + 5_000_000_000_000_000n) / 10_000_000_000_000_000n;
   if (raw > 0n && rounded === 0n) return "&lt;0.01";
   const [whole, fraction] = formatUnits(rounded, 2).split(".");
-  return whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : "");
+  return whole!.replace(THOUSANDS_BOUNDARY_PATTERN, ",") + (fraction ? `.${fraction}` : "");
 }
 
 const titles = {
@@ -88,7 +92,7 @@ export function renderDaoAlert(action: DaoAlertAction, content: DaoAlertContent 
     for (const [key, label] of Object.entries(copy.labels)) {
       const value = action.values[key];
       if (value === undefined) throw new Error("dao_configuration_value_missing");
-      lines.push(`${label}: ${typeof value === "string" && /^0x[0-9a-f]{40}$/.test(value) ? account(value) : text(String(value), 100)}`);
+      lines.push(`${label}: ${typeof value === "string" && LOWERCASE_ADDRESS_PATTERN.test(value) ? account(value) : text(String(value), 100)}`);
     }
     lines.push("", copy.effect);
     if (action.event === "SetVoteParameters" && action.values.voter !== DAO_VOTER) lines.push("The Voter changed to an unreviewed implementation. Decay reminders are unavailable; review bot coverage before relying on it.");
@@ -179,7 +183,7 @@ export function renderDaoAlert(action: DaoAlertAction, content: DaoAlertContent 
     if (discussion && discussion.length <= 512) links.push(`<a href="${discussion}">Discussion</a>`);
   }
   if (action.source.kind === "onchain") {
-    if (!/^0x[0-9a-f]{64}$/.test(action.txHash)) throw new Error("dao_render_tx_invalid");
+    if (!LOWERCASE_HASH_PATTERN.test(action.txHash)) throw new Error("dao_render_tx_invalid");
     links.push(`<a href="https://etherscan.io/tx/${action.txHash}">Transaction</a>`);
   } else links.push(`<a href="https://etherscan.io/block/${action.blockNumber}">Confirmed block</a>`);
   if (action.kind === "dao_proposal" && action.event === "vote") {

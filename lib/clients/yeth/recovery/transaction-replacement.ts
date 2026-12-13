@@ -4,6 +4,7 @@ import {
   type TransactionSerializable, type TransactionSerialized,
 } from "viem";
 import type { RecoveryPending } from "./pending";
+import { HASH_32_PATTERN, NONEMPTY_HEX_BYTES_PATTERN } from "@/lib/patterns";
 
 export type RecoveryReplacementResolution = {
   status: "same-call" | "nonce-consumed";
@@ -11,7 +12,7 @@ export type RecoveryReplacementResolution = {
 };
 const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 export const isRecoverySignedTransaction = (value: unknown): value is Hex =>
-  typeof value === "string" && value.length <= 262146 && /^0x(?:[0-9a-fA-F]{2})+$/.test(value);
+  typeof value === "string" && value.length <= 262146 && NONEMPTY_HEX_BYTES_PATTERN.test(value);
 const supportedTypes = new Set(["legacy", "eip2930", "eip1559", "eip4844", "eip7702"]);
 
 async function verifyOriginal(pending: RecoveryPending, signedTransaction: Hex) {
@@ -58,7 +59,7 @@ export async function resolveRecoveryReplacement(
 ): Promise<RecoveryReplacementResolution> {
   if (await client.getChainId() !== pending.chainId) throw new Error("The RPC network changed. The replacement was not verified.");
   const original = await verifyOriginal(pending, originalSignedTransaction);
-  if (!/^0x[0-9a-fA-F]{64}$/.test(replacementHash) || same(replacementHash, pending.submissionHash!)) {
+  if (!HASH_32_PATTERN.test(replacementHash) || same(replacementHash, pending.submissionHash!)) {
     throw new Error("The replacement hash must identify a different transaction.");
   }
   const [transaction, receipt] = await Promise.all([

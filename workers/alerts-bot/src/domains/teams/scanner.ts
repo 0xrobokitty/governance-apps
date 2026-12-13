@@ -65,6 +65,7 @@ import {
   sortProductLogs,
   type CanonicalProductLog,
 } from "../product-scanner-utils";
+import { DIGITS_PATTERN } from "../../../../../lib/patterns";
 
 interface StoredTeamReference {
   readonly address: string;
@@ -356,7 +357,7 @@ export function loadTeamsState(value: StoredTeamsState): TeamsState {
   const teams = new Map<Address, bigint>();
   const indexes = new Set<string>();
   for (const item of value.teams) {
-    if (typeof item !== "object" || item === null || !/^\d+$/.test(item.index)) {
+    if (typeof item !== "object" || item === null || !DIGITS_PATTERN.test(item.index)) {
       throw new Error("teams_state_invalid");
     }
     const address = normalizeAddress(item.address);
@@ -371,9 +372,9 @@ export function loadTeamsState(value: StoredTeamsState): TeamsState {
     if (
       typeof item !== "object" ||
       item === null ||
-      !/^\d+$/.test(item.period) ||
-      !/^\d+$/.test(item.revenue) ||
-      !/^\d+$/.test(item.cost)
+      !DIGITS_PATTERN.test(item.period) ||
+      !DIGITS_PATTERN.test(item.revenue) ||
+      !DIGITS_PATTERN.test(item.cost)
     ) {
       throw new Error("teams_state_invalid");
     }
@@ -823,11 +824,15 @@ export async function scanTeamsBlocks(params: {
         if (event.eventName === "AddTeam") {
           const team = asAddress(event.args.team, "teams_add_team");
           const index = asBigint(event.args.idx, "teams_add_index");
+          const [teamName, owner] = await Promise.all([
+            getName(block, team),
+            readAddress(params.rpc, block, team, "owner"),
+          ]);
           actions.push(action(log, "team_added", {
             team,
-            teamName: await getName(block, team),
+            teamName,
             teamIndex: index,
-            owner: await readAddress(params.rpc, block, team, "owner"),
+            owner,
             currentPeriod: blockPeriod(block.timestamp!),
           }));
         } else if (event.eventName === "RetireTeam") {
@@ -988,26 +993,27 @@ export async function scanTeamsBlocks(params: {
           );
           const [approvalTeam, , approvalToken, approvedAmount, , used] = await approval(params.rpc, block, index);
           if (approvalTeam !== team || approvalToken !== token || used > approvedAmount) throw new Error("teams_funding_approval_mismatch");
+          const amount = await tokenAmount(params.rpc, block, token, amountValue);
           if (event.eventName === "ClaimFunding") {
             actions.push(action(log, "team_funding_claimed", {
               approvalId: index,
               team,
               teamName: teamLabel,
-              claimed: await tokenAmount(params.rpc, block, token, amountValue),
+              claimed: amount,
               costUsd: adjustment,
               recipient: asAddress(event.args.recipient, "teams_funding_recipient"),
               vest: asAddress(event.args.vest, "teams_funding_vest"),
-              remaining: await tokenAmount(params.rpc, block, token, approvedAmount - used),
+              remaining: Object.freeze({ ...amount, value: approvedAmount - used }),
             }));
           } else {
             actions.push(action(log, "team_funding_returned", {
               approvalId: index,
               team,
               teamName: teamLabel,
-              returned: await tokenAmount(params.rpc, block, token, amountValue),
+              returned: amount,
               refundUsd: adjustment,
               sender: asAddress(event.args.sender, "teams_funding_sender"),
-              usedAfter: await tokenAmount(params.rpc, block, token, used),
+              usedAfter: Object.freeze({ ...amount, value: used }),
             }));
           }
         }
@@ -1029,11 +1035,15 @@ export async function scanTeamsBlocks(params: {
           storedDuration !== duration ||
           storedUsed !== 0n
         ) throw new Error("teams_approval_evidence_mismatch");
+        const [teamName, funding] = await Promise.all([
+          getName(block, team),
+          tokenAmount(params.rpc, block, token, storedAmount),
+        ]);
         actions.push(action(log, "team_funding_approved", {
           approvalId,
           team,
-          teamName: await getName(block, team),
-          funding: await tokenAmount(params.rpc, block, token, asBigint(event.args.amount, "teams_approval_amount")),
+          teamName,
+          funding,
           period,
           vestingDurationSeconds: duration,
           claimStartsAt: periodStart(period),
@@ -1117,19 +1127,22 @@ export async function scanTeamsBlocks(params: {
 
       if (log.address === REVENUE_RECIPIENT_ADDRESS) {
         if (event.eventName === "ToRewards" || event.eventName === "ToTreasury" || event.eventName === "ToRecovery") {
-          const token = await readAddress(params.rpc, block, normalizeAddress(REVENUE_RECIPIENT), "token");
           const amountValue = asBigint(event.args.amount, "teams_route_amount");
           const bucket = event.eventName === "ToRewards" ? 0n : event.eventName === "ToTreasury" ? 1n : 2n;
-          const shared = {
-            amount: await tokenAmount(params.rpc, block, token, amountValue),
-            usedAfter: await tokenAmount(params.rpc, block, token, await readUint(params.rpc, block, normalizeAddress(REVENUE_RECIPIENT), "used", [bucket])),
-          };
+          const [token, used, destination] = await Promise.all([
+            readAddress(params.rpc, block, REVENUE_RECIPIENT_ADDRESS, "token"),
+            readUint(params.rpc, block, REVENUE_RECIPIENT_ADDRESS, "used", [bucket]),
+            event.eventName === "ToRewards" ? null : readAddress(params.rpc, block, REVENUE_RECIPIENT_ADDRESS,
+              event.eventName === "ToTreasury" ? "treasury" : "recovery_auction"),
+          ]);
+          const amount = await tokenAmount(params.rpc, block, token, amountValue);
+          const shared = { amount, usedAfter: Object.freeze({ ...amount, value: used }) };
           if (event.eventName === "ToRewards") {
             actions.push(action(log, "team_revenue_to_rewards", { ...shared, rewardEpoch: asBigint(event.args.epoch, "teams_reward_epoch") }));
           } else if (event.eventName === "ToTreasury") {
-            actions.push(action(log, "team_revenue_to_treasury", { ...shared, treasury: await readAddress(params.rpc, block, normalizeAddress(REVENUE_RECIPIENT), "treasury") }));
+            actions.push(action(log, "team_revenue_to_treasury", { ...shared, treasury: destination! }));
           } else {
-            actions.push(action(log, "team_revenue_to_recovery", { ...shared, recoveryAuction: await readAddress(params.rpc, block, normalizeAddress(REVENUE_RECIPIENT), "recovery_auction") }));
+            actions.push(action(log, "team_revenue_to_recovery", { ...shared, recoveryAuction: destination! }));
           }
         }
       }

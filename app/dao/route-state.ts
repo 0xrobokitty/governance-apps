@@ -2,6 +2,8 @@ import type { DaoProposalRef } from "@/lib/clients/dao/types";
 import type { DaoDisplayGroup } from "@/lib/clients/dao";
 import { resolveGovernanceAppPathHref } from "@/lib/governance-links";
 
+const ABSOLUTE_URL_PATTERN = /^[a-z][a-z\d+.-]*:\/\//i;
+
 export const DAO_BOARD_GROUPS = ["upcoming", "active", "closed"] as const;
 
 export type DaoBoardGroupCounts = Record<DaoDisplayGroup, number>;
@@ -18,10 +20,9 @@ export function parseDaoBoardGroup(
   href: string,
   counts: DaoBoardGroupCounts
 ): DaoDisplayGroup {
-  const requestedGroup = new URL(
-    href,
-    "https://dao.yearn.fi"
-  ).searchParams.get("group");
+  const requestedGroup = href.includes("?")
+    ? new URL(href, "https://dao.yearn.fi").searchParams.get("group")
+    : null;
 
   if (isDaoDisplayGroup(requestedGroup)) return requestedGroup;
   if (counts.active > 0) return "active";
@@ -37,20 +38,14 @@ export function createDaoBoardGroupHref(
 ) {
   const currentUrl = new URL(currentHref, "http://localhost");
   const resolvedHostname =
-    hostname ?? (/^[a-z][a-z\d+.-]*:\/\//i.test(currentHref) ? currentUrl.host : null);
+    hostname ?? (ABSOLUTE_URL_PATTERN.test(currentHref) ? currentUrl.host : null);
   const boardHref = resolveGovernanceAppPathHref(
     "dao",
     "/",
     resolvedHostname
   );
-  const boardUrl = new URL(boardHref, currentUrl.origin);
-  boardUrl.search = currentUrl.search;
-  boardUrl.searchParams.set("group", group);
-  boardUrl.hash = "";
-
-  return boardHref.startsWith("http")
-    ? boardUrl.toString()
-    : `${boardUrl.pathname}${boardUrl.search}`;
+  currentUrl.searchParams.set("group", group);
+  return boardHref + currentUrl.search;
 }
 
 export function createDaoProposalHref(

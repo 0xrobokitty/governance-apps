@@ -7,6 +7,8 @@ import type {
   DaoProposalRef,
 } from "./types";
 
+const FINAL_ZERO_PATTERN = /0$/;
+
 const PERCENT_TENTHS = 1_000n;
 
 export type DaoVoteDisplay = {
@@ -164,7 +166,7 @@ export function formatDaoBasisPoints(basisPoints: number): string {
   const whole = Math.trunc(basisPoints / 100);
   const remainder = basisPoints % 100;
   if (remainder === 0) return `${whole}%`;
-  return `${whole}.${remainder.toString().padStart(2, "0").replace(/0$/, "")}%`;
+  return `${whole}.${remainder.toString().padStart(2, "0").replace(FINAL_ZERO_PATTERN, "")}%`;
 }
 
 function futureTiming(

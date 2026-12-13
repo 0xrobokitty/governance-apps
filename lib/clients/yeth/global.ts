@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { YETH_GLOBAL_FEED_POLICY } from "@/lib/clients/global-payload";
 import {
   YethGlobalDataSchema,
@@ -17,7 +17,7 @@ async function fetchAndValidate(url: string, label: string) {
   try {
     return await withFeedRequest(url, YETH_GLOBAL_FEED_POLICY, async (response, context) => {
       if (!response.ok) {
-        void response.body?.cancel().catch(() => undefined);
+        cancelBody(response.body);
         console.warn(`yETH global data fetch failed (${label}):`, response.status);
         return null;
       }

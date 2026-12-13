@@ -1,6 +1,10 @@
 import { formatUnits } from "viem";
 import { nowSeconds as getNowSeconds } from "@/lib/mocks/time";
 
+const TRAILING_FRACTION_ZEROS_PATTERN = /\.?0+$/;
+const DECIMAL_PARTS_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/;
+const THOUSANDS_BOUNDARY_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
+
 export const UNAVAILABLE_VALUE = "--";
 
 type RoundedDecimal = {
@@ -45,7 +49,7 @@ export function formatDecimalAmount(
 export function formatInputAmount(amount: bigint, decimals = 18): string {
   const raw = formatUnits(amount, decimals);
   if (!raw.includes(".")) return raw;
-  const trimmed = raw.replace(/\.?0+$/, "");
+  const trimmed = raw.replace(TRAILING_FRACTION_ZEROS_PATTERN, "");
   return trimmed.length ? trimmed : "0";
 }
 
@@ -171,7 +175,7 @@ function parseDecimalString(
 ): { amount: bigint; decimals: number } | null {
   if (value === null || value === undefined) return null;
   const normalized = value.trim();
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(normalized);
+  const match = DECIMAL_PARTS_PATTERN.exec(normalized);
   if (!match) return null;
 
   const [, sign, integer, fraction = ""] = match;
@@ -198,7 +202,7 @@ function smallestVisibleValue(decimals: number): string {
 }
 
 function groupInteger(value: string): string {
-  return value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return value.replace(THOUSANDS_BOUNDARY_PATTERN, ",");
 }
 
 export function getCurrentEpoch(

@@ -9,6 +9,7 @@ import { addDaoExecutionPreflight, prepareDaoLiveAction, prepareDaoLivePropose, 
 import type { DaoVoteDirection } from "./types";
 import type { DaoClient } from "./client";
 import type { DaoAccountProposalState, DaoProposalRef } from "./types";
+import { HEX_BYTES_PATTERN } from "@/lib/patterns";
 
 export const DAO_VOTING_ABI = parseAbi([
   "function proposals(uint256) view returns ((address proposer,uint256 epoch,bytes32 ipfs,bytes32 script_hash,uint256 threshold,uint256 votes,uint256 yea,bool retracted,bool executed,bool flagged,bool vetoed))",
@@ -43,7 +44,7 @@ const protocolStatuses = ["PROPOSED", "RETRACTED", "VOTING", "PASSED", "FAILED",
 export async function readDaoRpc(rpc: DaoRpc, address: Address, abi: Abi, name: string, args: readonly unknown[], blockHash: Hex) {
   const data = encodeFunctionData({ abi, functionName: name, args });
   const result = await rpc.request({ method: "eth_call", params: [{ to: address, data }, { blockHash, requireCanonical: true }] });
-  if (typeof result !== "string" || !/^0x(?:[0-9a-fA-F]{2})*$/.test(result)) throw new Error("Invalid DAO RPC result.");
+  if (typeof result !== "string" || !HEX_BYTES_PATTERN.test(result)) throw new Error("Invalid DAO RPC result.");
   return decodeFunctionResult({ abi, functionName: name, data: result as Hex });
 }
 

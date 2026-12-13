@@ -6,9 +6,9 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import { Button, getButtonClassName } from "@/components/ui/Button";
+import { getButtonClassName } from "@/components/ui/Button";
 import { StatsBar } from "@/components/ui/StatsBar";
-import { UtcTime } from "@/components/ui/UtcTime";
+import { DataStatusNotice } from "@/components/ui/DataStatusNotice";
 import { cn } from "@/lib/cn";
 import {
   deriveTeamsViewerForTeam,
@@ -150,18 +150,16 @@ export function TeamsPageClient() {
     if (typeof window === "undefined") return;
 
     const applyLocation = () => {
-      const nextRoute = parseTeamsRouteState(window.location.href, {
+      const url = new URL(window.location.href);
+      const nextRoute = parseTeamsRouteState(url, {
         canUseAdmin: showAdminSection,
         adminAuthorizationReady: routeAuthorizationReady,
       });
-      const canonicalHref = getCanonicalTeamsRouteHref(
-        window.location.href,
-        nextRoute
-      );
+      const canonicalHref = getCanonicalTeamsRouteHref(url, nextRoute);
       if (
         canonicalHref &&
         (routeAuthorizationReady ||
-          !isTeamsAdminRouteRequest(window.location.href))
+          !isTeamsAdminRouteRequest(url))
       ) {
         window.history.replaceState(null, "", canonicalHref);
       }
@@ -315,7 +313,8 @@ export function TeamsPageClient() {
 
       <main className="container mx-auto space-y-6 px-4 py-8 md:px-6 md:py-10">
         {isLiveBackend ? (
-          <TeamsDataStatusNotice
+          <DataStatusNotice
+            labels={teamsCopy.page}
             isRefreshing={runtimeQuery.isRefreshing}
             lastUpdatedAt={runtimeQuery.lastUpdatedAt}
             onRetry={() => {
@@ -469,96 +468,4 @@ function getTeamsScrollTargetId(section: TeamsRouteSection) {
     section === "admin"
     ? TEAMS_PAGE_TOP_ID
     : section;
-}
-
-export function TeamsDataStatusNotice({
-  isRefreshing = false,
-  lastUpdatedAt,
-  onRetry,
-  readStatus,
-  warningMessage,
-}: {
-  isRefreshing?: boolean;
-  lastUpdatedAt?: number | null;
-  onRetry?: () => void;
-  readStatus: "current" | "stale" | "unavailable";
-  warningMessage?: string | null;
-}) {
-  if (readStatus === "current") {
-    return (
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary"
-        role="status"
-        aria-live="polite"
-      >
-        {isRefreshing ? <span>{teamsCopy.page.refreshing}</span> : null}
-        {lastUpdatedAt !== null && lastUpdatedAt !== undefined ? (
-          <span className="min-w-0 text-pretty break-words [overflow-wrap:anywhere]">
-            {teamsCopy.page.lastUpdated}:{" "}
-            <UtcTime
-              className="font-number tabular-nums"
-              timestamp={lastUpdatedAt}
-            />
-          </span>
-        ) : null}
-      </div>
-    );
-  }
-
-  const isUnavailable = readStatus === "unavailable";
-  return (
-    <div
-      className={
-        isUnavailable
-          ? "flex min-w-0 flex-col gap-3 rounded-box border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950 sm:flex-row sm:items-start sm:justify-between"
-          : "flex min-w-0 flex-col gap-3 rounded-box border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between"
-      }
-      role="status"
-      aria-live="polite"
-    >
-      <div className="min-w-0 space-y-1">
-        {isUnavailable ? (
-          <p className="text-balance font-bold">
-            {teamsCopy.page.unavailableTitle}
-          </p>
-        ) : null}
-        {isUnavailable ? (
-          <p className="text-pretty text-sm leading-6">
-            {teamsCopy.page.unavailableBody}
-          </p>
-        ) : null}
-        {!isUnavailable && warningMessage ? (
-          <p className="min-w-0 text-pretty break-words [overflow-wrap:anywhere]">
-            {warningMessage}
-          </p>
-        ) : null}
-        {lastUpdatedAt !== null && lastUpdatedAt !== undefined ? (
-          <p className="min-w-0 break-words font-number text-xs tabular-nums [overflow-wrap:anywhere]">
-            {teamsCopy.page.lastUpdated}:{" "}
-            <UtcTime timestamp={lastUpdatedAt} />
-          </p>
-        ) : null}
-        {isUnavailable && warningMessage ? (
-          <p className="min-w-0 text-pretty break-words font-number text-xs opacity-80 [overflow-wrap:anywhere]">
-            {warningMessage}
-          </p>
-        ) : null}
-      </div>
-      {onRetry ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="shrink-0"
-          disabled={isRefreshing}
-          aria-busy={isRefreshing || undefined}
-          onClick={onRetry}
-        >
-          {isRefreshing
-            ? teamsCopy.page.retrying
-            : teamsCopy.page.retryCta}
-        </Button>
-      ) : null}
-    </div>
-  );
 }

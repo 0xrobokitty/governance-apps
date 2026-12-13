@@ -3,6 +3,8 @@ import {
   type ActiveAlertDomainId,
 } from "./domain-registry";
 
+const TOKEN_AMOUNT_PATTERN = /^(\d+)(?:\.(\d{1,18}))?$/;
+
 export interface AlertsEnv {
   ALERT_STATE: DurableObjectNamespace;
   DAO_APP?: Pick<Fetcher, "fetch">;
@@ -101,7 +103,7 @@ function integer(
 
 function ethToWei(value: string | undefined): bigint {
   const normalized = value?.trim() ?? "0.5";
-  const match = /^(\d+)(?:\.(\d{1,18}))?$/.exec(normalized);
+  const match = TOKEN_AMOUNT_PATTERN.exec(normalized);
   if (match === null) throw new Error("alert_config_yeth_daily_delta_invalid");
   const whole = BigInt(match[1]!);
   const fraction = (match[2] ?? "").padEnd(18, "0");

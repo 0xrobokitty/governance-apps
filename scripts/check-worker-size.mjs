@@ -5,6 +5,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+const UPLOAD_SIZE_PATTERN = /Total Upload:\s+([\d.]+)\s+KiB\s+\/\s+gzip:\s+([\d.]+)\s+KiB/;
+
 const ROOT = process.cwd();
 const DEFAULT_CONFIG = "wrangler.preprod.jsonc";
 export const CLOUDFLARE_PAID_LIMIT_KIB = 10 * 1024;
@@ -13,7 +15,7 @@ export const DEFAULT_WARN_KIB = 7.5 * 1024;
 
 export function parseWorkerUploadSize(output) {
   const match = output.match(
-    /Total Upload:\s+([\d.]+)\s+KiB\s+\/\s+gzip:\s+([\d.]+)\s+KiB/
+    UPLOAD_SIZE_PATTERN
   );
   if (!match) return null;
 

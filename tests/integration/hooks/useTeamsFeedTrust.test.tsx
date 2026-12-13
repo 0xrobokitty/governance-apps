@@ -297,22 +297,11 @@ describe("useTeamsState canonical feed trust", () => {
       expect(result.current.readStatus).toBe("current");
       expect(result.current.writeFeed?.version).toBe(2);
     });
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
-    );
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
-    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [url, options] of fetchMock.mock.calls) {
+      expect(url).toBe("/api/teams-data");
+      expect(options).toMatchObject({ cache: "no-store", credentials: "same-origin", redirect: "manual", signal: expect.any(AbortSignal) });
+    }
   });
 
   it("reverifies every same-block A to B to A to B activation", async () => {

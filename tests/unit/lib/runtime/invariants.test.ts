@@ -1,97 +1,56 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-
-const ORIGINAL_ENV = { ...process.env };
-
-function restoreEnv() {
-  process.env = { ...ORIGINAL_ENV };
-}
-
-async function loadInvariants() {
-  vi.resetModules();
-  return import("@/lib/runtime/invariants");
-}
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertProductionRuntimeInvariants } from "@/lib/runtime/invariants";
 
 describe("production runtime invariants", () => {
-  afterEach(() => {
-    restoreEnv();
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_RUNTIME_MODE", undefined);
+    vi.stubEnv("VERCEL_ENV", undefined);
+    vi.stubEnv("CF_PAGES_ENV", undefined);
+    vi.stubEnv("DEPLOYMENT_ENV", undefined);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "false");
+    vi.stubEnv("NEXT_PUBLIC_E2E", "false");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_SIMULATION_TRANSPORT_FALLBACK", "false");
+    vi.stubEnv("NEXT_PUBLIC_RPC_URLS", "https://rpc.example.invalid");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("accepts a configured production runtime", () => {
+    expect(() => assertProductionRuntimeInvariants("test/valid")).not.toThrow();
   });
 
-  it("enforces invariants whenever runtime mode resolves to production", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "production";
-    env.NEXT_PUBLIC_USE_MOCKS = "true";
-    env.NEXT_PUBLIC_RPC_URLS = "https://rpc.example.invalid";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
-    expect(() => assertProductionRuntimeInvariants("test/local-build")).toThrow(
-      "NEXT_PUBLIC_USE_MOCKS"
-    );
+  it("rejects mocks at both entry points even after the first check throws", () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "true");
+    expect(() => assertProductionRuntimeInvariants("web3/wagmi")).toThrow("NEXT_PUBLIC_USE_MOCKS");
+    expect(() => assertProductionRuntimeInvariants("state/protocol")).toThrow("NEXT_PUBLIC_USE_MOCKS");
   });
 
-  it("still enforces when mode is explicitly set to production", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "development";
-    env.NEXT_PUBLIC_RUNTIME_MODE = "production";
-    env.NEXT_PUBLIC_E2E = "true";
-    env.NEXT_PUBLIC_RPC_URLS = "https://rpc.example.invalid";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
-    expect(() => assertProductionRuntimeInvariants("test/prod")).toThrow(
-      "NEXT_PUBLIC_E2E"
-    );
+  it("enforces explicit production mode in a development build", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_RUNTIME_MODE", "production");
+    vi.stubEnv("NEXT_PUBLIC_E2E", "true");
+    expect(() => assertProductionRuntimeInvariants("test/prod")).toThrow("NEXT_PUBLIC_E2E");
   });
 
-  it("enforces RPC URL presence in production mode", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "production";
-    env.NEXT_PUBLIC_USE_MOCKS = "false";
-    env.NEXT_PUBLIC_E2E = "false";
-    env.NEXT_PUBLIC_RPC_URLS = " , ";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
-    expect(() => assertProductionRuntimeInvariants("test/rpc")).toThrow(
-      "NEXT_PUBLIC_RPC_URLS"
-    );
+  it("requires a non-empty RPC URL in production", () => {
+    vi.stubEnv("NEXT_PUBLIC_RPC_URLS", " , ");
+    expect(() => assertProductionRuntimeInvariants("test/rpc")).toThrow("NEXT_PUBLIC_RPC_URLS");
   });
 
-  it("does not enforce in preview mode", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "production";
-    env.NEXT_PUBLIC_RUNTIME_MODE = "preview";
-    env.NEXT_PUBLIC_E2E = "true";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
-    expect(() =>
-      assertProductionRuntimeInvariants("test/preview")
-    ).not.toThrow();
+  it("allows E2E in preview mode", () => {
+    vi.stubEnv("NEXT_PUBLIC_RUNTIME_MODE", "preview");
+    vi.stubEnv("NEXT_PUBLIC_E2E", "true");
+    expect(() => assertProductionRuntimeInvariants("test/preview")).not.toThrow();
   });
 
-  it("does not enforce in development mode", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "development";
-    env.NEXT_PUBLIC_USE_MOCKS = "true";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
-    expect(() =>
-      assertProductionRuntimeInvariants("test/development")
-    ).not.toThrow();
+  it("allows mocks in development mode", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCKS", "true");
+    expect(() => assertProductionRuntimeInvariants("test/development")).not.toThrow();
   });
 
-  it("forbids simulation transport fallback in production mode", async () => {
-    const env = process.env as Record<string, string | undefined>;
-    env.NODE_ENV = "production";
-    env.NEXT_PUBLIC_USE_MOCKS = "false";
-    env.NEXT_PUBLIC_E2E = "false";
-    env.NEXT_PUBLIC_RPC_URLS = "https://rpc.example.invalid";
-    env.NEXT_PUBLIC_ENABLE_SIMULATION_TRANSPORT_FALLBACK = "true";
-
-    const { assertProductionRuntimeInvariants } = await loadInvariants();
-
+  it("forbids simulation transport fallback in production", () => {
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_SIMULATION_TRANSPORT_FALLBACK", "true");
     expect(() => assertProductionRuntimeInvariants("test/sim-fallback")).toThrow(
       "NEXT_PUBLIC_ENABLE_SIMULATION_TRANSPORT_FALLBACK"
     );

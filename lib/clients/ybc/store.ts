@@ -27,6 +27,8 @@ import type {
   YbcVoteChoice,
 } from "./types";
 
+const TRAILING_FRACTION_ZEROS_PATTERN = /\.?0+$/;
+
 const DAY_SECONDS = 86_400;
 const DEFAULT_EPOCH_DURATION_SECONDS = 7 * DAY_SECONDS;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
@@ -86,7 +88,7 @@ function formatAmount(value: number): string {
     return String(value);
   }
 
-  return value.toFixed(4).replace(/\.?0+$/, "");
+  return value.toFixed(4).replace(TRAILING_FRACTION_ZEROS_PATTERN, "");
 }
 
 function sumAmounts(values: readonly string[]) {

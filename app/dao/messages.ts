@@ -114,6 +114,7 @@ export const daoCopy = {
     lastGood: "Showing the last valid snapshot.",
     updateFailed: "Updates unavailable.",
     refresh: "Refresh",
+    refreshing: "Refreshing",
     trust: "Cached chain data; transactions require fresh checks.",
     pendingCreation: "The saved transaction is awaiting proposal indexing. Refresh to check the feed.",
     eligible: "The observed voting conditions permit participation.",

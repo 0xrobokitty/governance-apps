@@ -8,6 +8,8 @@ import { pathToFileURL } from "node:url";
 import { CID } from "multiformats/cid";
 import { sha256 } from "multiformats/hashes/sha2";
 
+const WHITESPACE_PATTERN = /\s/;
+
 export const acceptanceLimits = {
   hourlyDocuments: 3, dailyDocuments: 3, monthlyDocuments: 3, documents: 3, bytes: 393216,
   concurrent: 2, uploadAttempts: 4, documentUploadAttempts: 2,
@@ -61,7 +63,7 @@ async function hiddenKey() {
         for (const char of chars) {
           if (char === "\r" || char === "\n") {
             process.stdin.off("data", input);
-            if (!key || /\s/.test(key)) reject(new Error("Empty or invalid private input"));
+            if (!key || WHITESPACE_PATTERN.test(key)) reject(new Error("Empty or invalid private input"));
             else resolveKey(key);
             return;
           }

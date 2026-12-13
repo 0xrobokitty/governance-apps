@@ -11,6 +11,18 @@ import type {
   DaoVerifiedSource,
 } from "./types";
 
+const HEADING_PUNCTUATION_PATTERN = /[^\p{L}\p{M}\p{N}_\s-]/gu;
+const WHITESPACE_PATTERN = /\s+/gu;
+const SUMMARY_TITLE_PATTERN = /^summary$/iu;
+const PATH_OR_QUERY_PATTERN = /[/?#]/u;
+const MEDIA_TYPE_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/u;
+const LOWERCASE_DIGEST_PATTERN = /^0x[0-9a-f]{64}$/u;
+const FRAGMENT_ID_PATTERN = /^[\p{L}\p{M}\p{N}_-]+$/u;
+const QUERY_OR_FRAGMENT_PATTERN = /[?#]/u;
+const ENCODED_SEPARATOR_PATTERN = /%2f|%5c/iu;
+const LINE_BREAK_PATTERN = /\r\n|\r|\n/u;
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f]/u;
+
 export const DAO_PROPOSAL_MARKDOWN_LIMITS = {
   maxUtf8Bytes: 32_768,
   maxTitleGraphemes: 140,
@@ -307,9 +319,9 @@ export function parseDaoProposalContent(
       const slug = inlineText(node)
         .normalize("NFC")
         .toLowerCase()
-        .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, "")
+        .replace(HEADING_PUNCTUATION_PATTERN, "")
         .trim()
-        .replace(/\s+/gu, "-") || "section";
+        .replace(WHITESPACE_PATTERN, "-") || "section";
       let id = slug;
       let suffix = 0;
       while (headingIds.has(id)) id = `${slug}-${++suffix}`;
@@ -483,7 +495,7 @@ export function parseDaoProposalContent(
 /** An optional level-two Summary heading belongs to the introductory summary. */
 export function getDaoSummaryNodeIndex(ast: DaoMarkdownRoot): number {
   const heading = ast.children[1];
-  return heading?.type === "heading" && heading.depth === 2 && /^summary$/iu.test(inlineText(heading).trim()) ? 2 : 1;
+  return heading?.type === "heading" && heading.depth === 2 && SUMMARY_TITLE_PATTERN.test(inlineText(heading).trim()) ? 2 : 1;
 }
 
 export function resolveDaoProposalAttachment(
@@ -492,7 +504,7 @@ export function resolveDaoProposalAttachment(
 ): DaoProposalAttachmentResolution {
   if (target.startsWith("ipfs://")) {
     const cid = target.slice("ipfs://".length);
-    if (!cid || /[/?#]/u.test(cid) || !isCanonicalRawSha256Cid(cid)) {
+    if (!cid || PATH_OR_QUERY_PATTERN.test(cid) || !isCanonicalRawSha256Cid(cid)) {
       return {
         state: "invalid",
         code: "INVALID_ASSET_CID",
@@ -773,11 +785,11 @@ function hasValidDimensions(asset: DaoProposalAsset): boolean {
 }
 
 function isValidMediaType(value: string): boolean {
-  return /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/u.test(value) && !containsUnsafeControl(value);
+  return MEDIA_TYPE_PATTERN.test(value) && !containsUnsafeControl(value);
 }
 
 function isExactSha256Digest(value: string): value is Hex {
-  return /^0x[0-9a-f]{64}$/u.test(value);
+  return LOWERCASE_DIGEST_PATTERN.test(value);
 }
 
 function isCanonicalRawSha256Cid(value: string): boolean {
@@ -797,7 +809,7 @@ export function getDaoMarkdownFragmentId(value: string): string | null {
   if (!value.startsWith("#")) return null;
   try {
     const fragment = decodeURIComponent(value.slice(1)).normalize("NFC").toLowerCase();
-    return /^[\p{L}\p{M}\p{N}_-]+$/u.test(fragment) ? fragment : null;
+    return FRAGMENT_ID_PATTERN.test(fragment) ? fragment : null;
   } catch {
     return null;
   }
@@ -821,7 +833,7 @@ function isSafeDaoMarkdownLink(value: string): boolean {
 
 function isSafeIpfsLink(value: string): boolean {
   const remainder = value.slice("ipfs://".length);
-  if (!remainder || /[?#]/u.test(remainder)) return false;
+  if (!remainder || QUERY_OR_FRAGMENT_PATTERN.test(remainder)) return false;
   const [cid, ...segments] = remainder.split("/");
   if (!isCanonicalCid(cid)) return false;
   return segments.every((segment) => segment && !hasTraversalAtAnyDecodeDepth(segment));
@@ -837,7 +849,7 @@ function isCanonicalCid(value: string): boolean {
 }
 
 function validateManifestPath(path: string): Extract<DaoProposalAttachmentResolution, { state: "invalid" }> | null {
-  if (!hasRoundTrippingUnicode(path) || containsUnsafeControl(path) || path.includes("\\") || /[?#]/u.test(path)) {
+  if (!hasRoundTrippingUnicode(path) || containsUnsafeControl(path) || path.includes("\\") || QUERY_OR_FRAGMENT_PATTERN.test(path)) {
     return { state: "invalid", code: "INVALID_ASSET_PATH", message: "Asset paths may not contain controls, backslashes, queries, or fragments." };
   }
   let decoded = path;
@@ -849,7 +861,7 @@ function validateManifestPath(path: string): Extract<DaoProposalAttachmentResolu
         return { state: "invalid", code: "ASSET_TRAVERSAL", message: "Asset paths may not contain dot-segment traversal." };
       }
     }
-    if (/%2f|%5c/iu.test(decoded)) {
+    if (ENCODED_SEPARATOR_PATTERN.test(decoded)) {
       return { state: "invalid", code: "ASSET_TRAVERSAL", message: "Asset paths may not contain encoded separators." };
     }
     let next: string;
@@ -877,7 +889,7 @@ function validateManifestPath(path: string): Extract<DaoProposalAttachmentResolu
 function hasTraversalAtAnyDecodeDepth(value: string): boolean {
   let decoded = value;
   for (let depth = 0; depth < 8; depth += 1) {
-    if (decoded === "." || decoded === ".." || /%2f|%5c/iu.test(decoded)) return true;
+    if (decoded === "." || decoded === ".." || ENCODED_SEPARATOR_PATTERN.test(decoded)) return true;
     try {
       const next = decodeURIComponent(decoded);
       if (next === decoded) return false;
@@ -1011,7 +1023,7 @@ function errorAt(code: DaoProposalContentErrorCode, message: string, node: DaoMa
 
 function sourceError(code: DaoProposalContentErrorCode, message: string, source: string, offset: number): DaoProposalContentError {
   const before = source.slice(0, offset);
-  const lines = before.split(/\r\n|\r|\n/u);
+  const lines = before.split(LINE_BREAK_PATTERN);
   return { code, message, offset, line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1, manifestIndex: null };
 }
 
@@ -1049,7 +1061,7 @@ function dedupeErrors(errors: DaoProposalContentError[]): DaoProposalContentErro
 }
 
 function containsUnsafeControl(value: string): boolean {
-  return /[\u0000-\u001f\u007f-\u009f]/u.test(value);
+  return CONTROL_CHARACTER_PATTERN.test(value);
 }
 
 function hasRoundTrippingUnicode(value: string): boolean {

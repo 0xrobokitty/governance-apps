@@ -75,7 +75,7 @@ function withSecurityHeaders(
 export function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const requestHostname = resolveRequestHostname(request.headers, url.hostname);
-  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const nonce = crypto.randomUUID().replaceAll("-", "");
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
 

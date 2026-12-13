@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
 import { parseTreasuryFeed, TREASURY_FEED_MAX_PAYLOAD_BYTES, TreasuryFeedError, type TreasuryFeed } from "@/lib/schemas/treasury-feed";
 
 export { TreasuryFeedError, TREASURY_FEED_STALE_SECONDS } from "@/lib/schemas/treasury-feed";
@@ -17,7 +17,7 @@ export const TREASURY_FEED_POLICY: FeedTransportPolicy = {
 export async function fetchTreasuryFeed(): Promise<TreasuryFeed> {
   return withFeedRequest("/api/treasury-data", TREASURY_FEED_POLICY, async (response, context) => {
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
+      cancelBody(response.body);
       throw new TreasuryFeedError(response.status === 504 ? "timeout" : "unavailable", "Treasury feed is unavailable.");
     }
     const feed = parseTreasuryFeed(await readBoundedJson(response, context, TREASURY_FEED_POLICY));

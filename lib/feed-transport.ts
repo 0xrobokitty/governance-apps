@@ -1,3 +1,8 @@
+/** Cleanup must not delay an error or replace it with a cancellation failure. */
+export function cancelBody(body: { cancel(reason?: unknown): Promise<unknown> } | null, reason?: unknown) {
+  try { void body?.cancel(reason).catch(() => undefined); } catch { /* Best effort. */ }
+}
+
 export type FeedRequestContext = {
   deadlineAt: number;
   signal: AbortSignal;
@@ -49,12 +54,16 @@ export async function withFeedRequest<T>(
   try {
     const response = await Promise.race([
       fetcher(url, {
+        // Same-origin API calls need the browser's Access session on beta hosts.
+        // Never follow a feed redirect or send cookies to a third party.
+        redirect: "manual",
+        credentials: typeof window === "undefined" ? "omit" : "same-origin",
         ...policy.fetchOptions,
         signal: abortController.signal,
       }).then((response) => {
         // A non-compliant fetch can resolve after cancellation. Do not retain its body.
         if (abortController.signal.aborted) {
-          void response.body?.cancel().catch(() => undefined);
+          cancelBody(response.body);
           throw abortController.signal.reason;
         }
         return response;
@@ -89,7 +98,7 @@ export async function readBoundedJson(
       Number.isFinite(declaredBytes) &&
       declaredBytes > policy.maximumPayloadBytes
     ) {
-      await response.body?.cancel().catch(() => undefined);
+      cancelBody(response.body);
       throw policy.createPayloadTooLargeError();
     }
   }
@@ -102,9 +111,7 @@ export async function readBoundedJson(
   const chunks: Uint8Array[] = [];
   let payloadBytes = 0;
   const cancelReader = () => {
-    void reader
-      .cancel(context.signal.reason ?? policy.timeoutCancelReason)
-      .catch(() => undefined);
+    cancelBody(reader, context.signal.reason ?? policy.timeoutCancelReason);
   };
   context.signal.addEventListener("abort", cancelReader, { once: true });
 
@@ -123,7 +130,7 @@ export async function readBoundedJson(
       if (done) break;
       payloadBytes += value.byteLength;
       if (payloadBytes > policy.maximumPayloadBytes) {
-        await reader.cancel(policy.payloadTooLargeCancelReason);
+        cancelBody(reader, policy.payloadTooLargeCancelReason);
         throw policy.createPayloadTooLargeError();
       }
       chunks.push(value);
@@ -154,18 +161,14 @@ async function readBeforeDeadline(
 ): Promise<ReadableStreamReadResult<Uint8Array>> {
   const remainingMs = deadlineAt - Date.now();
   if (remainingMs <= 0) {
-    void reader
-      .cancel(policy.timeoutCancelReason)
-      .catch(() => undefined);
+    cancelBody(reader, policy.timeoutCancelReason);
     throw policy.createTimeoutError();
   }
 
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
     timeout = setTimeout(() => {
-      void reader
-        .cancel(policy.timeoutCancelReason)
-        .catch(() => undefined);
+      cancelBody(reader, policy.timeoutCancelReason);
       reject(policy.createTimeoutError());
     }, remainingMs);
   });

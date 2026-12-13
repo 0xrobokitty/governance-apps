@@ -76,7 +76,7 @@ describe("GET /api/ybc-data", () => {
     expect(response.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledWith(
       "https://example.invalid/ybc.json",
-      { signal: expect.any(AbortSignal) }
+      { credentials: "omit", redirect: "manual", signal: expect.any(AbortSignal) }
     );
     await expect(response.json()).resolves.toEqual(payload);
   });

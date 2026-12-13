@@ -1,7 +1,7 @@
 # Security Hardening: Production Baseline
 
 Status: Active baseline for all application routes
-Updated: 2026-11-17
+Updated: 2026-12-12
 
 This document defines the enforced frontend security controls and release invariants.
 
@@ -136,21 +136,27 @@ makes no asset request until the user opens one. A card is accepted only for a
 sole image token in a top-level body paragraph after the summary; nested or
 mixed image contexts fail. It never renders SVG inline.
 
-### 2.7 Glob and minimatch compatibility overrides
+### 2.7 Build and transport compatibility overrides
 
-The following exact-parent overrides address
-[glob cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) and
-[minimatch pattern amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-They also replace the earlier minifier-only glob 10.5.0 override.
+These overrides pin patches for [glob](https://github.com/advisories/GHSA-qxr8-q827-836c),
+[minimatch](https://github.com/advisories/GHSA-3924-r96c-gp9w),
+[Terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) and
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). Recheck the resolved versions
+when updating a parent and remove overrides when the parent includes the fix.
 
 | Parent | Installed child |
 | --- | --- |
-| `@opennextjs/cloudflare@1.20.16` | `glob@14.0.4` |
-| `@node-minify/core@9.0.2` | `glob@14.0.4` |
-| `eslint@10.12.0` | `minimatch@11.0.6` |
-| `@eslint/config-array@0.23.5` | `minimatch@11.0.6` |
-| `@typescript-eslint/typescript-estree@8.70.1` | `minimatch@11.0.6` |
-| `glob@14.0.4` | `minimatch@11.0.6` |
+| `@opennextjs/cloudflare@1.20.16` | `glob@14.0.7` |
+| `@node-minify/core@9.0.2` | `glob@14.0.7` |
+| `eslint@10.12.0` | `minimatch@11.0.10` |
+| `@eslint/config-array@0.23.5` | `minimatch@11.0.10` |
+| `@typescript-eslint/typescript-estree@8.70.1` | `minimatch@11.0.10` |
+| `glob@14.0.7` | `minimatch@11.0.10` |
+| `@node-minify/terser@9.0.1` | `terser@5.51.4` |
+| `viem@2.57.7` | `ws@8.23.1` |
+| `miniflare@5.20261104.0-beta` | `ws@8.23.1` |
+
+WalletConnect stays on ws 7.5.14. ESLint resolves [cross-spawn](https://github.com/advisories/GHSA-w3gc-668g-rf8f) 7.1.2 through its existing range.
 
 Upgrade glob and minimatch together. Minimatch 11 uses Matcher objects where older glob releases expect regular expressions.
 Glob 14 supports that representation. ESLint and its parser use the retained matching APIs.
@@ -184,9 +190,8 @@ it compiles a regular expression. Use standard globs such as `**/*.ts` or
 braces such as `*.{ts,tsx}` for repository file selection.
 
 Run `npm ci` with scripts enabled. Both build commands run
-`npm run check:picomatch` to verify the installed guard. The registry audit
-still reports the affected upstream versions because the fix is local.
-Keep that finding visible. When an upstream fix is available, update all
+`npm run check:picomatch` to verify the installed guard. Registry audits do not verify these local
+patches. When an upstream fix is available, update all
 standalone and bundled copies, rerun the full checks, then remove the guard.
 
 ## 3. Production Runtime Invariants
@@ -200,7 +205,8 @@ Runtime mode contract:
 
 Production invariants (enforced when runtime mode resolves to `production`):
 
-- `NEXT_PUBLIC_RUNTIME_MODE` must resolve to `production` for production deployments.
+- The production validation script requires an explicit `NEXT_PUBLIC_RUNTIME_MODE` of `production` or its alias `prod`. Deployment markers cannot override a missing or invalid value.
+- Wallet and protocol initialization each validate the production flags, even if an earlier check failed.
 - `NEXT_PUBLIC_USE_MOCKS` must be `false`
 - `NEXT_PUBLIC_E2E` must be `false`
 - `NEXT_PUBLIC_WC_PROJECT_ID` is required
@@ -356,7 +362,11 @@ Future hardening (recommended):
 
 ## Bounded requests and route policies
 
-The global Stats and legacy yETH feeds share the bounded feed transport.
+The shared feed transport sends credentials only on same-origin browser requests
+so protected beta APIs receive the Access session. Server requests omit credentials.
+The transport does not follow redirects.
+Configure direct feed URLs. An HTTP error or oversized response triggers best-effort
+cancellation without waiting for the upstream stream to close.
 One 10-second deadline covers each fetch and its response body.
 The global feed limit is 1 MiB. The legacy yETH feed limit is 64 KiB.
 The same limits apply to the API proxies and direct client reads.

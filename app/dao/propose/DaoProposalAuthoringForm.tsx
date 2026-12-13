@@ -69,6 +69,8 @@ import { daoProposeCopy } from "./messages";
 import { DaoMarkdownEditor } from "./DaoMarkdownEditor";
 import { createDaoProposalHref } from "../route-state";
 
+const LINE_BREAK_PATTERN = /\r\n|\r|\n/u;
+
 const FIELD_CLASS_NAME =
   "w-full rounded-box border border-border bg-surface px-3 text-base text-text-primary shadow-sm transition-[border-color,box-shadow] duration-150 ease-out placeholder:text-text-secondary focus:border-text-primary focus:outline-none focus:ring-2 focus:ring-text-primary focus:ring-offset-2 focus:ring-offset-app motion-reduce:transition-none";
 const INPUT_CLASS_NAME = `${FIELD_CLASS_NAME} h-12`;
@@ -190,7 +192,7 @@ function DaoProposalAuthoringFormState({
   const composedMarkdown = useMemo(() => composeDaoProposalMarkdown(title, markdown, originalMarkdown), [title, markdown, originalMarkdown]);
   const titleError = validateDaoAuthoringTitle(title);
   const bodyOffset = composedMarkdown.length - markdown.length;
-  const bodyLineOffset = composedMarkdown.slice(0, bodyOffset).split(/\r\n|\r|\n/u).length - 1;
+  const bodyLineOffset = composedMarkdown.slice(0, bodyOffset).split(LINE_BREAK_PATTERN).length - 1;
   const parsedDraftContent = useMemo(
     () =>
       parseDaoProposalContent({
@@ -1548,7 +1550,7 @@ function getWalletProposalIdentity(
 
 function resolveAbsoluteHref(href: string): string {
   if (typeof window === "undefined") return href;
-  return new URL(href, window.location.origin).toString();
+  return href.startsWith("/") ? window.location.origin + href : href;
 }
 
 export function DaoProposalEligibility({

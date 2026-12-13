@@ -2,6 +2,8 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
+
+const IPFS_PATH_PATTERN = /^\/ipfs\/bafkrei[a-z2-7]{52}$/;
 const directory = process.env.DAO_FORK_DIR ?? "/tmp/governance-dao-uat";
 const ipfs = new URL(process.env.DAO_LOCAL_IPFS_API_URL ?? "http://127.0.0.1:15001");
 if (ipfs.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(ipfs.hostname) || ipfs.username || ipfs.password) {
@@ -29,7 +31,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (request.method !== "GET") { response.writeHead(405).end(); return; }
-    if (/^\/ipfs\/bafkrei[a-z2-7]{52}$/.test(request.url)) {
+    if (IPFS_PATH_PATTERN.test(request.url)) {
       if (request.headers.authorization) throw new Error("Gateway credentials are forbidden");
       const result = await fetch(ipfs.origin + "/api/v0/block/get?arg=" + request.url.slice(6), {
         method: "POST", signal: AbortSignal.timeout(15_000),

@@ -10,6 +10,10 @@ import {
 import type { RecoveryCompletion, RecoveryPendingAction } from "@/lib/clients/yeth/recovery/pending";
 import type { RecoveryExitStep, RecoveryExitWallet, useYethRecoveryActions } from "./useYethRecoveryActions";
 
+const LINE_BREAK_PATTERN = /[\r\n]/;
+const PUBLIC_ERROR_PREFIX_PATTERN = /^(Your wallet|Connect |Reconnect |Review |The vault|The auction|The confirmed|The wallet|The transaction|The receipt|The recovery|The Safe|The exit|This submission|This receipt|This quote|This auction|Ethereum data|The latest block|Approve |Reset |No auction|Wallet submission)/;
+const PRIVATE_ERROR_DETAIL_PATTERN = /(Request Arguments|Contract Call|Docs:|Version:|0x[0-9a-fA-F]{40})/;
+
 export type RecoveryExitRequest = {
   quote?: RecoveryActionQuote;
   mode: "complete" | "auction";
@@ -59,9 +63,9 @@ function flowError(error: unknown): string {
   const normalized = normalizeTxError(error);
   if (normalized.code === "user_rejected") return normalized.message;
   const message = typeof error === "string" ? error : error instanceof Error ? error.message : undefined;
-  const domainMessage = message && message.length <= 240 && !/[\r\n]/.test(message) &&
-    /^(Your wallet|Connect |Reconnect |Review |The vault|The auction|The confirmed|The wallet|The transaction|The receipt|The recovery|The Safe|The exit|This submission|This receipt|This quote|This auction|Ethereum data|The latest block|Approve |Reset |No auction|Wallet submission)/.test(message) &&
-    !/(Request Arguments|Contract Call|Docs:|Version:|0x[0-9a-fA-F]{40})/.test(message);
+  const domainMessage = message && message.length <= 240 && !LINE_BREAK_PATTERN.test(message) &&
+    PUBLIC_ERROR_PREFIX_PATTERN.test(message) &&
+    !PRIVATE_ERROR_DETAIL_PATTERN.test(message);
   if (domainMessage) return message;
   if (normalized.code !== "unknown") return normalized.message;
   return "Exit paused. Check your wallet before continuing.";

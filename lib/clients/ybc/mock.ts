@@ -15,6 +15,9 @@ import type {
   YbcVoteChoice,
 } from "./types";
 
+const PROPOSAL_NUMBER_PATTERN = /YBC-(\d+)/;
+const TRAILING_FRACTION_ZEROS_PATTERN = /\.?0+$/;
+
 export type { YbcVoteChoice } from "./types";
 
 type YbcProposalSummary = YbcMockDataV1["proposals"]["summary"];
@@ -131,7 +134,7 @@ function syncProposalState(
 function getNextProposalNumber(items: YbcProposalRecord[]): number {
   return (
     items.reduce((max, proposal) => {
-      const match = /YBC-(\d+)/.exec(proposal.id);
+      const match = PROPOSAL_NUMBER_PATTERN.exec(proposal.id);
       const current = match ? Number.parseInt(match[1] ?? "0", 10) : 0;
       return Math.max(max, current);
     }, 0) + 1
@@ -169,7 +172,7 @@ function formatAmount(value: number): string {
     return String(value);
   }
 
-  return value.toFixed(4).replace(/\.?0+$/, "");
+  return value.toFixed(4).replace(TRAILING_FRACTION_ZEROS_PATTERN, "");
 }
 
 export function listYbcMockScenarios(): readonly YbcMockScenario[] {

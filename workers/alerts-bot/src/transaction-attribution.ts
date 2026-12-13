@@ -7,6 +7,7 @@ import {
 } from "viem";
 
 import type { RpcTransaction } from "./rpc";
+import { ADDRESS_HEX_PATTERN, HEX_BYTES_PATTERN } from "../../../lib/patterns";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
@@ -31,14 +32,14 @@ const SAFE_EXEC_TRANSACTION_SELECTOR = "0x6a761202";
 
 function nonZeroAddress(value: unknown): Address | null {
   return typeof value === "string" &&
-    /^0x[0-9a-fA-F]{40}$/.test(value) &&
+    ADDRESS_HEX_PATTERN.test(value) &&
     value.toLowerCase() !== ZERO_ADDRESS
     ? (value as Address)
     : null;
 }
 
 function calldata(value: unknown): Hex | null {
-  return typeof value === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(value)
+  return typeof value === "string" && HEX_BYTES_PATTERN.test(value)
     ? (value as Hex)
     : null;
 }

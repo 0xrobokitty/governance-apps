@@ -55,6 +55,22 @@ export function createRecoveryActionQuote(state: RecoveryAccountState, options: 
 }
 export const recoveryAllowanceNeedsReset = (state: RecoveryAccountState, quote: RecoveryActionQuote) => state.allowance > 0n && state.allowance !== quote.maxShares;
 
+const transferEvent = parseAbiItem("event Transfer(address indexed from,address indexed to,uint256 value)");
+
+async function readPositionTransfers(client: PublicClient, address: Address, block: bigint, indexed?: bigint) {
+  if (indexed === undefined || indexed > block || block - indexed > 2000n) return undefined;
+  if (indexed === block) return false;
+  try {
+    const events = await Promise.all(["from", "to"].map(key => client.getLogs({
+      address: YETH_RECOVERY_VAULT, event: transferEvent, args: { [key]: address }, fromBlock: indexed + 1n, toBlock: block,
+    })));
+    return events.some(logs => logs.length > 0);
+  } catch {
+    // Missing transfer proof hides personal attribution, never executable balances.
+    return undefined;
+  }
+}
+
 /** All required reads share one block. A failed read never falls back to a feed quote. */
 export async function readRecoveryAccount(client: PublicClient, address: Address, chainId: number, indexedBlock?: bigint): Promise<RecoveryAccountState> {
   if (await client.getChainId() !== chainId || ![1, 31337].includes(chainId)) throw new Error("Connect to the supported Ethereum network.");
@@ -87,21 +103,13 @@ export async function readRecoveryAccount(client: PublicClient, address: Address
   ] });
   const [auctionAddress,vault,weth,want,receiver,asset,decimals,shares,allowance,wethBalance,maxRedeem,vaultPps,recoveryRate,info,remainingWeth,auctionPrice,startingPrice,minimumPrice,stepDuration,stepDecayBps,length] = result;
   if (!same(auctionAddress, RECOVERY_AUCTION) || !same(vault, YETH_RECOVERY_VAULT) || !same(weth, RECOVERY_WETH) || !same(want, YETH_RECOVERY_VAULT) || !same(receiver, RECOVERY_WRAPPER) || !same(asset, RECOVERY_WETH) || decimals !== 18 || (info[1] !== 1n && !(info[1] === 0n && info[0] === 0n)) || recoveryRate <= 0n) throw new Error("The recovery contract configuration has changed. Transactions are unavailable.");
-  const directAssets = await client.readContract({
-    address: YETH_RECOVERY_VAULT, abi: recoveryVaultAbi, functionName: "previewRedeem",
-    args: [shares], blockNumber: block.number,
-  });
-  let positionTransfersSinceIndexed: boolean | undefined;
-  if (indexedBlock !== undefined && indexedBlock <= block.number && block.number - indexedBlock <= 2000n) {
-    if (indexedBlock === block.number) positionTransfersSinceIndexed = false;
-    else {
-      try {
-        const event = parseAbiItem("event Transfer(address indexed from,address indexed to,uint256 value)");
-        const events = await Promise.all(["from", "to"].map((key) => client.getLogs({ address: YETH_RECOVERY_VAULT, event, args: { [key]: address }, fromBlock: indexedBlock + 1n, toBlock: block.number })));
-        positionTransfersSinceIndexed = events.some((logs) => logs.length > 0);
-      } catch { /* Missing transfer proof hides personal attribution, not executable chain balances. */ }
-    }
-  }
+  const [directAssets, positionTransfersSinceIndexed] = await Promise.all([
+    client.readContract({
+      address: YETH_RECOVERY_VAULT, abi: recoveryVaultAbi, functionName: "previewRedeem",
+      args: [shares], blockNumber: block.number,
+    }),
+    readPositionTransfers(client, address, block.number, indexedBlock),
+  ]);
   return { address, chainId, blockNumber: block.number, blockHash: block.hash, blockTimestamp: Number(block.timestamp), shares, allowance, wethBalance, maxRedeem, directAssets, vaultPps, recoveryRate, auctionPrice, positionTransfersSinceIndexed,
     auction: info[0] > 0n ? { kickedAt: Number(info[0]), initialWeth: info[2], remainingWeth, startingPrice, minimumPrice, stepDuration: Number(stepDuration), stepDecayBps: Number(stepDecayBps), length: Number(length) } : null };
 }

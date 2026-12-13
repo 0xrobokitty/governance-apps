@@ -1,4 +1,5 @@
 import {z} from "zod";
+import { TRAILING_ZEROS_PATTERN } from "@/lib/patterns";
 const count=z.number().int().nonnegative(),address=z.string().regex(/^0x[0-9a-f]{40}$/),digest=z.string().regex(/^[0-9a-f]{64}$/);
 const scalar=(s:string)=>Array.from(s).every(c=>{const n=c.codePointAt(0)!;return n<0xd800||n>0xdfff;});
 const raw=z.string().regex(/^(?:0|[1-9]\d{0,77})$/);
@@ -99,7 +100,7 @@ export function validatePackedCapital(p: PackedCapital) {
 function display(value:bigint,decimals:number){
  const sign=value<0n?"-":"",digits=(value<0n?-value:value).toString().padStart(decimals+1,"0");
  if(!decimals)return sign+digits;
- const fraction=digits.slice(-decimals).replace(/0+$/,"");
+ const fraction=digits.slice(-decimals).replace(TRAILING_ZEROS_PATTERN,"");
  return sign+digits.slice(0,-decimals)+(fraction?"."+fraction:"");
 }
 /** Only expand after every dictionary, reference, count and chain has passed preflight. */

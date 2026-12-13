@@ -59,16 +59,18 @@ export async function buildDaoVoteActions(params: {
   try {
     const proposals = new Map(votes.map(v => [v.proposal.id, v.proposal]));
     const existingIds = [...proposals.keys()].filter(id => !params.newProposalIds.has(id));
-    const previous = await read(block.parentHash, existingIds.map(() => "proposals"), existingIds.map(id => [BigInt(id)]));
+    const accounts = new Map(votes.map(v => [key(v.proposal.id, v.account), { id: v.proposal.id, account: v.account }]));
+    if (roles) for (const id of proposals.keys()) for (const account of [roles.ybc, roles.delegated]) accounts.set(key(id, account), { id, account });
+    const existingAccounts = [...accounts.values()].filter(a => !params.newProposalIds.has(a.id));
+    const [previous, recorded] = await Promise.all([
+      read(block.parentHash, existingIds.map(() => "proposals"), existingIds.map(id => [BigInt(id)])),
+      read(block.parentHash, existingAccounts.map(() => "votes"), existingAccounts.map(a => [a.account, BigInt(a.id)])),
+    ]);
     const totals = new Map<string, Contribution>([...proposals.keys()].map(id => [id, zero()]));
     existingIds.forEach((id, i) => {
       const value = previous[i] as { votes: bigint; yea: bigint };
       totals.set(id, contribution(value.votes, value.yea));
     });
-    const accounts = new Map(votes.map(v => [key(v.proposal.id, v.account), { id: v.proposal.id, account: v.account }]));
-    if (roles) for (const id of proposals.keys()) for (const account of [roles.ybc, roles.delegated]) accounts.set(key(id, account), { id, account });
-    const existingAccounts = [...accounts.values()].filter(a => !params.newProposalIds.has(a.id));
-    const recorded = await read(block.parentHash, existingAccounts.map(() => "votes"), existingAccounts.map(a => [a.account, BigInt(a.id)]));
     const contributions = new Map<string, Contribution>([...accounts.keys()].map(k => [k, zero()]));
     existingAccounts.forEach((a, i) => {
       const [weight, yea] = recorded[i] as readonly [bigint, bigint];

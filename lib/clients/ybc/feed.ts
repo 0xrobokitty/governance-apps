@@ -1,3 +1,4 @@
+import { cancelBody } from "@/lib/feed-transport";
 import { YbcFeedSchema, type YbcFeed } from "@/lib/schemas/ybc-feed";
 import { assertYbcMainnetDeployment } from "./deployment";
 import {
@@ -20,6 +21,7 @@ async function fetchAndValidate(
   try {
     return await withYbcFeedRequest(url, async (response, context) => {
       if (!response.ok) {
+        cancelBody(response.body);
         throw new Error(
           `YBC feed fetch failed (${label}) with status ${response.status}.`
         );

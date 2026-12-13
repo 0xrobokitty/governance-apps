@@ -5,6 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { unstable_dev } from "wrangler";
 
+const JSON_TYPE_PATTERN = /application\/json/i;
+const IMAGE_TYPE_PATTERN = /^image\//i;
+const HTML_TYPE_PATTERN = /text\/html/i;
+const TITLE_PATTERN = /<title>(.*?)<\/title>/;
+const RENDER_ERROR_PATTERN = /id="__next_error__"|NEXT_HTTP_ERROR_FALLBACK;500|Unexpected loadManifest/;
+
 // Exercise the deployed artifact in workerd. A Next.js server or a Wrangler
 // deploy dry run does not execute OpenNext's manifest loader.
 const config = process.argv[2] || "wrangler.preprod.jsonc";
@@ -107,7 +113,7 @@ try {
     });
     assert.equal(response.status, 200, `${url} must return the manifest without a redirect`);
     assert.equal(response.headers.get("access-control-allow-origin"), "*", `${url} must allow Safe to read the manifest`);
-    assert.match(response.headers.get("content-type") || "", /application\/json/i);
+    assert.match(response.headers.get("content-type") || "", JSON_TYPE_PATTERN);
     const manifest = await response.json();
     assert.equal(typeof manifest.name, "string");
     assert.ok(manifest.name.length > 0);
@@ -123,7 +129,7 @@ try {
       signal: AbortSignal.timeout(20_000),
     });
     assert.equal(icon.status, 200, `${iconUrl} must load the Safe app icon`);
-    assert.match(icon.headers.get("content-type") || "", /^image\//i);
+    assert.match(icon.headers.get("content-type") || "", IMAGE_TYPE_PATTERN);
     await icon.arrayBuffer();
     console.log(`PASS ${url}: HTTP 200, cross-origin manifest and public icon`);
   }
@@ -138,10 +144,10 @@ try {
     // Consume streamed HTML so a later SSR failure cannot pass on headers alone.
     const html = await response.text();
     assert.equal(response.status, 200, `${url} returned HTTP ${response.status}`);
-    assert.match(response.headers.get("content-type") || "", /text\/html/i);
-    assert.ok(html.includes(`<title>${title}`), `${url} did not render its page title: ${html.match(/<title>(.*?)<\/title>/)?.[1] || "missing"}`);
+    assert.match(response.headers.get("content-type") || "", HTML_TYPE_PATTERN);
+    assert.ok(html.includes(`<title>${title}`), `${url} did not render its page title: ${html.match(TITLE_PATTERN)?.[1] || "missing"}`);
     assert.ok(html.includes("</html>"), `${url} returned incomplete HTML`);
-    assert.doesNotMatch(html, /id="__next_error__"|NEXT_HTTP_ERROR_FALLBACK;500|Unexpected loadManifest/);
+    assert.doesNotMatch(html, RENDER_ERROR_PATTERN);
     console.log(`PASS ${url}: HTTP 200 and complete server-rendered HTML`);
   }
   if (pulseEnabled) {

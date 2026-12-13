@@ -1,5 +1,7 @@
 import { getAddress, isAddress, type Address } from "viem";
 
+const CHAIN_ID_PATTERN = /^(?:[1-9][0-9]*|0x[0-9a-f]+)$/i;
+
 export type WalletSession = {
   topic: string;
   expiry: number;
@@ -17,7 +19,7 @@ export function parseWalletChainId(value: unknown): number | undefined {
     return Number.isSafeInteger(value) && value > 0 ? value : undefined;
   if (typeof value !== "string") return undefined;
   const plain = value.startsWith("eip155:") ? value.slice(7) : value;
-  if (!/^(?:[1-9][0-9]*|0x[0-9a-f]+)$/i.test(plain)) return undefined;
+  if (!CHAIN_ID_PATTERN.test(plain)) return undefined;
   const parsed = Number(plain);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 }

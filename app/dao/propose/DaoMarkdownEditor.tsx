@@ -7,6 +7,8 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 
+const LINE_BREAK_PATTERN = /\r\n|\r|\n/u;
+
 type DaoMarkdownEditorProps = Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
   "className" | "value" | "ref"
@@ -24,7 +26,7 @@ export function DaoMarkdownEditor({
 }: DaoMarkdownEditorProps) {
   const mirrorRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
-  const lines = value.split(/\r\n|\r|\n/u);
+  const lines = value.split(LINE_BREAK_PATTERN);
 
   useLayoutEffect(() => {
     const editor = editorRef.current;

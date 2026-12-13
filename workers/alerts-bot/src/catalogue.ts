@@ -42,6 +42,7 @@ import {
   type RpcClient,
 } from "./rpc";
 import type { NormalizedAction } from "./types";
+import { HASH_32_PATTERN, LOWERCASE_HASH_PATTERN } from "../../../lib/patterns";
 
 const BALANCE_OF_ABI = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
@@ -57,7 +58,7 @@ export interface RenderedAlertMessage {
 }
 
 function exactBlockReference(block: RpcBlock) {
-  if (!/^0x[0-9a-f]{64}$/.test(block.hash)) {
+  if (!LOWERCASE_HASH_PATTERN.test(block.hash)) {
     throw new Error("alert_block_hash_invalid");
   }
   return { blockHash: block.hash, requireCanonical: true as const };
@@ -115,7 +116,7 @@ function balanceOf(token: `0x${string}`): RpcCallRequest {
 }
 
 function decodeWord(value: string): bigint {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
+  if (!HASH_32_PATTERN.test(value)) {
     throw new Error("alert_exact_word_invalid");
   }
   return BigInt(value);
@@ -236,22 +237,19 @@ export async function renderCatalogueMessages(params: {
       throw new Error("alert_action_family_mixed");
     }
     const legacyActions = actions as readonly NormalizedAction[];
-    const accountContext = await resolveAlertAccountBlockContext({
-      domainId: params.domainId,
-      actions: legacyActions,
-      block: { blockNumber: block.number, blockHash: block.hash },
-      reader,
-    });
-    const price = legacyActions.some(actionUsesYfiUsdPrice)
-      ? await priceAtBlock(priceSource, block)
-      : unavailablePrice(block);
-    const coveFacility = legacyActions.some(
-      (action) =>
-        action.tokenSymbol === "coveYFI" &&
-        (action.kind === "exchange" || action.kind === "redeem"),
-    )
-      ? await optionalCoveFacilityAtBlock(params.rpc, block)
-      : null;
+    const needsCove = legacyActions.some(action =>
+      action.tokenSymbol === "coveYFI" && (action.kind === "exchange" || action.kind === "redeem"),
+    );
+    const [accountContext, price, coveFacility] = await Promise.all([
+      resolveAlertAccountBlockContext({
+        domainId: params.domainId,
+        actions: legacyActions,
+        block: { blockNumber: block.number, blockHash: block.hash },
+        reader,
+      }),
+      legacyActions.some(actionUsesYfiUsdPrice) ? priceAtBlock(priceSource, block) : unavailablePrice(block),
+      needsCove ? optionalCoveFacilityAtBlock(params.rpc, block) : null,
+    ]);
 
     for (const action of legacyActions) {
       const principal = actionPrincipal(action);

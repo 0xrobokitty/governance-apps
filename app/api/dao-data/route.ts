@@ -1,7 +1,7 @@
 import { getDaoDeployments } from "@/lib/clients/dao/deployment";
 import { adaptDaoFeed } from "@/lib/clients/dao/feed-adapter";
 import { projectDaoVotingPeriods } from "@/lib/clients/dao/voting-notice";
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { DAO_FEED_TRANSPORT_POLICY } from "@/lib/clients/dao/feed";
 import { DaoFeedError, parseDaoFeed } from "@/lib/schemas/dao-feed";
 import { isDaoEnabled } from "@/lib/runtime/features";
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   try {
     return await withFeedRequest(url, DAO_FEED_TRANSPORT_POLICY, async (upstream, context) => {
       if (!upstream.ok) {
-        await upstream.body?.cancel().catch(() => undefined);
+        cancelBody(upstream.body);
         return Response.json({ error: "DAO upstream is unavailable." }, { status: 502, headers });
       }
       const feed = parseDaoFeed(await readBoundedJson(upstream, context, DAO_FEED_TRANSPORT_POLICY));
@@ -37,6 +37,6 @@ export async function GET(request: Request) {
 
 export async function HEAD(request: Request) {
   const response = await GET(request);
-  await response.body?.cancel();
+  cancelBody(response.body);
   return new Response(null, { status: response.status, headers: response.headers });
 }

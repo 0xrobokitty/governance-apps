@@ -7,6 +7,7 @@ import { createDaoExecuteCall, daoExecutionContextKey } from "./execute-call";
 import { checkDaoExecutorScript } from "./script";
 import { DAO_VOTING_ABI, readDaoLiveAccount, readDaoRpc, daoBlockSchema, type DaoReadContext } from "./onchain";
 import type { DaoActionType, DaoAccountProposalState, DaoProposerState, DaoStateObservation, DaoProposalRef, DaoVoteDirection } from "./types";
+import { HASH_32_PATTERN, HEX_BYTES_PATTERN } from "@/lib/patterns";
 
 export type DaoTransactionCall = Readonly<{ chainId: number; from: Address; to: Address; data: Hex }>;
 export type DaoPreparedTransaction = PreparedTransaction & { daoCall: DaoTransactionCall };
@@ -91,7 +92,7 @@ export async function simulateDaoCall(context: DaoReadContext, call: { from: Add
   const result = await context.rpc.request({ method: "eth_call", params: [
     { ...call, value: "0x0" }, { blockHash: observation.hash, requireCanonical: true },
   ] });
-  if (typeof result !== "string" || !/^0x(?:[0-9a-fA-F]{2})*$/.test(result)) throw new Error("Invalid DAO simulation response.");
+  if (typeof result !== "string" || !HEX_BYTES_PATTERN.test(result)) throw new Error("Invalid DAO simulation response.");
   await assertDaoCanonical(context, observation);
 }
 
@@ -219,7 +220,7 @@ export async function prepareDaoLivePropose(
 ): Promise<DaoPreparedTransaction> {
   const deployment = deployments.find(d => d.active);
   if (!deployment) throw new Error("No active trusted DAO deployment.");
-  if (!/^0x[0-9a-fA-F]{64}$/.test(digest)) throw new Error("Invalid published content digest.");
+  if (!HASH_32_PATTERN.test(digest)) throw new Error("Invalid published content digest.");
   const type = script === "0x" ? "signal" : "executable";
   if (checkDaoExecutorScript(script, type).state === "invalid") throw new Error("Invalid proposal script.");
   const scope = daoDeploymentScope(deployments);
@@ -247,6 +248,10 @@ type DaoPreparation = { call: DaoTransactionCall; observation: DaoStateObservati
 function preparedSubmission(context: DaoWalletContext, deployment: DaoDeployment, initial: DaoPreparation, checkInputs: () => void, refresh: () => Promise<DaoPreparation>): DaoPreparedTransaction {
   let used = false;
   let preparing = false;
+  const checkObservations = async (current: DaoStateObservation) => {
+    if (sameBlock(initial.observation, current)) return assertDaoCanonical(context, current);
+    await Promise.all([assertDaoCanonical(context, initial.observation), assertDaoCanonical(context, current)]);
+  };
   const submit = async () => {
     if (used || preparing) throw new Error("This preparation was already submitted or is in progress. Check its receipt before retrying.");
     preparing = true;
@@ -256,15 +261,13 @@ function preparedSubmission(context: DaoWalletContext, deployment: DaoDeployment
       for (let attempt = 0; attempt < 3; attempt++) {
         checkInputs();
         await assertWallet(context, initial.call.from, initial.call.chainId);
-        await assertDaoCanonical(context, initial.observation);
-        await assertDaoCanonical(context, current.observation);
+        await checkObservations(current.observation);
         let head = await latest(context, deployment);
         if (sameBlock(head, current.observation)) {
           await simulateDaoCall(context, current.call, current.observation);
           await assertWallet(context, current.call.from, current.call.chainId);
           head = await latest(context, deployment);
-          await assertDaoCanonical(context, initial.observation);
-          await assertDaoCanonical(context, current.observation);
+          await checkObservations(current.observation);
           if (sameBlock(head, current.observation)) {
             checkInputs();
             used = true;

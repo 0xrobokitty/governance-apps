@@ -7,16 +7,17 @@ import { DAO_FEED_STALE_SECONDS } from "@/lib/clients/dao/feed";
 import type { DaoSnapshot } from "@/lib/clients/dao/types";
 import { daoCopy } from "../messages";
 
-export function DaoSnapshotNotice({ snapshot, error, onRetry }: {
-  snapshot: DaoSnapshot | undefined; error: Error | null; onRetry: () => void;
+export function DaoSnapshotNotice({ snapshot, error, refreshing, onRetry }: {
+  snapshot: DaoSnapshot | undefined; error: Error | null; refreshing?: boolean; onRetry: () => void;
 }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    if (!snapshot) return;
     const update = () => setNow(Math.floor(Date.now() / 1000));
     update();
     const timer = setInterval(update, 30_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [snapshot]);
   const age = snapshot && now !== null ? Math.max(0, now - snapshot.canonicalBlock.timestamp) : null;
   const stale = age !== null && age > DAO_FEED_STALE_SECONDS;
   if (!snapshot) return null;
@@ -39,8 +40,8 @@ export function DaoSnapshotNotice({ snapshot, error, onRetry }: {
           </div>
         </details>
         {error || stale ? (
-          <Button variant="secondary" size="sm" className="min-h-10" onClick={onRetry}>
-            {daoCopy.feed.refresh}
+          <Button variant="secondary" size="sm" className="min-h-10" disabled={refreshing} aria-busy={refreshing || undefined} onClick={onRetry}>
+            {refreshing ? daoCopy.feed.refreshing : daoCopy.feed.refresh}
           </Button>
         ) : null}
       </div>

@@ -7,7 +7,7 @@ import {flexSchema,validateFlex} from "./flex";
 import { globalCapitalSchema, validateGlobalCapital } from "./global-capital";
 import { tvlHistorySchema, validateTvlHistory } from "./tvl";
 import { xSchema, validateX, validateXTransition } from "./x";
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
 
 const raw = z.string().regex(/^\d{1,78}$/);
 const decimal = z.string().regex(/^-?\d{1,78}(?:\.\d{1,36})?$/).refine(v => Number.isFinite(Number(v)));
@@ -128,7 +128,7 @@ const wireByFeed = new WeakMap<PulseFeed, string>();
 export async function fetchPulseFeed() {
   return withFeedRequest("/api/pulse-data", PULSE_FEED_POLICY, async (r, context) => {
     if (!r.ok) {
-      await r.body?.cancel();
+      cancelBody(r.body);
       if (r.status >= 500) throw new PulseRequestError("server");
       throw new Error("Pulse feed is unavailable.");
     }

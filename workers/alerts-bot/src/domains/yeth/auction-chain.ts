@@ -27,6 +27,10 @@ import type {
   RpcTransactionReceipt,
 } from "../../rpc";
 import { WAD } from "./messages";
+import { HASH_IGNORE_CASE_PATTERN } from "../../../../../lib/patterns";
+
+const ADDRESS_TOPIC_PATTERN = /^0x0{24}[0-9a-f]{40}$/i;
+const THREE_WORDS_PATTERN = /^0x[0-9a-f]{192}$/i;
 
 export const AUCTION = RECOVERY_AUCTION.toLowerCase();
 export const WRAPPER = RECOVERY_WRAPPER.toLowerCase();
@@ -123,7 +127,7 @@ export function offer(s: AuctionSnapshot, now = s.at) {
   };
 }
 const word = (s: string) => {
-  if (!/^0x[0-9a-f]{64}$/i.test(s))
+  if (!HASH_IGNORE_CASE_PATTERN.test(s))
     throw new Error("yeth_auction_read_invalid");
   return BigInt(s);
 };
@@ -133,7 +137,7 @@ const integer = (s: string) => {
   return n;
 };
 const address = (s: string) => {
-  if (!/^0x0{24}[0-9a-f]{40}$/i.test(s))
+  if (!ADDRESS_TOPIC_PATTERN.test(s))
     throw new Error("yeth_auction_address_invalid");
   return "0x" + s.slice(-40).toLowerCase();
 };
@@ -215,7 +219,7 @@ export async function readAuctionSnapshot(
     )
   )
     throw new Error("yeth_auction_identity_changed");
-  if (!/^0x[0-9a-f]{192}$/i.test(values[6]!))
+  if (!THREE_WORDS_PATTERN.test(values[6]!))
     throw new Error("yeth_auction_info_invalid");
   const parts = [0, 1, 2].map(
     (i) => "0x" + values[6]!.slice(2 + i * 64, 2 + (i + 1) * 64),
@@ -272,7 +276,7 @@ export function canonicalLogs(
         !Number.isSafeInteger(log.logIndex) ||
         log.logIndex! < 0 ||
         seen.has(log.logIndex!) ||
-        !/^0x[0-9a-f]{64}$/i.test(log.transactionHash ?? "")
+        !HASH_IGNORE_CASE_PATTERN.test(log.transactionHash ?? "")
       )
         throw new Error("yeth_auction_log_invalid");
       seen.add(log.logIndex!);
@@ -332,7 +336,7 @@ export async function auctionLogs(
 
 export function transfer(log: RpcLog) {
   if (log.topics[0] !== TRANSFER) return null;
-  if (log.topics.length !== 3 || !/^0x[0-9a-f]{64}$/i.test(log.data))
+  if (log.topics.length !== 3 || !HASH_IGNORE_CASE_PATTERN.test(log.data))
     throw new Error("yeth_transfer_invalid");
   address(log.topics[1]!);
   address(log.topics[2]!);

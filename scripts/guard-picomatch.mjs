@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const PICOMATCH_PATH_PATTERN = /(?:^|\/)node_modules\/picomatch$/;
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { packages } = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
 const checkOnly = process.argv[2] === "--check";
@@ -80,7 +82,7 @@ function writeEdit({ file, patched }) {
 }
 
 const standaloneParsers = Object.entries(packages).flatMap(([directory, { version }]) => {
-  if (!/(?:^|\/)node_modules\/picomatch$/.test(directory)) return [];
+  if (!PICOMATCH_PATH_PATTERN.test(directory)) return [];
   const hashes = upstreamParsers[version];
   if (!hashes) throw new Error("Review the picomatch guard for version " + version);
   return [[directory, version, "lib/parse.js", ...hashes]];

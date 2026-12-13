@@ -16,6 +16,8 @@ import { buildDaoVoteActions } from "./vote-summary";
 import { daoTiming, pendingDaoMilestones } from "./lifecycle";
 import type { DaoAlertAction, DaoAlertConfiguration, DaoAlertProposal, DaoAlertState, DaoTrackedProposal, RawDaoVoteAction } from "./types";
 
+const ZERO_ADDRESS_PATTERN = /^0x0{40}$/;
+
 const collectiveAccountChanges = new Set(["SetYBC", "SetDelegatedStaking", "SetVoteParameters", "SetYBCWeightAggregator"]);
 const uint = z.string().regex(/^(0|[1-9][0-9]{0,77})$/);
 const address = z.string().regex(/^0x[0-9a-f]{40}$/);
@@ -117,7 +119,7 @@ function proposalFromRead(id: string, value: unknown): DaoAlertProposal {
     threshold: Number(p.threshold), votes: String(p.votes), yea: String(p.yea),
     retracted: p.retracted, executed: p.executed, flagged: p.flagged, vetoed: p.vetoed,
   });
-  if (/^0x0{40}$/.test(proposal.proposer)) throw new Error("dao_proposal_missing");
+  if (ZERO_ADDRESS_PATTERN.test(proposal.proposer)) throw new Error("dao_proposal_missing");
   return proposal;
 }
 
@@ -168,15 +170,19 @@ export async function scanDaoBlocks(params: {
     seen.add(key);
   }
   toBlock = Math.min(toBlock, logs[0]?.blockNumber ?? toBlock);
-  let terminal = await exactBlock(rpc, toBlock);
   const previous = params.state.configuration;
+  const [end, start] = await Promise.all([
+    exactBlock(rpc, toBlock),
+    previous !== null && fromBlock !== toBlock ? exactBlock(rpc, fromBlock) : null,
+  ]);
+  let terminal = end;
   if (previous !== null) {
-    const first = await exactBlock(rpc, fromBlock);
+    const first = start ?? end;
     const due = Object.values(params.state.proposals).flatMap(p => pendingDaoMilestones(p, previous, first.timestamp!));
     const earliest = Math.min(...due.map(m => m.at));
     if (earliest <= terminal.timestamp!) {
       toBlock = await boundaryBlock(rpc, fromBlock, toBlock, earliest);
-      terminal = await exactBlock(rpc, toBlock);
+      terminal = toBlock === end.number ? end : toBlock === first.number ? first : await exactBlock(rpc, toBlock);
     }
   }
 

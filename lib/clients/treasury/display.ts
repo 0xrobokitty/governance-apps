@@ -3,13 +3,17 @@ import { treasuryLookalike } from "./asset-identity";
 import type { TreasuryFeed } from "@/lib/schemas/treasury-feed";
 import type { TreasuryFilter, TreasuryHolding } from "./types";
 import { TREASURY_FEED_STALE_SECONDS } from "./feed";
+import { TRAILING_ZEROS_PATTERN } from "@/lib/patterns";
+
+const THOUSANDS_BOUNDARY_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
+const NONZERO_DIGIT_PATTERN = /[1-9]/;
 
 export function formatTreasuryAmount(raw: string, decimals: number, maxFractionDigits = 6): string {
   if (!Number.isInteger(maxFractionDigits) || maxFractionDigits < 0 || maxFractionDigits > 36) throw new RangeError("Invalid display precision");
   const value = formatUnits(BigInt(raw), decimals);
   const [whole, fraction = ""] = value.split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const significant = fraction.slice(0, maxFractionDigits).replace(/0+$/, "");
+  const grouped = whole.replace(THOUSANDS_BOUNDARY_PATTERN, ",");
+  const significant = fraction.slice(0, maxFractionDigits).replace(TRAILING_ZEROS_PATTERN, "");
   if (whole === "0" && fraction && !significant) return maxFractionDigits === 0 ? "<1" : "<0." + "0".repeat(maxFractionDigits - 1) + "1";
   return significant ? grouped + "." + significant : grouped;
 }
@@ -18,7 +22,7 @@ export function formatTreasuryUsd(value: string | null): string {
   if (value === null) return "Unavailable";
   const [whole, fraction = ""] = value.split(".");
   const dollars = BigInt(whole);
-  if (dollars === 0n && /[1-9]/.test(fraction)) {
+  if (dollars === 0n && NONZERO_DIGIT_PATTERN.test(fraction)) {
     const cents = BigInt(fraction.padEnd(2, "0").slice(0, 2));
     if (cents === 0n) return "<$0.01";
     const roundedCents = cents + (Number(fraction[2] ?? "0") >= 5 ? 1n : 0n);
@@ -97,7 +101,7 @@ function subtotal(holdings: TreasuryHolding[], excludeYfi: boolean): string | nu
   const values = holdings.map((holding) => excludeYfi ? holding.valuation.usdValueExcludingYfi : holding.valuation.usdValue).filter((value): value is string => value !== null);
   if (!values.length) return null;
   const sum = values.reduce((total, value) => total + usdUnits(value), 0n);
-  const fraction = (sum % USD_SCALE).toString().padStart(18, "0").replace(/0+$/, "");
+  const fraction = (sum % USD_SCALE).toString().padStart(18, "0").replace(TRAILING_ZEROS_PATTERN, "");
   return (sum / USD_SCALE).toString() + (fraction ? "." + fraction : "");
 }
 

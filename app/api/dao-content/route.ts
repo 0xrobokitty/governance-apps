@@ -1,7 +1,8 @@
+import { cancelBody } from "@/lib/feed-transport";
 import { DaoPublicationPolicyError, requireDaoPublicationEnabled } from "@/lib/server/dao-publication-policy";
 import { isDaoEnabled } from "@/lib/runtime/features";
 import { DAO_CONTENT_MAX_BYTES, DaoHashSchema } from "@/lib/schemas/dao-feed";
-import { cancelDaoBody, readDaoBoundedBytes, validateDaoPublicationBytes } from "@/lib/clients/dao/publication";
+import { readDaoBoundedBytes, validateDaoPublicationBytes } from "@/lib/clients/dao/publication";
 import { publishDaoContent, readStoredDaoContent } from "@/lib/server/dao-content";
 import type { Hex } from "viem";
 
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     }
     return Response.json(await publishDaoContent(bytes), { headers });
   } catch (error) {
-    cancelDaoBody(request.body);
+    cancelBody(request.body);
     const failure = error instanceof DaoPublicationPolicyError ? error : new DaoPublicationPolicyError("unavailable", 503);
     return Response.json({ code: failure.code, error: failure.message }, {
       status: failure.status, headers: { ...headers, ...(failure.status === 429 || failure.code === "verification_pending" ? { "Retry-After": "60" } : {}) },
@@ -51,11 +52,12 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   if (!isDaoEnabled()) return new Response(null, { status: 404, headers });
   // The old publication-only signature challenge no longer exists.
-  if (new URL(request.url).searchParams.has("authorize")) return new Response(null, { status: 404, headers });
-  const digest = DaoHashSchema.safeParse(new URL(request.url).searchParams.get("digest"));
+  const { searchParams } = new URL(request.url);
+  if (searchParams.has("authorize")) return new Response(null, { status: 404, headers });
+  const digest = DaoHashSchema.safeParse(searchParams.get("digest"));
   if (!digest.success) return new Response(null, { status: 400, headers });
   try {
     const bytes = await readStoredDaoContent(digest.data as Hex);
-    return new Response(new Uint8Array(bytes), { headers: { ...headers, "Content-Type": "application/octet-stream" } });
+    return new Response(bytes, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
   } catch { return Response.json({ error: "Published content is unavailable." }, { status: 503, headers }); }
 }

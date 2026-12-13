@@ -15,6 +15,8 @@ import {
   isYethEnabled,
 } from "@/lib/runtime/features";
 
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+
 const BASE_YEARN_ASSET_URI = "https://assets.yearn.fi";
 const NEUTRAL_IMAGE_CLASS =
   "size-5 grayscale opacity-90 dark:invert dark:brightness-125";
@@ -36,7 +38,7 @@ export type AppLink = {
 };
 
 export function isExternalHref(href: string): boolean {
-  return /^https?:\/\//i.test(href);
+  return HTTP_URL_PATTERN.test(href);
 }
 
 export const PRODUCTS: NavItem[] = [

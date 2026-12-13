@@ -122,26 +122,28 @@ export async function assertTeamsRevenueWriteTarget(
   const feedToken = getSelectedFeedToken(feed, token, "revenue");
   const blockNumber = anchor.blockNumber;
 
-  await assertProtocolTeam(
-    publicClient,
-    feedTeam,
-    blockNumber,
-    {
-      requireActive: true,
-      root: "revenue",
-    }
-  );
-  await assertCurrentTokenMetadata(
-    publicClient,
-    feedToken,
-    blockNumber
-  );
-  await assertHasBytecode(
-    publicClient,
-    TEAMS_MAINNET_DEPLOYMENT.revenueRecipient,
-    "revenue recipient",
-    blockNumber
-  );
+  await Promise.all([
+    assertProtocolTeam(
+      publicClient,
+      feedTeam,
+      blockNumber,
+      {
+        requireActive: true,
+        root: "revenue",
+      }
+    ),
+    assertCurrentTokenMetadata(
+      publicClient,
+      feedToken,
+      blockNumber
+    ),
+    assertHasBytecode(
+      publicClient,
+      TEAMS_MAINNET_DEPLOYMENT.revenueRecipient,
+      "revenue recipient",
+      blockNumber
+    ),
+  ]);
 
   const [registry, accountant, killed, period, oracle, converter] =
     await Promise.all([
@@ -254,29 +256,30 @@ export async function assertTeamsFundingWriteTarget(
     );
   }
 
-  await assertProtocolTeam(
-    publicClient,
-    feedTeam,
-    blockNumber,
-    {
-      preparedOwner:
-        binding.action === "claim" ? binding.preparedAccount : null,
-      requireActive: binding.action === "claim",
-      root: "funding",
-    }
-  );
-
-  await assertCurrentTokenMetadata(
-    publicClient,
-    feedToken,
-    blockNumber
-  );
-  await assertHasBytecode(
-    publicClient,
-    TEAMS_MAINNET_DEPLOYMENT.fundingDistributor,
-    "funding distributor",
-    blockNumber
-  );
+  await Promise.all([
+    assertProtocolTeam(
+      publicClient,
+      feedTeam,
+      blockNumber,
+      {
+        preparedOwner:
+          binding.action === "claim" ? binding.preparedAccount : null,
+        requireActive: binding.action === "claim",
+        root: "funding",
+      }
+    ),
+    assertCurrentTokenMetadata(
+      publicClient,
+      feedToken,
+      blockNumber
+    ),
+    assertHasBytecode(
+      publicClient,
+      TEAMS_MAINNET_DEPLOYMENT.fundingDistributor,
+      "funding distributor",
+      blockNumber
+    ),
+  ]);
 
   const [accountant, period, numApprovals, approval, approvalToken] =
     await Promise.all([
@@ -646,6 +649,9 @@ async function assertProtocolTeam(
     indexedTeam,
     teamRegistry,
     currentName,
+    registered,
+    currentRoot,
+    currentOwner,
   ] = await Promise.all([
     publicClient.readContract({
       address: TEAMS_MAINNET_DEPLOYMENT.teamRegistry,
@@ -672,22 +678,32 @@ async function assertProtocolTeam(
       functionName: "name",
       blockNumber,
     }),
-  ]);
-
-  assertSelectedRegistryIndex(feedTeam, numTeams, indexedTeam);
-  if (options.requireActive) {
-    const registered = await publicClient.readContract({
+    options.requireActive ? publicClient.readContract({
       address: TEAMS_MAINNET_DEPLOYMENT.teamRegistry,
       abi: TeamRegistryAbi,
       functionName: "is_team",
       args: [team],
       blockNumber,
-    });
-    if (!registered) {
-      throw new TeamsWriteValidationError(
-        `Teams write target ${team} is not active in the current registry.`
-      );
-    }
+    }) : true,
+    publicClient.readContract({
+      address: TEAMS_MAINNET_DEPLOYMENT.teamRegistry,
+      abi: TeamRegistryAbi,
+      functionName: options.root === "revenue" ? "revenue_recipient" : "funding_distributor",
+      blockNumber,
+    }),
+    options.preparedOwner ? publicClient.readContract({
+      address: team,
+      abi: TeamAbi,
+      functionName: "owner",
+      blockNumber,
+    }) : null,
+  ]);
+
+  assertSelectedRegistryIndex(feedTeam, numTeams, indexedTeam);
+  if (!registered) {
+    throw new TeamsWriteValidationError(
+      `Teams write target ${team} is not active in the current registry.`
+    );
   }
   assertSameTeamsAddress(
     teamRegistry,
@@ -700,41 +716,14 @@ async function assertProtocolTeam(
     );
   }
 
-  const [currentRoot, expectedRoot, label] =
-    options.root === "revenue"
-      ? [
-          await publicClient.readContract({
-            address: TEAMS_MAINNET_DEPLOYMENT.teamRegistry,
-            abi: TeamRegistryAbi,
-            functionName: "revenue_recipient",
-            blockNumber,
-          }),
-          TEAMS_MAINNET_DEPLOYMENT.revenueRecipient,
-          "registry revenue recipient",
-        ]
-      : [
-          await publicClient.readContract({
-            address: TEAMS_MAINNET_DEPLOYMENT.teamRegistry,
-            abi: TeamRegistryAbi,
-            functionName: "funding_distributor",
-            blockNumber,
-          }),
-          TEAMS_MAINNET_DEPLOYMENT.fundingDistributor,
-          "registry funding distributor",
-        ];
-  assertSameTeamsAddress(currentRoot, expectedRoot, label);
-  if (options.preparedOwner) {
-    const currentOwner = await publicClient.readContract({
-      address: team,
-      abi: TeamAbi,
-      functionName: "owner",
-      blockNumber,
-    });
-    if (!sameAddress(currentOwner, options.preparedOwner)) {
-      throw new TeamsWriteValidationError(
-        "Only the current Team owner can claim funding."
-      );
-    }
+  const revenue = options.root === "revenue";
+  assertSameTeamsAddress(
+    currentRoot,
+    revenue ? TEAMS_MAINNET_DEPLOYMENT.revenueRecipient : TEAMS_MAINNET_DEPLOYMENT.fundingDistributor,
+    revenue ? "registry revenue recipient" : "registry funding distributor"
+  );
+  if (options.preparedOwner && (!currentOwner || !sameAddress(currentOwner, options.preparedOwner))) {
+    throw new TeamsWriteValidationError("Only the current Team owner can claim funding.");
   }
 }
 
@@ -750,7 +739,7 @@ async function assertCurrentTokenMetadata(
     `token ${address}`,
     blockNumber
   );
-  const [symbol, decimals] = await Promise.all([
+  const [symbol, decimals, name] = await Promise.all([
     publicClient.readContract({
       address,
       abi: erc20Abi,
@@ -763,24 +752,22 @@ async function assertCurrentTokenMetadata(
       functionName: "decimals",
       blockNumber,
     }),
+    token.name === null ? null : publicClient.readContract({
+      address,
+      abi: erc20Abi,
+      functionName: "name",
+      blockNumber,
+    }),
   ]);
   if (symbol !== token.symbol) {
     throw new TeamsWriteValidationError(
       `Teams token ${address} symbol does not match the current contract.`
     );
   }
-  if (token.name !== null) {
-    const name = await publicClient.readContract({
-      address,
-      abi: erc20Abi,
-      functionName: "name",
-      blockNumber,
-    });
-    if (name !== token.name) {
-      throw new TeamsWriteValidationError(
-        `Teams token ${address} name does not match the current contract.`
-      );
-    }
+  if (name !== token.name) {
+    throw new TeamsWriteValidationError(
+      `Teams token ${address} name does not match the current contract.`
+    );
   }
   if (decimals !== token.decimals) {
     throw new TeamsWriteValidationError(

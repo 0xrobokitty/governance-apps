@@ -7,6 +7,12 @@ Recommended app key: `ybc`
 Recommended display label: `Yearn Builder's Collective`
 Production gate: disabled until fork smoke, preprod smoke, and production approval
 
+## Feed status
+
+Show the last successful update in UTC while refreshing. On stale data, keep that
+timestamp beside the warning. Disable Retry and show Retrying until the request
+settles. Omit the status region when there is no message or timestamp.
+
 ## 1. Product framing
 
 This is a governance-and-membership workspace, not another generic staking screen.

@@ -1,3 +1,7 @@
+const PORT_SUFFIX_PATTERN = /^:\d{1,5}$/;
+const PORT_NUMBER_PATTERN = /^\d{1,5}$/;
+const FINAL_DOT_PATTERN = /\.$/;
+
 export const GOVERNANCE_APP_PATHS = {
   treasury: "/treasury",
   dao: "/dao",
@@ -63,14 +67,14 @@ function stripPort(host: string): string | null {
     const bracketHost = host.slice(0, end + 1);
     const remainder = host.slice(end + 1);
     if (!remainder) return bracketHost;
-    return /^:\d{1,5}$/.test(remainder) ? bracketHost : null;
+    return PORT_SUFFIX_PATTERN.test(remainder) ? bracketHost : null;
   }
 
   const lastColon = host.lastIndexOf(":");
   if (lastColon < 0) return host;
 
   const maybePort = host.slice(lastColon + 1);
-  if (!/^\d{1,5}$/.test(maybePort)) return host;
+  if (!PORT_NUMBER_PATTERN.test(maybePort)) return host;
   return host.slice(0, lastColon);
 }
 
@@ -100,7 +104,7 @@ export function normalizeGovernanceHostname(
   const withoutPort = stripPort(candidate);
   if (!withoutPort) return null;
 
-  const withoutTrailingDot = withoutPort.replace(/\.$/, "");
+  const withoutTrailingDot = withoutPort.replace(FINAL_DOT_PATTERN, "");
   return withoutTrailingDot || null;
 }
 
