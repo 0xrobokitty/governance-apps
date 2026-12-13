@@ -12,7 +12,8 @@ import {
   type RefObject,
 } from "react";
 import type { Address, Hex } from "viem";
-import type { DaoWalletSubmission as WalletSubmission } from "@/lib/clients/dao/wallet-submission";
+import { useProposalSubmission } from "./useProposalSubmission";
+import { getWalletTransactionHash, type PublicationState, type WalletState } from "./proposal-submission";
 import { isDaoSmartWalletSubmission, daoWalletSubmissionUrl, isDaoSubmissionHash } from "@/lib/clients/dao/wallet-submission";
 import { IconCopy } from "@/components/icons/IconCopy";
 import { IconLinkOut } from "@/components/icons/IconLinkOut";
@@ -54,15 +55,9 @@ import {
   DaoProposalMarkdownSource,
 } from "../components/DaoProposalMarkdown";
 import {
-  completeMockDaoProposalIndex,
-  confirmMockDaoProposalReceipt,
-  publishMockDaoProposalContent,
-  registerMockDaoProposalAwaitingIndex,
-  submitMockDaoProposal,
   validateMockDaoForumTopic,
   type DaoAuthoringReview,
   type DaoForumTopic,
-  type DaoPublishedContent,
 } from "./mock-services";
 import type { DaoAuthoringServices, DaoAuthoringRecovery } from "@/lib/clients/dao/authoring-services";
 import { daoProposeCopy } from "./messages";
@@ -81,42 +76,6 @@ type ForumState =
   | { state: "validating" }
   | { state: "valid"; topic: DaoForumTopic }
   | { state: "invalid"; code: string; message: string };
-
-type PublicationState =
-  | { state: "idle" }
-  | { state: "publishing" }
-  | { state: "failed"; message: string }
-  | { state: "published"; publication: DaoPublishedContent };
-
-type WalletState = (
-  | { state: "idle" }
-  | { state: "waiting" }
-  | {
-      state: "failed";
-      code: "WALLET_REJECTED" | "PROPOSAL_REVERTED" | "PROPOSAL_REPLACED" | "PREPARATION_CHANGED" | "NETWORK_ERROR" | "SUBMISSION_UNKNOWN" | "PROPOSAL_CONSUMED";
-      failedTransactionHash?: Hex;
-      message: string;
-    }
-  | { state: "receipt_pending"; transactionHash: Hex }
-  | { state: "awaiting_execution"; transactionHash: Hex; message: string }
-  | { state: "reconciliation_required"; transactionHash: Hex; message: string }
-  | { state: "reconciled"; message: string }
-  | {
-      state: "receipt_failed";
-      transactionHash: Hex;
-      code: string;
-      message: string;
-    }
-  | {
-      state:
-        | "identity_decoded"
-        | "awaiting_index"
-        | "indexed"
-        | "index_failed";
-      transactionHash: Hex;
-      identity: DaoDecodedProposeIdentity;
-      message?: string;
-    }) & { walletSubmission?: WalletSubmission };
 
 type DaoProposalAuthoringFormProps = {
   services?: DaoAuthoringServices;
@@ -165,16 +124,13 @@ function DaoProposalAuthoringFormState({
   const [forumInput, setForumInput] = useState(recovery?.review.topic.normalizedUrl ?? "");
   const [forumState, setForumState] = useState<ForumState>(recovery ? { state: "valid", topic: recovery.review.topic } : { state: "idle" });
   const [errors, setErrors] = useState<DaoAuthoringErrors>({});
-  const [review, setReview] = useState<DaoAuthoringReview | null>(recovery?.review ?? null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [confirmationError, setConfirmationError] = useState<string | null>(null);
-  const [publication, setPublication] = useState<PublicationState>(recovery?.state === "published" ? { state: "published", publication: recovery.publication } : { state: "idle" });
-  const [storageWarning, setStorageWarning] = useState(false);
+  const submission = useProposalSubmission({
+    recovery, services, proposer, now, serviceLatencyMs, transactionOutcome,
+  });
+  const { review, publication, wallet } = submission;
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const [wallet, setWallet] = useState<WalletState>(recovery?.lastFailure ? { state: "failed", code: recovery.lastFailure.code, message: recovery.lastFailure.message, failedTransactionHash: recovery.lastFailure.transactionHash, walletSubmission: recovery.walletSubmission } : recovery?.walletSubmission && !recovery.transactionHash ? { state: "failed", code: "SUBMISSION_UNKNOWN", message: daoProposeCopy.proposal.submissionUnknown, walletSubmission: recovery.walletSubmission } : { state: "idle" });
   const forumRequest = useRef(0);
-  const publicationLock = useRef(recovery?.state === "published");
   const forumInputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const markdownRef = useRef<HTMLTextAreaElement>(null);
@@ -313,13 +269,8 @@ function DaoProposalAuthoringFormState({
       return;
     }
 
-    setStorageWarning(services?.retainReview?.(result.review) === false);
+    submission.startReview(result.review);
     setErrors({});
-    setReview(result.review);
-    setConfirmed(false);
-    setConfirmationError(null);
-    setPublication({ state: "idle" });
-    setWallet({ state: "idle" });
     requestAnimationFrame(() => {
       document.getElementById("dao-proposal-final-review")?.focus();
     });
@@ -337,7 +288,6 @@ function DaoProposalAuthoringFormState({
       const forum = await services.validateForum(content.discussionUrl);
       if (forum.state !== "valid") throw new Error("Forum validation failed");
       const restored = restoreDaoAuthoringReview(bytes, address, forum.topic, content.proposalType === "signal" ? "0x" : executableScript);
-      setStorageWarning(services.retainReview?.(restored) === false);
       const restoredDraft = splitDaoProposalMarkdown(restored.content.markdown);
       setOriginalMarkdown(restored.content.markdown);
       setTitle(restoredDraft.title);
@@ -346,11 +296,7 @@ function DaoProposalAuthoringFormState({
       setExecutableScript(restored.scriptCheck.script);
       setForumInput(restored.topic.normalizedUrl);
       setForumState({ state: "valid", topic: restored.topic });
-      setReview(restored);
-      setConfirmed(false);
-      setConfirmationError(null);
-      setPublication({ state: "idle" });
-      setWallet({ state: "idle" });
+      submission.startReview(restored);
       setImportStatus(null);
     } catch {
       setImportStatus(daoProposeCopy.recovery.invalid);
@@ -394,239 +340,23 @@ function DaoProposalAuthoringFormState({
   };
 
   const handleEdit = () => {
-    if (
-      publicationLock.current ||
-      publication.state === "publishing" ||
-      publication.state === "published"
-    ) {
-      return;
-    }
-    setStorageWarning(services?.retainReview?.(null) === false);
-    setReview(null);
-    setConfirmed(false);
-    setConfirmationError(null);
-    setPublication({ state: "idle" });
-    setWallet({ state: "idle" });
-    requestAnimationFrame(() => markdownRef.current?.focus());
-  };
-
-  const handlePublish = async () => {
-    if (!review || publicationLock.current) return;
-    if (!confirmed) {
-      setConfirmationError(daoProposeCopy.review.confirmRequired);
-      return;
-    }
-    if (!proposer.canPropose) return;
-
-    setConfirmationError(null);
-    publicationLock.current = true;
-    setPublication({ state: "publishing" });
-    setWallet({ state: "idle" });
-    const result = await (services?.publish ?? publishMockDaoProposalContent)(
-      review,
-      now,
-      serviceLatencyMs
-    );
-    if (result.state === "failed") {
-      publicationLock.current = false;
-      setPublication({ state: "failed", message: result.error.message });
-      return;
-    }
-    setPublication({ state: "published", publication: result.publication });
-  };
-
-  const handleCreateProposal = async () => {
-    if (
-      !review ||
-      publication.state !== "published" ||
-      wallet.state === "waiting" ||
-      getWalletTransactionHash(wallet) !== null ||
-      !proposer.canPropose
-    ) {
-      return;
-    }
-
-    setWallet({ state: "waiting" });
-    const result = await (services?.submit ?? submitMockDaoProposal)({
-      onSubmitted: (hash, walletSubmission) => setWallet({ state: "receipt_pending", transactionHash: hash, walletSubmission }),
-      review,
-      publication: publication.publication,
-      outcome: transactionOutcome,
-      latencyMs: serviceLatencyMs,
-    });
-    if (result.state === "failed") {
-      setWallet({
-        state: "failed",
-        code: result.error.code,
-        walletSubmission: result.walletSubmission,
-        message: result.error.message,
-        failedTransactionHash: result.error.transactionHash,
-      });
-      return;
-    }
-    setWallet({
-      state: "receipt_pending",
-      transactionHash: result.transactionHash, walletSubmission: result.walletSubmission,
-    });
-
-    await confirmAndIndex(result.transactionHash, result.walletSubmission);
-  };
-
-  const confirmAndIndex = async (hash: Hex, walletSubmission = wallet.walletSubmission ?? recovery?.walletSubmission) => {
-    if (!review || publication.state !== "published") return;
-    setWallet({ state: "receipt_pending", transactionHash: hash, walletSubmission });
-    try {
-      const receipt = await (services?.confirm ?? confirmMockDaoProposalReceipt)(
-        review,
-        publication.publication,
-        hash,
-        proposer.expectedVotingEpoch,
-        serviceLatencyMs
-      );
-      if (receipt.decoded.state === "invalid") {
-        setWallet({
-          state: "receipt_failed",
-          transactionHash: hash,
-          code: receipt.decoded.error.code,
-          message: receipt.decoded.error.message,
-        });
-        return;
-      }
-
-      const identity = receipt.decoded.identity;
-      const acceptedHash = receipt.receipt.transactionHash;
-      setWallet({
-        state: "identity_decoded",
-        transactionHash: acceptedHash,
-        identity,
-      });
-
-      await indexProposal(
-        review,
-        publication.publication,
-        acceptedHash,
-        identity
-      );
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "DAO_RECONCILIATION_REQUIRED") {
-        setWallet({ state: "reconciliation_required", transactionHash: "transactionHash" in error && error.transactionHash ? error.transactionHash as Hex : hash, message: error.message,
-          walletSubmission: walletSubmission ? { ...walletSubmission, reconciliationVerified: true } : undefined });
-      } else if (error instanceof Error && "code" in error && error.code === "DAO_TRANSACTION_PENDING") {
-        setWallet({ state: "awaiting_execution", transactionHash: hash, message: error.message, walletSubmission });
-      } else if (error instanceof Error && "code" in error && (error.code === "DAO_TRANSACTION_REVERTED" || error.code === "DAO_TRANSACTION_REPLACED" || error.code === "DAO_SAFE_NONCE_CONSUMED")) {
-        setWallet({ state: "failed", code: error.code === "DAO_SAFE_NONCE_CONSUMED" ? "PROPOSAL_CONSUMED" : error.code === "DAO_TRANSACTION_REPLACED" ? "PROPOSAL_REPLACED" : "PROPOSAL_REVERTED", message: error.message, walletSubmission,
-          failedTransactionHash: "transactionHash" in error ? error.transactionHash as Hex : hash });
-      } else {
-        setWallet({ state: "receipt_failed", transactionHash: hash, code: "RECEIPT_UNAVAILABLE", message: error instanceof Error ? error.message : "Receipt confirmation failed.", walletSubmission });
-      }
-    }
-  };
-
-  const indexProposal = async (
-    proposalReview: DaoAuthoringReview,
-    publishedContent: DaoPublishedContent,
-    transactionHash: Hex,
-    identity: DaoDecodedProposeIdentity
-  ) => {
-    setWallet({
-      state: "identity_decoded",
-      transactionHash,
-      identity,
-    });
-
-    try {
-      await (services?.register ?? registerMockDaoProposalAwaitingIndex)(
-        proposalReview,
-        publishedContent,
-        identity,
-        serviceLatencyMs
-      );
-      setWallet({
-        state: "awaiting_index",
-        transactionHash,
-        identity,
-      });
-      const indexed = await (services?.index ?? completeMockDaoProposalIndex)(
-        identity.ref,
-        now,
-        serviceLatencyMs
-      );
-      if (!indexed) {
-        setWallet({
-          state: "index_failed",
-          transactionHash,
-          identity,
-          message: daoProposeCopy.proposal.indexingDelayedBody,
-        });
-        return;
-      }
-      setWallet({
-        state: "indexed",
-        transactionHash,
-        identity,
-      });
-    } catch {
-      setWallet({
-        state: "index_failed",
-        transactionHash,
-        identity,
-        message: daoProposeCopy.proposal.indexingDelayedBody,
-      });
-    }
-  };
-
-  const resumed = useRef(false);
-  useEffect(() => {
-    if (!resumed.current && recovery?.transactionHash) {
-      resumed.current = true;
-      void confirmAndIndex(recovery.transactionHash, recovery.walletSubmission);
-    }
-  });
-  const handleRetryIndexing = async () => {
-    if (
-      !review ||
-      publication.state !== "published" ||
-      (wallet.state !== "index_failed" && wallet.state !== "receipt_failed" && wallet.state !== "awaiting_execution")
-    ) {
-      return;
-    }
-
-    if (wallet.state === "receipt_failed" || wallet.state === "awaiting_execution") { await confirmAndIndex(wallet.transactionHash); return; }
-    await indexProposal(
-      review,
-      publication.publication,
-      wallet.transactionHash,
-      wallet.identity
-    );
-  };
-
-  const handleRecoverSubmission = async (hash: Hex) => {
-    if (!services?.recoverSubmission) return;
-    const result = await services.recoverSubmission(hash);
-    if (result.state === "failed") { setWallet({ state: "failed", code: result.error.code,
-        walletSubmission: result.walletSubmission, message: result.error.message }); return; }
-    await confirmAndIndex(result.transactionHash, result.walletSubmission);
+    if (submission.edit()) requestAnimationFrame(() => markdownRef.current?.focus());
   };
 
   if (review) {
     return (
       <DaoFinalReview
         live={Boolean(services)}
-        storageWarning={storageWarning}
-        confirmed={confirmed}
-        confirmationError={confirmationError}
-        onConfirm={(value) => {
-          setConfirmed(value);
-          if (value) setConfirmationError(null);
-        }}
-        onCreateProposal={handleCreateProposal}
-        onRecoverSubmission={services?.recoverSubmission ? handleRecoverSubmission : undefined}
-        onFinishWalletReview={services?.finishWalletReview ? async () => {
-          if ((wallet.walletSubmission ?? recovery?.walletSubmission) && await services.finishWalletReview!((wallet.walletSubmission ?? recovery?.walletSubmission)!)) setWallet({ state: "reconciled", message: daoProposeCopy.proposal.reconciled });
-        } : undefined}
+        storageWarning={submission.storageWarning}
+        confirmed={submission.confirmed}
+        confirmationError={submission.confirmationError}
+        onConfirm={submission.confirm}
+        onCreateProposal={submission.create}
+        onRecoverSubmission={submission.recover}
+        onFinishWalletReview={submission.finishWalletReview}
         onEdit={handleEdit}
-        onPublish={handlePublish}
-        onRetryIndexing={handleRetryIndexing}
+        onPublish={submission.publish}
+        onRetryIndexing={submission.retry}
         proposer={proposer}
         publication={publication}
         proposalCompleteHeadingRef={proposalCompleteHeadingRef}
@@ -1536,10 +1266,6 @@ function DaoFinalReview({
       )}
     </Card>
   );
-}
-
-function getWalletTransactionHash(wallet: WalletState): Hex | null {
-  return "transactionHash" in wallet ? wallet.transactionHash : null;
 }
 
 function getWalletProposalIdentity(

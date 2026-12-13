@@ -821,6 +821,24 @@ describe("DAO Safe creation recovery UI", () => {
     expect(services.register).not.toHaveBeenCalled();
     expect(services.submit).not.toHaveBeenCalled();
   });
+  it("keeps an unresolved intent locked after a failed lookup and ignores duplicate clicks", async () => {
+    const { services } = setup(null);
+    const hash = ("0x" + "ab".repeat(32)) as Hex;
+    vi.mocked(services.recoverSubmission!).mockResolvedValue({
+      state: "failed", error: { code: "NETWORK_ERROR", message: "Lookup unavailable" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Transaction or Safe proposal hash from your wallet" }),
+      { target: { value: hash } });
+    const check = screen.getByRole("button", { name: "Check recovered submission" });
+    fireEvent.click(check);
+    fireEvent.click(check);
+    expect(await screen.findByText("Lookup unavailable", { selector: '[role="alert"] p' })).toBeVisible();
+    expect(services.recoverSubmission).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Retry proposal creation" })).toBeDisabled();
+    expect(services.submit).not.toHaveBeenCalled();
+    expect(check).toBeEnabled();
+  });
+
   it("passes the verified original intent to the final manual review", async () => {
     const { services, walletSubmission } = setup(null);
     const hash = ("0x" + "ab".repeat(32)) as Hex;
