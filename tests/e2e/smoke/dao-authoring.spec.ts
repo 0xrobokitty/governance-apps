@@ -414,7 +414,7 @@ test("preserves the draft and does not start the wallet step after publication f
   ).toHaveValue("https://gov.yearn.fi/t/improve-treasury-reporting/1002");
 });
 
-test("keeps publication after every failed typed transaction outcome", async ({
+test("keeps publication after every failed typed transaction outcome", { tag: "@enabled-apps" }, async ({
   page,
 }) => {
   for (const [outcome, failureTitle] of [

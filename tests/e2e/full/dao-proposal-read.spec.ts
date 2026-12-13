@@ -160,7 +160,7 @@ test("offers responsive keyboard shortcuts when Active has no proposals", async 
   }
 });
 
-test("keeps the last-good board visible while preserving outage semantics", async ({
+test("keeps the last-good board visible while preserving outage semantics", { tag: "@enabled-apps" }, async ({
   page,
 }) => {
   await page.goto("/dao");

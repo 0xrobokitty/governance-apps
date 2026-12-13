@@ -30,7 +30,7 @@ test("treasury tabs and compact disclosures support keyboard navigation", async 
   await expect(history.getByText("Written off", { exact: true })).toBeVisible();
 });
 
-test("treasury preserves unknown values and explicit operational states", async ({ page }) => {
+test("treasury preserves unknown values and explicit operational states", { tag: "@enabled-apps" }, async ({ page }) => {
   await page.goto("/treasury?scenario=partial");
   await expect(page.getByTestId("treasury-portfolio-value").getByRole("img", { name: "Not available" })).toHaveText("—");
   await expect(page.getByText("6 unpriced holdings", { exact: true })).toBeVisible();
