@@ -11,13 +11,60 @@ export type RecoveryChainObservation = {
 };
 const ratio = (value: string) => Number(BigInt(value)) / 1e18;
 const fresh = (now: number, at: number, age: number) => at <= now + 60 && now - at <= age;
-export function buildRecoverySnapshot(data: RecoveryFeedData, options: {
+
+type SnapshotOptions = {
   now: number;
   /** Isolated fork auction/observation clock; production uses now. */
   chainNow?: number;
   address?: string;
   chain?: RecoveryChainObservation;
-}): RecoverySnapshot {
+};
+
+function recoveryHistory(data: RecoveryFeedData) {
+  const { head: h } = data;
+  const baseline = h.baseline;
+  const historyDays = data.days.filter(d => (d.ppsObserved ?? d.complete) && (!baseline || d.closingBlock.timestamp >= baseline.block.timestamp));
+  const progressHistory = historyDays.map(d => ({ day: d.dayIndex, recovery: normalizedRecovery(BigInt(d.closing.assetsPerShareWad), BigInt(d.recoveryRateWad)) }));
+  const roundNumbers = new Map<string, number>();
+  data.rounds.forEach(({ roundId }, index) => {
+    if (!roundNumbers.has(roundId)) roundNumbers.set(roundId, index + 1);
+  });
+  return {
+    progressHistory,
+    ppsHistory: data.days.filter(d => d.ppsObserved ?? d.complete).map(d => ({ at: d.closingBlock.timestamp, pps: Number(BigInt(d.closing.assetsPerShareWad)) / Number(WAD) })),
+    holders: data.holders ? {
+      asOf: data.holders.block.timestamp,
+      positions: data.positions.map(p => ({
+        id: p.address,
+        address: p.address as `0x${string}`,
+        kind: p.classification === "holder" ? "holder" : "system",
+        shares: BigInt(p.sharesWei),
+        representedClaimEth: BigInt(p.representedClaimWei),
+      })),
+    } : null,
+    auctionHistory: data.auctions?.complete ? data.fills.map((fill) => ({
+      id: fill.id, round: roundNumbers.get(fill.roundId) ?? 1, at: fill.block.timestamp,
+      recoveryBasis: fill.originalClaimRecoveryWad === null ? "reference" as const : "personal" as const, taker: fill.sharePayer as `0x${string}`, recovery: ratio(fill.originalClaimRecoveryWad ?? fill.normalizedRecoveryWad), weth: BigInt(fill.wethReceivedWei), transactionHash: fill.transactionHash as `0x${string}`,
+    })).sort((a,b) => b.at - a.at) : [],
+  } satisfies Pick<RecoverySnapshot, "holders" | "auctionHistory" | "progressHistory"> &
+    Pick<NonNullable<RecoverySnapshot["live"]>, "ppsHistory">;
+}
+
+/** One builder per verified publication. Wallet, time and freshness are always evaluated anew. */
+export function createRecoverySnapshotBuilder(data: RecoveryFeedData) {
+  const history = recoveryHistory(data);
+  return (options: SnapshotOptions) => snapshotAt(data, options, history);
+}
+
+export function buildRecoverySnapshot(data: RecoveryFeedData, options: SnapshotOptions) {
+  return snapshotAt(data, options, recoveryHistory(data));
+}
+
+function snapshotAt(
+  data: RecoveryFeedData,
+  options: SnapshotOptions,
+  { progressHistory, ppsHistory, holders, auctionHistory }: ReturnType<typeof recoveryHistory>,
+): RecoverySnapshot {
   const { head: h } = data;
   const { now, address, chain } = options;
   const chainNow = options.chainNow ?? now;
@@ -39,8 +86,6 @@ export function buildRecoverySnapshot(data: RecoveryFeedData, options: {
   const pps = chainFresh ? chain.vaultPps : BigInt(h.recoveryVault.assetsPerShareWad);
   const recoveryRate = chainFresh ? chain.recoveryRate : BigInt(h.claim.recoveryRateWad);
   const baseline = h.baseline;
-  const historyDays = data.days.filter(d => (d.ppsObserved ?? d.complete) && (!baseline || d.closingBlock.timestamp >= baseline.block.timestamp));
-  const progressHistory = historyDays.map(d => ({ day: d.dayIndex, recovery: normalizedRecovery(BigInt(d.closing.assetsPerShareWad), BigInt(d.recoveryRateWad)) }));
   const kongFresh = h.kong.status === "available" && h.kong.observedAt != null && fresh(now, h.kong.observedAt, 86400);
   const rateIsFresh = (at: number | null) => at !== null && fresh(now, at, 86400);
   const rates = kongFresh ? (h.kong.rates ?? []).filter(r => rateIsFresh(r.observedAt)) : [];
@@ -69,11 +114,7 @@ export function buildRecoverySnapshot(data: RecoveryFeedData, options: {
     originalClaimEth: principal,
     recoveryStart: { at: baseline?.block.timestamp ?? h.observedAt, recovery: baseline ? ratio(baseline.normalizedRecoveryWad) : ratio(h.recoveryVault.normalizedRecoveryWad) },
     progressHistory, history: progressHistory,
-    holders: data.holders ? { asOf: data.holders.block.timestamp, positions: data.positions.map(p => ({ id: p.address, address: p.address as `0x${string}`, kind: p.classification === "holder" ? "holder" : "system", shares: BigInt(p.sharesWei), representedClaimEth: BigInt(p.representedClaimWei) })) } : null,
-    auctionHistory: data.auctions?.complete ? data.fills.map((fill) => ({
-      id: fill.id, round: Math.max(1, data.rounds.findIndex(r => r.roundId === fill.roundId) + 1), at: fill.block.timestamp,
-      recoveryBasis: fill.originalClaimRecoveryWad === null ? "reference" as const : "personal" as const, taker: fill.sharePayer as `0x${string}`, recovery: ratio(fill.originalClaimRecoveryWad ?? fill.normalizedRecoveryWad), weth: BigInt(fill.wethReceivedWei), transactionHash: fill.transactionHash as `0x${string}`,
-    })).sort((a,b) => b.at - a.at) : [],
+    holders, auctionHistory,
     recoveryRate, vaultPps: pps, vaultAssetsEth: BigInt(h.recoveryVault.assetsWei), totalShares: BigInt(h.recoveryVault.sharesWei),
     yieldAssetsEth: BigInt(h.yieldVault.assetsWei), yieldApy: historicalApy ?? estimatedApy, yieldApyBasis: historicalApy !== null ? "historical" : "estimated",
     claimedPrincipalEth: principalTotals ? BigInt(principalTotals.allocatedWei) : 0n,
@@ -97,7 +138,7 @@ export function buildRecoverySnapshot(data: RecoveryFeedData, options: {
       dailyAssetsPerShareGrowth: indexCurrent && forecastInputsMatch && growth !== null && growth > 0n ? growth : null,
       publicReferenceRecovery: normalizedRecovery(pps, recoveryRate),
       measuredPerformance: h.performance.windows.filter(w => w.status === "measured" && w.periodReturnWad !== undefined && w.closingBlock).map(w => ({ windowDays: w.windowDays, periodReturn: ratio(w.periodReturnWad!), annualizedReturn: w.annualizedReturn ?? null, asOf: w.closingBlock!.timestamp })),
-      ppsHistory: data.days.filter(d => d.ppsObserved ?? d.complete).map(d => ({ at: d.closingBlock.timestamp, pps: Number(BigInt(d.closing.assetsPerShareWad)) / Number(WAD) })),
+      ppsHistory,
       fundingTotals: funding ? {
         vault: BigInt(funding.vault.yieldWei) + BigInt(funding.vault.donationsWei),
         auctions: BigInt(funding.auctions.yieldWei) + BigInt(funding.auctions.donationsWei) + yearnRevenueShare,

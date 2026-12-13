@@ -47,7 +47,7 @@ vi.mock("@/lib/hooks/useYethRecoveryExit", () => ({
   useYethRecoveryExit: () => ({ state: { phase: "idle" }, start: vi.fn(), continue: vi.fn(), pause: vi.fn() }),
 }));
 vi.mock("@/lib/clients/yeth/recovery/feed", () => ({
-  buildRecoverySnapshot: (...args: unknown[]) => harness.build(...args),
+  createRecoverySnapshotBuilder: (data: unknown) => (options: unknown) => harness.build(data, options),
 }));
 vi.mock("@/app/yeth/RecoveryPreviewClient", () => ({
   RecoveryDashboard: ({ controller }: { controller: RecoveryController }) => {

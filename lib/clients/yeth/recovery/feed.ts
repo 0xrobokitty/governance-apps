@@ -2,7 +2,7 @@ import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transpo
 import { parseRecoveryFeed, type RecoveryFeedData } from "./feed-schema";
 export { parseRecoveryFeed } from "./feed-schema";
 export type { RecoveryFeedData } from "./feed-schema";
-export { buildRecoverySnapshot } from "./feed-adapter";
+export { buildRecoverySnapshot, createRecoverySnapshotBuilder } from "./feed-adapter";
 
 export class RecoveryFeedReader {
   private previous?: RecoveryFeedData;
