@@ -321,11 +321,7 @@ export function TeamsPageClient() {
               void runtimeQuery.refetch();
             }}
             readStatus={liveReadStatus}
-            warningMessage={
-              runtimeQuery.warning?.message ??
-              runtimeQuery.error?.message ??
-              null
-            }
+            warningMessage={liveReadStatus === "stale" ? teamsCopy.page.staleBody : null}
           />
         ) : null}
 

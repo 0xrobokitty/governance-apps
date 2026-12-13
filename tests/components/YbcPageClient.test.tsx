@@ -81,11 +81,13 @@ describe("YbcPageClient", () => {
   });
 
   it("renders an explicit error state when the mock state cannot be loaded", () => {
-    render(<YbcPageErrorState errorMessage="fixture load failed" />);
+    const onRetry = vi.fn();
+    render(<YbcPageErrorState onRetry={onRetry} />);
 
     expect(screen.getByText(ybcCopy.page.errorTitle)).toBeInTheDocument();
     expect(screen.getByText(ybcCopy.page.errorBody)).toBeInTheDocument();
-    expect(screen.getByText("fixture load failed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: ybcCopy.page.retryCta }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it("separates personal and pooled DAO power without an observer card", async () => {

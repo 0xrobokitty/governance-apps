@@ -100,7 +100,7 @@ describe("fetchYethGlobalData", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/yeth-global-data", expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
-  it("retains the last valid value after an oversized or stalled direct read", async () => {
+  it("rejects oversized or stalled refreshes even after a valid direct read", async () => {
     vi.useFakeTimers();
     process.env.NEXT_PUBLIC_YETH_GLOBAL_DATA_URL = "https://example.invalid/yeth-global.json";
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -111,13 +111,13 @@ describe("fetchYethGlobalData", () => {
     const { fetchYethGlobalData } = await loadFetcher();
     const initial = await fetchYethGlobalData();
     expect(initial?.generatedAt).toBe(100);
-    await expect(fetchYethGlobalData()).resolves.toEqual(initial);
-    const pending = fetchYethGlobalData();
+    await expect(fetchYethGlobalData()).rejects.toThrow("Unable to refresh");
+    const rejection = expect(fetchYethGlobalData()).rejects.toThrow("Unable to refresh");
     await vi.advanceTimersByTimeAsync(10_000);
-    await expect(pending).resolves.toEqual(initial);
+    await rejection;
   });
 
-  it("returns null when the same-origin proxy data is invalid", async () => {
+  it("rejects invalid same-origin proxy data", async () => {
     process.env.NEXT_PUBLIC_YETH_GLOBAL_DATA_URL =
       "https://example.invalid/yeth-global.json";
     vi.stubGlobal("window", {} as Window);
@@ -136,9 +136,7 @@ describe("fetchYethGlobalData", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { fetchYethGlobalData } = await loadFetcher();
-    const data = await fetchYethGlobalData();
-
-    expect(data).toBeNull();
+    await expect(fetchYethGlobalData()).rejects.toThrow("Unable to refresh");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

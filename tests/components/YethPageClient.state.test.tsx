@@ -13,6 +13,9 @@ import { YethPageClient } from "@/app/yeth/YethPageClient";
 const ONE = 10n ** 18n;
 const CLOSES_AT = 1_800_000_000;
 
+const feed = { data: null as { generatedAt: number } | null, isError: false, isFetching: false, refetch: vi.fn() };
+vi.mock("@/lib/hooks/useYethGlobalData", () => ({ useYethGlobalData: () => feed }));
+
 const claimExitWrite = vi.fn();
 const claimStayWrite = vi.fn();
 const redeemWrite = vi.fn();
@@ -99,6 +102,8 @@ function buildAccountState(
 
 describe("YethPageClient wallet state gating", () => {
   beforeEach(() => {
+    Object.assign(feed, { data: null, isError: false, isFetching: false });
+    feed.refetch.mockClear();
     vi.clearAllMocks();
     window.localStorage.clear();
     currentGlobalState = buildGlobalState();
@@ -106,6 +111,23 @@ describe("YethPageClient wallet state gating", () => {
     currentAccountLoading = false;
     currentYethUsesMockBackend = false;
     setFixedNow(CLOSES_AT - 120);
+  });
+
+  it("distinguishes a first-load outage from a retained feed and clears the notice after recovery", () => {
+    feed.isError = true;
+    const { rerender } = render(<YethPageClient />);
+    expect(screen.getByText(yethCopy.page.unavailableBody)).toBeVisible();
+    feed.data = { generatedAt: 1_780_000_000 };
+    rerender(<YethPageClient />);
+    expect(screen.getByText(yethCopy.page.staleBody)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: yethCopy.page.retry }));
+    expect(feed.refetch).toHaveBeenCalledOnce();
+    feed.isFetching = true;
+    rerender(<YethPageClient />);
+    expect(screen.getByRole("button", { name: yethCopy.page.retrying })).toBeDisabled();
+    feed.isError = false;
+    rerender(<YethPageClient />);
+    expect(screen.queryByText(yethCopy.page.staleBody)).not.toBeInTheDocument();
   });
 
   it("renders claim flow when claimableNowEth is positive", () => {

@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { formatTokenAmount } from "@/lib/format";
+import { UtcTime } from "@/components/ui/UtcTime";
+import { useYethGlobalData } from "@/lib/hooks/useYethGlobalData";
 import { useProtocol } from "@/state/protocol";
 import { nowSeconds } from "@/lib/mocks/time";
 import { MAINNET_CHAIN_ID } from "@/lib/tx/network";
@@ -38,6 +40,24 @@ type ClaimHistoryRecord = {
   claimedAt: number;
   txHash: string;
 };
+
+function LegacyFeedNotice() {
+  // ProtocolProvider owns polling. This observer only subscribes and retries on request.
+  const { data, isError, isFetching, refetch } = useYethGlobalData(false);
+  if (!isError) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-box border border-warning/30 bg-warning/5 p-4 text-sm">
+      <div>
+        <p>{data ? copy.page.staleBody : copy.page.unavailableBody}</p>
+        {data && <p>{copy.page.lastUpdated} <UtcTime timestamp={data.generatedAt} /></p>}
+      </div>
+      <Button variant="secondary" size="sm" disabled={isFetching} aria-busy={isFetching}
+        onClick={() => { void refetch({ cancelRefetch: false }); }}>
+        {isFetching ? copy.page.retrying : copy.page.retry}
+      </Button>
+    </div>
+  );
+}
 
 export function YethPageClient() {
   const {
@@ -255,6 +275,7 @@ export function YethPageClient() {
         />
 
         <main className="container mx-auto px-4 md:px-6 pt-8 pb-24 space-y-6">
+          {!yethUsesMockBackend && <LegacyFeedNotice />}
           {!isConnected ? (
             <ConnectCard onConnect={() => openConnectModal?.()} />
           ) : isWrongNetwork ? (
