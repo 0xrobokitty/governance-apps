@@ -8,6 +8,14 @@ import { analyzeDaoScript } from "./script-analysis";
 import { getDaoDiscussionUrl } from "./read-display";
 import type { DaoSnapshot, DaoProposal, DaoProtocolStatus } from "./types";
 
+function daoVotingWindow(epoch: string, deployment: DaoDeployment, voteStart: string) {
+  const voteEnd = BigInt(deployment.genesis) + (BigInt(epoch) + 1n) * BigInt(DAO_EPOCH_SECONDS);
+  if (voteEnd + BigInt(DAO_EPOCH_SECONDS) > BigInt(DAO_MAX_TIMESTAMP)) throw new DaoFeedError("invalid", "Proposal timing exceeds the supported date range.");
+  const voteEndsAt = Number(voteEnd);
+  const voteStartsAt = voteEndsAt - DAO_EPOCH_SECONDS + Number(voteStart);
+  return { voteStartsAt, voteEndsAt };
+}
+
 export function adaptDaoProposal(
   p: DaoProposalWire,
   snapshot: Pick<DaoFeedWire, "chainId" | "block">,
@@ -15,10 +23,7 @@ export function adaptDaoProposal(
   deployment: DaoDeployment,
 ): DaoProposal {
   const type = p.scriptHash === DAO_EMPTY_SCRIPT_HASH ? "signal" : "executable";
-  const voteEnd = BigInt(deployment.genesis) + (BigInt(p.epoch) + 1n) * BigInt(DAO_EPOCH_SECONDS);
-  if (voteEnd + BigInt(DAO_EPOCH_SECONDS) > BigInt(DAO_MAX_TIMESTAMP)) throw new DaoFeedError("invalid", "Proposal timing exceeds the supported date range.");
-  const voteEndsAt = Number(voteEnd);
-  const voteStartsAt = voteEndsAt - DAO_EPOCH_SECONDS + Number(configuration.voteStart);
+  const { voteStartsAt, voteEndsAt } = daoVotingWindow(p.epoch, deployment, configuration.voteStart);
   const protocolStatus = p.status.toLowerCase() as DaoProtocolStatus;
   const displayStatus = deriveDaoDisplayStatus(protocolStatus, type);
   const supported = deployment.supportedExecutors.includes(configuration.executor as Address);
@@ -77,6 +82,27 @@ export function adaptDaoProposal(
       flagReason: events.findLast((e) => e.type === "flag")?.reason ?? null,
       vetoReason: events.findLast((e) => e.type === "veto")?.reason ?? null,
     },
+  };
+}
+
+/** Preserve the full adapter's deployment and timing checks without decoding content or scripts. */
+export function adaptDaoVotingFeed(feed: DaoFeedWire, deployments: readonly DaoDeployment[]) {
+  assertDaoDeployments(feed, deployments);
+  return {
+    generatedAt: new Date(feed.observedAt * 1000).toISOString(),
+    canonicalBlock: { timestamp: feed.block.timestamp },
+    chainId: feed.chainId,
+    contracts: deployments.map(({ votingAddress }) => ({ votingAddress })),
+    proposals: feed.proposals.map(p => {
+      const deployment = deployments.find(d => d.votingAddress === p.votingAddress)!;
+      const { configuration } = feed.deployments.find(d => d.votingAddress === p.votingAddress)!;
+      return {
+        ref: { chainId: feed.chainId, votingAddress: deployment.votingAddress },
+        protocolStatus: p.status.toLowerCase() as DaoProtocolStatus,
+        retracted: p.retracted, flagged: p.flagged, vetoed: p.vetoed, executed: p.executed,
+        ...daoVotingWindow(p.epoch, deployment, configuration.voteStart),
+      };
+    }),
   };
 }
 

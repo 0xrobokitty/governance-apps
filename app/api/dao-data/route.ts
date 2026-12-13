@@ -1,5 +1,5 @@
 import { getDaoDeployments } from "@/lib/clients/dao/deployment";
-import { adaptDaoFeed } from "@/lib/clients/dao/feed-adapter";
+import { adaptDaoVotingFeed } from "@/lib/clients/dao/feed-adapter";
 import { projectDaoVotingPeriods } from "@/lib/clients/dao/voting-notice";
 import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { DAO_FEED_TRANSPORT_POLICY } from "@/lib/clients/dao/feed";
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       }
       const feed = parseDaoFeed(await readBoundedJson(upstream, context, DAO_FEED_TRANSPORT_POLICY));
       if (new URL(request.url).searchParams.get("view") === "voting-periods") {
-        const snapshot = adaptDaoFeed(feed, getDaoDeployments());
+        const snapshot = adaptDaoVotingFeed(feed, getDaoDeployments());
         return Response.json(projectDaoVotingPeriods(snapshot), { headers });
       }
       return Response.json(feed, { headers });
