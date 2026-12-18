@@ -488,3 +488,7 @@ A complete accounting rehearsal requires a producer or fixture that includes the
 
 Recovery percentages use decimal percent formatting. For example, 48.45% displays as 48.5%.
 An incomplete recovery that rounds to 100% still displays as <100%.
+
+## Refresh behaviour
+
+The live dashboard uses its own recovery feed and skips the legacy global poll. It prepares holder rows, daily values and auction history once per feed revision. Each tick still checks freshness, balances, auction pricing and transaction eligibility against current observations.

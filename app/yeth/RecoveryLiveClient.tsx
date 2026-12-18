@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useAccount } from "wagmi";
 import { useChainModal, useConnectModal } from "@/web3/wallet-ui";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +8,7 @@ import { useYethRecovery } from "@/lib/hooks/useYethRecovery";
 import { useYethRecoveryActions } from "@/lib/hooks/useYethRecoveryActions";
 import { useYethRecoveryExit } from "@/lib/hooks/useYethRecoveryExit";
 import { buildRecoveryForkSnapshot } from "@/lib/clients/yeth/recovery/fork-fixture";
-import { buildRecoverySnapshot } from "@/lib/clients/yeth/recovery/feed";
+import { createRecoverySnapshotBuilder } from "@/lib/clients/yeth/recovery/feed";
 import {
   createRecoveryActionQuote, type RecoveryAccountState, type RecoveryActionQuote,
 } from "@/lib/clients/yeth/recovery/onchain";
@@ -39,7 +39,13 @@ function RecoveryLiveSession() {
   const chain = receiptAdjustedChain && actions.accountQuery.error
     ? { ...receiptAdjustedChain, blockTimestamp: 0 }
     : receiptAdjustedChain;
-  const snapshotFrom = (observation?: RecoveryAccountState) => feed.data ? (actions.environment.fork ? buildRecoveryForkSnapshot : buildRecoverySnapshot)(feed.data, {
+  const buildSnapshot = useMemo(() => {
+    if (!feed.data) return null;
+    return actions.environment.fork
+      ? buildRecoveryForkSnapshot.bind(null, feed.data)
+      : createRecoverySnapshotBuilder(feed.data);
+  }, [feed.data, actions.environment.fork]);
+  const snapshotFrom = (observation?: RecoveryAccountState) => buildSnapshot ? buildSnapshot({
     now: feed.now,
     chainId: account.chainId,
     observedAt: actions.accountQuery.dataUpdatedAt / 1000,

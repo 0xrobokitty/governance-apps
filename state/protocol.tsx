@@ -23,6 +23,7 @@ import { mainnet } from "wagmi/chains";
 import { TestBridgeListener } from "@/components/TestBridgeListener";
 import type { TeamsTestBridgeAdapter } from "@/lib/test-bridge";
 import { useGlobalData } from "@/lib/hooks/useGlobalData";
+import { isYethRecoveryLiveEnabled } from "@/lib/runtime/features";
 import { useYethGlobalData } from "@/lib/hooks/useYethGlobalData";
 import type { GlobalData } from "@/lib/schemas/global";
 import type { YethGlobalData } from "@/lib/schemas/yeth-global";
@@ -75,7 +76,7 @@ export function ProtocolProvider({ children }: { children: ReactNode }) {
   const appKey = resolveHeaderAppKey(pathname, segments?.[0] ?? null, hostname);
   const shouldLoadStatsData =
     !preferMocks && (appKey === "styfi" || appKey === "veyfi");
-  const shouldLoadYethData = !preferMocks && appKey === "yeth";
+  const shouldLoadYethData = !preferMocks && appKey === "yeth" && !isYethRecoveryLiveEnabled();
 
   const mockClients = useMemo(
     () => ({

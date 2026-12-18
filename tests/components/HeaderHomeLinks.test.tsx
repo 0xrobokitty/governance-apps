@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useEpochClock } from "@/lib/hooks/useEpochClock";
 import { Header } from "@/components/Header";
 
 const { hostnameMock, pathnameMock, segmentsMock } = vi.hoisted(() => ({
@@ -19,10 +20,10 @@ vi.mock("@/lib/hooks/useHostname", () => ({
 }));
 
 vi.mock("@/lib/hooks/useEpochClock", () => ({
-  useEpochClock: () => ({
+  useEpochClock: vi.fn(() => ({
     epochInfo: { currentEpoch: 1, epochEnd: 2 },
     now: 1,
-  }),
+  })),
 }));
 
 vi.mock("@/lib/hooks/useGlobalData", () => ({
@@ -64,6 +65,16 @@ describe("Header application home links", () => {
     hostnameMock.mockReturnValue("app.dao-ops.com");
     pathnameMock.mockReturnValue("/dao/proposals/19");
     segmentsMock.mockReturnValue(["dao"]);
+  });
+
+  it("subscribes to the epoch clock only on routes with a countdown", () => {
+    vi.mocked(useEpochClock).mockClear();
+    const header = render(<Header />);
+    expect(useEpochClock).not.toHaveBeenCalled();
+    segmentsMock.mockReturnValue(["styfi"]);
+    pathnameMock.mockReturnValue("/styfi");
+    header.rerender(<Header />);
+    expect(useEpochClock).toHaveBeenCalled();
   });
 
   it("links the desktop application label to the shared-host landing path", () => {
