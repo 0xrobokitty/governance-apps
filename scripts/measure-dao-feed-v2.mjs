@@ -8,7 +8,8 @@ const server = await createServer({ configFile: resolve(root, "vitest.config.mts
   server: { middlewareMode: true, hmr: false, ws: false } });
 try {
   const schema = await server.ssrLoadModule("/lib/schemas/dao-feed.ts");
-  const { adaptDaoFeed } = await server.ssrLoadModule("/lib/clients/dao/feed-adapter.ts");
+  const { adaptDaoFeed, adaptDaoVotingFeed } = await server.ssrLoadModule("/lib/clients/dao/feed-adapter.ts");
+  const { projectDaoVotingPeriods } = await server.ssrLoadModule("/lib/clients/dao/voting-notice.ts");
   const fixtures = await server.ssrLoadModule("/tests/fixtures/dao-feed-v2.ts");
   const example = JSON.parse(await readFile("docs/apps/dao/examples/feed-v2/dao-feed-v2.example.json", "utf8"));
   const generated = await readFile("docs/apps/dao/feed-schema-v2.schema.json", "utf8");
@@ -32,6 +33,7 @@ try {
         events: feed.proposals.reduce((sum, p) => sum + p.events.length, 0),
         minifiedPayloadBytes: Buffer.byteLength(bytes),
         parseMeanMs: measure(() => schema.parseDaoFeedResponse(bytes), 10),
+        parseAndProjectMeanMs: measure(() => projectDaoVotingPeriods(adaptDaoVotingFeed(schema.parseDaoFeedResponse(bytes), fixtures.V2_DEPLOYMENTS)), 10),
         parseAndAdaptMeanMs: measure(() => adaptDaoFeed(schema.parseDaoFeedResponse(bytes), fixtures.V2_DEPLOYMENTS), 10) };
     }),
   };

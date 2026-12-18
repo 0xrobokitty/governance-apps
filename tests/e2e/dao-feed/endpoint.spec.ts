@@ -8,6 +8,12 @@ test("serves enabled GET and HEAD through the actual configured upstream", async
   expect(response.status()).toBe(200);
   expect(response.headers()["cache-control"]).toBe("no-store");
   expect(await response.json()).toEqual(saved);
+  const notice = await request.get("/api/dao-data?view=voting-periods");
+  expect(notice.status()).toBe(200);
+  const projection = await notice.json();
+  expect(projection.periods.reduce((sum: number, period: { count: number }) => sum + period.count, 0))
+    .toBe(saved.proposals.filter(p => p.status === "VOTING").length);
+  expect(projection).not.toHaveProperty("proposals");
   const head = await request.head("/api/dao-data");
   expect(head.status()).toBe(200);
   expect(await head.body()).toHaveLength(0);
