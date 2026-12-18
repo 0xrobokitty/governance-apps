@@ -133,7 +133,6 @@ export function UnstakePanel({
 
       {/* SECTION 3: Start/Reset Cooldown (Progressive Disclosure) */}
       {showInput ? (
-        // REMOVED: "animate-in fade-in slide-in-from-top-2"
         <section
           className={cn(
             "space-y-3",

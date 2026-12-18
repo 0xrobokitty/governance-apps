@@ -115,7 +115,7 @@ export function Modal({
   if (!mounted || !isOpen) return null;
 
   return createPortal(
-    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in duration-200", overlayClassName)}>
+    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity motion-safe:animate-[fade-in_200ms]", overlayClassName)}>
       <div
         ref={modalRef}
         role="dialog"
@@ -124,7 +124,7 @@ export function Modal({
         aria-label={title ? undefined : "Dialog"}
         tabIndex={-1}
         className={cn(
-          "relative w-full max-w-lg rounded-box border border-border bg-surface p-6 shadow-xl animate-in zoom-in-95 duration-200",
+          "relative w-full max-w-lg rounded-box border border-border bg-surface p-6 shadow-xl motion-safe:animate-[zoom-in_200ms]",
           className
         )}
       >
