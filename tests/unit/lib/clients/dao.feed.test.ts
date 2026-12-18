@@ -31,6 +31,50 @@ describe("DAO real transport and snapshot retention", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/dao-data", expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) }));
   });
 
+  it("reuses unchanged evidence while re-evaluating the current block, rules and status", async () => {
+    const next = structuredClone(saved);
+    next.observedAt++;
+    next.block.number = String(BigInt(next.block.number) + 1n);
+    next.block.hash = v2Hash(93);
+    next.deployments[0].configuration.voteStart = "1209600";
+    next.proposals[0].status = "PROPOSED";
+    const reader = new DaoFeedReader(V2_DEPLOYMENTS, vi.fn()
+      .mockResolvedValueOnce(parseDaoFeed(saved)).mockResolvedValueOnce(parseDaoFeed(next)));
+    const prior = (await reader.refresh()).proposals[0];
+    const current = (await reader.refresh()).proposals[0];
+    expect(current.content).toBe(prior.content);
+    expect(current.analysis).toBe(prior.analysis);
+    expect(current.protocolStatus).toBe("proposed");
+    expect(current.rules.observationBlockNumber).toBe(BigInt(next.block.number));
+    expect(current.rules.votingPeriodSeconds).toBe(0);
+  });
+
+  it("rechecks changed bytes, commitments and executor support independently", async () => {
+    const next = structuredClone(saved);
+    next.observedAt++;
+    next.proposals[0].contentBytes = "%%%";
+    next.proposals[0].scriptBytes = "0x";
+    next.proposals[1].contentDigest = v2Hash(94);
+    next.proposals[1].scriptHash = v2Hash(95);
+    const unsupported = structuredClone(saved);
+    unsupported.observedAt += 2;
+    unsupported.deployments[0].configuration.executor = "0x9999999999999999999999999999999999999999";
+    const reader = new DaoFeedReader(V2_DEPLOYMENTS, vi.fn()
+      .mockResolvedValueOnce(parseDaoFeed(saved)).mockResolvedValueOnce(parseDaoFeed(next))
+      .mockResolvedValueOnce(parseDaoFeed(unsupported)));
+    const first = await reader.refresh();
+    const changed = await reader.refresh();
+    expect(changed.proposals[0].content.state).toBe("invalid");
+    expect(changed.proposals[0].script.hashVerified).toBe(false);
+    expect(changed.proposals[1].content.state).toBe("invalid");
+    expect(changed.proposals[1].script.hash).toBe(v2Hash(95));
+    expect(changed.proposals[2].analysis).toBe(first.proposals[2].analysis);
+    const latest = await reader.refresh();
+    expect(latest.proposals[0].content.state).toBe("available");
+    expect(latest.proposals[2].script.framing).toBe("unsupported");
+    expect(latest.proposals[2].analysis).not.toBe(changed.proposals[2].analysis);
+  });
+
   it("preserves last-good on invalid envelopes, unsupported versions and HTTP failure", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(respond(saved))
       .mockResolvedValueOnce(respond({ ...saved, chainId: "1" }))

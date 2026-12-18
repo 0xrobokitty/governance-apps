@@ -21,13 +21,21 @@ export function adaptDaoProposal(
   snapshot: Pick<DaoFeedWire, "chainId" | "block">,
   configuration: DaoFeedWire["deployments"][number]["configuration"],
   deployment: DaoDeployment,
+  previous?: { wire: DaoProposalWire; proposal: DaoProposal },
 ): DaoProposal {
   const type = p.scriptHash === DAO_EMPTY_SCRIPT_HASH ? "signal" : "executable";
   const { voteStartsAt, voteEndsAt } = daoVotingWindow(p.epoch, deployment, configuration.voteStart);
   const protocolStatus = p.status.toLowerCase() as DaoProtocolStatus;
   const displayStatus = deriveDaoDisplayStatus(protocolStatus, type);
   const supported = deployment.supportedExecutors.includes(configuration.executor as Address);
-  const content = readDaoContentBytes(p.contentBytes, p.contentDigest as Hex);
+  // A reorg or delayed enrichment can replace bytes without changing the advertised commitment.
+  const content = previous && previous.wire.contentBytes === p.contentBytes &&
+    previous.proposal.content.digest === p.contentDigest
+    ? previous.proposal.content
+    : readDaoContentBytes(p.contentBytes, p.contentDigest as Hex);
+  const framing = supported ? "supported" : "unsupported";
+  const sameScript = previous && previous.proposal.script.hash === p.scriptHash &&
+    previous.proposal.script.bytes === p.scriptBytes && previous.proposal.script.framing === framing;
   const discussionUrl = getDaoDiscussionUrl(content.value?.discussionUrl);
   const events: DaoProposal["events"] = p.events.map((e) => ({
     type: e.type,
@@ -71,12 +79,12 @@ export function adaptDaoProposal(
       url: discussionUrl,
       title: null, categoryId: null, category: null, categorySlugPath: [],
     },
-    script: {
+    script: sameScript ? previous.proposal.script : {
       bytes: p.scriptBytes as Hex | null, hash: p.scriptHash as Hex,
       hashVerified: p.scriptBytes === null ? null : keccak256(p.scriptBytes as Hex) === p.scriptHash,
-      framing: supported ? "supported" : "unsupported",
+      framing,
     },
-    analysis: analyzeDaoScript(p.scriptBytes as Hex | null, supported),
+    analysis: sameScript ? previous.proposal.analysis : analyzeDaoScript(p.scriptBytes as Hex | null, supported),
     events,
     moderation: {
       flagReason: events.findLast((e) => e.type === "flag")?.reason ?? null,
@@ -106,7 +114,11 @@ export function adaptDaoVotingFeed(feed: DaoFeedWire, deployments: readonly DaoD
   };
 }
 
-export function adaptDaoFeed(feed: DaoFeedWire, deployments: readonly DaoDeployment[]): DaoSnapshot {
+export function adaptDaoFeed(
+  feed: DaoFeedWire,
+  deployments: readonly DaoDeployment[],
+  previous?: { wire: DaoFeedWire; snapshot: DaoSnapshot } | null,
+): DaoSnapshot {
   assertDaoDeployments(feed, deployments);
   return {
     schemaVersion: 2, chainId: feed.chainId,
@@ -120,8 +132,15 @@ export function adaptDaoFeed(feed: DaoFeedWire, deployments: readonly DaoDeploym
         deploymentBlock: BigInt(trusted.deploymentBlock), active: trusted.active,
       };
     }),
-    proposals: feed.proposals.map((p) => adaptDaoProposal(p, feed,
-      feed.deployments.find((d) => d.votingAddress === p.votingAddress)!.configuration,
-      deployments.find((d) => d.votingAddress === p.votingAddress)!)),
+    proposals: feed.proposals.map((p, index) => {
+      // Only reuse an exact identity at the same slot of this reader's last accepted publication.
+      const prior = previous?.wire.proposals[index];
+      const match = prior && prior.id === p.id && prior.votingAddress === p.votingAddress &&
+        previous.wire.chainId === feed.chainId;
+      return adaptDaoProposal(p, feed,
+        feed.deployments.find(d => d.votingAddress === p.votingAddress)!.configuration,
+        deployments.find(d => d.votingAddress === p.votingAddress)!,
+        match ? { wire: prior, proposal: previous.snapshot.proposals[index] } : undefined);
+    }),
   };
 }

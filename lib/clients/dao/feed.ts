@@ -58,7 +58,7 @@ export class DaoFeedReader {
     }
     // A newer observation may legitimately replace a block with a different
     // hash, including a lower height following canonical reorg recovery.
-    const snapshot = adaptDaoFeed(wire, this.deployments);
+    const snapshot = adaptDaoFeed(wire, this.deployments, this.lastGood);
     this.lastGood = { wire, snapshot };
     return snapshot;
   }
