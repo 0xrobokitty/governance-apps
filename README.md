@@ -20,10 +20,14 @@ The [app documentation index](docs/apps/README.md) links to each app’s behavio
 
 ## Local development
 
-Use the Node.js version in `.nvmrc` (26.13.1) and npm 11.14.0.
+Use the Node.js version in `.nvmrc` and npm 11.14.0. Node.js 26.15.1 fixes a
+[critical JSON.parse vulnerability](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+Restart any running development servers after upgrading.
 
 ```fish
+nvm install
 nvm use
+npm install --global npm@11.14.0
 npm ci
 npm run dev
 ```
