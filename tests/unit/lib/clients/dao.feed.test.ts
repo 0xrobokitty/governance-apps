@@ -72,7 +72,8 @@ describe("DAO real transport and snapshot retention", () => {
 
   it("scopes caches to deployments and rejects conflicting observations", async () => {
     const reader = new DaoFeedReader(V2_DEPLOYMENTS, async () => parseDaoFeed(saved));
-    await reader.refresh();
+    const first = await reader.refresh();
+    expect(await reader.refresh()).toBe(first);
     const other = new DaoFeedReader([], async () => parseDaoFeed(saved));
     await expect(other.refresh()).rejects.toThrow("configured");
     expect(other.current()).toBeNull();

@@ -1,6 +1,6 @@
 # Pulse live MVP
 
-Pulse shows daily trends in nine cards.
+Pulse shows nine daily trend cards in the main grid and a tenth card for recovery and loans below it.
 It uses the cached GovApps Stats feed through /api/pulse-data.
 The browser does not query chains, Envio, Kong, or paid analytics.
 
@@ -216,7 +216,7 @@ Missing history remains visible in every range.
 For the local acceptance review:
 
 1. Open `/api/pulse-data` and verify that it returns HTTP 200 with `mode: "live"`.
-2. Open `/pulse` and verify that all nine cards appear.
+2. Open `/pulse` and check the nine cards in the grid. Scroll down to verify the recovery and loans card.
 3. Select each range and verify that missing dates remain gaps.
 4. Open the X Followers tab and compare its value with the latest X observation.
 5. Open the X coverage details and review the baseline and sample counts.

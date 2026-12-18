@@ -33,10 +33,7 @@ describe("Teams feed transport validation", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
+      expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) })
     );
   });
 
@@ -87,30 +84,11 @@ describe("Teams feed transport validation", () => {
       feedVersion: 1,
     });
     expect(fallbackV1Data.teams[0]?.currentPeriod.revenueUsd).toBe("0.00");
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
-    );
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
-    );
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      3,
-      "/api/teams-data",
-      {
-        cache: "no-store",
-        signal: expect.any(AbortSignal),
-      }
-    );
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [url, options] of fetchMock.mock.calls) {
+      expect(url).toBe("/api/teams-data");
+      expect(options).toMatchObject({ cache: "no-store", signal: expect.any(AbortSignal) });
+    }
   });
 
   it("rejects v2 snapshots from before the accounting correction", async () => {

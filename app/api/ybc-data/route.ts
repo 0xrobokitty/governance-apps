@@ -1,3 +1,4 @@
+import { cancelBody } from "@/lib/feed-transport";
 import {
   readBoundedYbcJson,
   withYbcFeedRequest,
@@ -37,6 +38,7 @@ export async function GET() {
         const cacheControl = upstream.headers.get("cache-control");
 
         if (!upstream.ok) {
+          cancelBody(upstream.body);
           return jsonError(
             "YBC feed upstream request failed",
             upstream.status,

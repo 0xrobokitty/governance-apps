@@ -68,6 +68,11 @@ import {
   transactionActor,
   type CanonicalProductLog,
 } from "../product-scanner-utils";
+import { DIGITS_PATTERN, LOWERCASE_HASH_PATTERN } from "../../../../../lib/patterns";
+
+const ADDRESS_TOPIC_PATTERN = /^0x0{24}[0-9a-fA-F]{40}$/;
+const CALL_WITH_ONE_WORD_PATTERN = /^0x[0-9a-fA-F]{72}$/;
+const FUNCTION_SELECTOR_PATTERN = /^0x[0-9a-fA-F]{8}/;
 
 export interface StoredYbcState {
   readonly members: readonly string[];
@@ -378,7 +383,7 @@ function copyMembers(members: ReadonlySet<Address>): Set<Address> {
 }
 
 function decodeTransferAddress(topic: string): Address {
-  if (!/^0x0{24}[0-9a-fA-F]{40}$/.test(topic)) throw new Error("ybc_transfer_topic_invalid");
+  if (!ADDRESS_TOPIC_PATTERN.test(topic)) throw new Error("ybc_transfer_topic_invalid");
   return normalizeAddress(`0x${topic.slice(-40)}`);
 }
 
@@ -394,7 +399,7 @@ function decodedMemberCall(
   const target = asAddress(args.target, "ybc_membership_target");
   const data = args.data;
   if (target !== YBC_ADDRESS) return null;
-  if (typeof data !== "string" || !/^0x[0-9a-fA-F]{72}$/.test(data)) return null;
+  if (typeof data !== "string" || !CALL_WITH_ONE_WORD_PATTERN.test(data)) return null;
   const selector = data.slice(0, 10).toLowerCase();
   if (selector !== ADD_MEMBER_SELECTOR && selector !== REMOVE_MEMBER_SELECTOR) return null;
   return { operator, target, selector, member: normalizeAddress(`0x${data.slice(-40)}`) };
@@ -562,7 +567,7 @@ async function tracedBaseVoteWeight(params: {
   );
   if (
     weightCall.output === null ||
-    !/^0x[0-9a-f]{64}$/.test(weightCall.output)
+    !LOWERCASE_HASH_PATTERN.test(weightCall.output)
   ) {
     throw new Error("ybc_vote_trace_weight_output_invalid");
   }
@@ -615,14 +620,14 @@ export function loadYbcState(value: StoredYbcState): YbcState {
     !Array.isArray(value.members) ||
     typeof value.votersByProposal !== "object" ||
     value.votersByProposal === null ||
-    (value.lastCollectivePower !== null && !/^\d+$/.test(value.lastCollectivePower)) ||
+    (value.lastCollectivePower !== null && !DIGITS_PATTERN.test(value.lastCollectivePower)) ||
     (value.lastEpoch !== null && (!Number.isSafeInteger(value.lastEpoch) || value.lastEpoch < 0))
   ) throw new Error("ybc_state_invalid");
   const members = new Set(value.members.map(normalizeAddress));
   if (members.size !== value.members.length) throw new Error("ybc_state_duplicate_member");
   const voters = new Map<bigint, ReadonlySet<Address>>();
   for (const [proposalId, addresses] of Object.entries(value.votersByProposal)) {
-    if (!/^\d+$/.test(proposalId) || !Array.isArray(addresses)) throw new Error("ybc_state_voters_invalid");
+    if (!DIGITS_PATTERN.test(proposalId) || !Array.isArray(addresses)) throw new Error("ybc_state_voters_invalid");
     const normalized = new Set(addresses.map(normalizeAddress));
     if (normalized.size !== addresses.length) throw new Error("ybc_state_duplicate_voter");
     voters.set(BigInt(proposalId), normalized);
@@ -962,8 +967,10 @@ export async function scanYbcBlocks(params: {
         if (matchingExecutions.length === 0) {
           const callEvidence = uniqueMemberCall(transactionLogs, decodedByLog, addition, member);
           const prior = await getBlock(log.blockNumber - 1);
-          const before = await collectivePower(params.rpc, prior, beforeMembers);
-          const after = await collectivePower(params.rpc, block, members);
+          const [before, after] = await Promise.all([
+            collectivePower(params.rpc, prior, beforeMembers),
+            collectivePower(params.rpc, block, members),
+          ]);
           const details = {
             member,
             operator: callEvidence.operator,
@@ -1083,12 +1090,17 @@ export async function scanYbcBlocks(params: {
           }));
         } else if (event.eventName === "SetThresholds") {
           const prior = await getBlock(log.blockNumber - 1);
+          const [previousAdditionBps, previousExpulsionBps, actor] = await Promise.all([
+            readThreshold(params.rpc, prior, "addition_threshold"),
+            readThreshold(params.rpc, prior, "expulsion_threshold"),
+            transactionActor(params.rpc, log.transactionHash),
+          ]);
           actions.push(action(log, "ybc_thresholds_changed", {
-            previousAdditionBps: await readThreshold(params.rpc, prior, "addition_threshold"),
+            previousAdditionBps,
             currentAdditionBps: asBigint(event.args.addition, "ybc_addition_threshold"),
-            previousExpulsionBps: await readThreshold(params.rpc, prior, "expulsion_threshold"),
+            previousExpulsionBps,
             currentExpulsionBps: asBigint(event.args.expulsion, "ybc_expulsion_threshold"),
-            actor: await transactionActor(params.rpc, log.transactionHash),
+            actor,
           }));
         }
         continue;
@@ -1133,14 +1145,18 @@ export async function scanYbcBlocks(params: {
           }));
         } else if (event.eventName === "SetHooks") {
           const prior = await getBlock(log.blockNumber - 1);
+          const [previousHooks, actor] = await Promise.all([
+            readYbcAddress(params.rpc, prior, "hooks"),
+            transactionActor(params.rpc, log.transactionHash),
+          ]);
           actions.push(action(log, "ybc_hooks_changed", {
-            previousHooks: await readYbcAddress(params.rpc, prior, "hooks"),
+            previousHooks,
             currentHooks: asAddress(event.args.hooks, "ybc_hooks"),
-            actor: await transactionActor(params.rpc, log.transactionHash),
+            actor,
           }));
         } else if (event.eventName === "Call") {
           const callData = event.args.data;
-          if (typeof callData !== "string" || !/^0x[0-9a-fA-F]{8}/.test(callData)) throw new Error("ybc_call_data_invalid");
+          if (typeof callData !== "string" || !FUNCTION_SELECTOR_PATTERN.test(callData)) throw new Error("ybc_call_data_invalid");
           const selector = callData.slice(0, 10).toLowerCase();
           const operator = asAddress(event.args.operator, "ybc_call_operator");
           const target = asAddress(event.args.target, "ybc_call_target");
@@ -1177,8 +1193,7 @@ export async function scanYbcBlocks(params: {
     }
     const stakeBlocks = new Set(stakeCauses.keys());
     const configurationBlocks = new Set(configurationCauses.keys());
-    const firstBlock = await getBlock(params.fromBlock);
-    const lastBlock = await getBlock(params.toBlock);
+    const [firstBlock, lastBlock] = await Promise.all([getBlock(params.fromBlock), getBlock(params.toBlock)]);
     const firstEpoch = epochAt(firstBlock.timestamp!);
     const lastEpoch = epochAt(lastBlock.timestamp!);
     const epochBlocks = new Set<number>();

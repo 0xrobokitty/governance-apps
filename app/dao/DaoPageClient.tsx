@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useMemo, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import { IconLinkOut } from "@/components/icons/IconLinkOut";
@@ -28,8 +28,6 @@ import type { DaoDisplayGroup } from "@/lib/clients/dao";
 import {
   createDaoBoardGroupHref,
   createDaoProposeHref,
-  parseDaoBoardGroup,
-  type DaoBoardGroupCounts,
 } from "./route-state";
 
 export type DaoBoardState = "loading" | "ready" | "empty" | "error";
@@ -71,26 +69,11 @@ export function DaoPageClient({
     ? runtime ? runtime.account.address : address ?? null
     : null;
   const participation = useDaoParticipation(proposals, viewerAddress, runtime);
-  const groupCounts = useMemo<DaoBoardGroupCounts>(
-    () => ({
-      upcoming: proposals.filter(
-        (proposal) => proposal.displayGroup === "upcoming"
-      ).length,
-      active: proposals.filter(
-        (proposal) => proposal.displayGroup === "active"
-      ).length,
-      closed: proposals.filter(
-        (proposal) => proposal.displayGroup === "closed"
-      ).length,
-    }),
-    [proposals]
-  );
   const currentHref = useSyncExternalStore(
     subscribeToDaoLocation,
     getDaoLocationSnapshot,
     getDaoServerLocationSnapshot
   );
-  const selectedGroup = parseDaoBoardGroup(currentHref, groupCounts);
   const isStale = feedQuery.isError && feedQuery.data !== undefined;
   const state: DaoBoardState =
     feedQuery.isPending && feedQuery.data === undefined
@@ -118,7 +101,7 @@ export function DaoPageClient({
     <>
       <DaoBoardView
         votingPower={<DaoVotingPower />}
-        snapshotNotice={!runtime ? <DaoSnapshotNotice snapshot={feedQuery.data} error={feedQuery.error} onRetry={() => { void feedQuery.refetch(); }} /> : null}
+        snapshotNotice={!runtime ? <DaoSnapshotNotice snapshot={feedQuery.data} error={feedQuery.error} refreshing={feedQuery.isFetching} onRetry={() => { void feedQuery.refetch(); }} /> : null}
         isConnected={hasConnectedAccount}
         isStale={!!runtime && isStale}
         lastGoodSnapshotTimestamp={
@@ -131,7 +114,7 @@ export function DaoPageClient({
         proposals={proposals}
         participation={participation}
         hostname={hostname}
-        selectedGroup={selectedGroup}
+        currentHref={currentHref}
         onSelectGroup={selectGroup}
         state={state}
       />
@@ -150,7 +133,7 @@ export function DaoBoardView({
   onRetry,
   proposals,
   hostname,
-  selectedGroup,
+  currentHref,
   onSelectGroup,
   state,
   participation = {},
@@ -164,7 +147,7 @@ export function DaoBoardView({
   onRetry: () => void;
   proposals: DaoProposal[];
   hostname?: string;
-  selectedGroup?: DaoDisplayGroup;
+  currentHref?: string;
   onSelectGroup?: (group: DaoDisplayGroup) => void;
   state: DaoBoardState;
   participation?: DaoParticipationMap;
@@ -228,7 +211,7 @@ export function DaoBoardView({
           now={now}
           proposals={proposals}
           hostname={hostname}
-          selectedGroup={selectedGroup}
+          currentHref={currentHref}
           onSelectGroup={onSelectGroup}
           snapshotNotice={snapshotNotice}
           participation={participation}

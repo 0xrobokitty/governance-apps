@@ -1,4 +1,5 @@
 import { z } from "@/lib/schemas/zod";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 export const YBC_FEED_MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
 export const YBC_FEED_MAX_MEMBERS = 512;
@@ -275,7 +276,7 @@ function hasUniqueNormalizedValues(values: string[]): boolean {
 }
 
 function isUint256String(value: string): boolean {
-  if (!/^(0|[1-9]\d*)$/.test(value)) return false;
+  if (!CANONICAL_UINT_PATTERN.test(value)) return false;
   try {
     return BigInt(value) <= UINT256_MAX;
   } catch {

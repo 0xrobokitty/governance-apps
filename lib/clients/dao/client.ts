@@ -18,6 +18,7 @@ import type {
   DaoVoteDirection,
 } from "./types";
 import { validateDaoVerifiedSource } from "./content";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 export interface DaoClient {
   getFeed(): Promise<DaoSnapshot>;
@@ -90,7 +91,7 @@ export function serializeDaoFeedJson(feed: DaoSnapshot): DaoSnapshotJson {
 }
 
 export function parseDaoBigInt(value: string): bigint {
-  if (!/^(0|[1-9]\d*)$/.test(value)) {
+  if (!CANONICAL_UINT_PATTERN.test(value)) {
     throw new Error(`DAO bigint JSON values must be canonical unsigned decimals: ${value}`);
   }
   return BigInt(value);

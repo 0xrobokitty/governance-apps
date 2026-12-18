@@ -15,6 +15,10 @@ import {
   type DaoTransactionReceipt,
 } from "@/lib/clients/dao";
 
+const TOPIC_PATH_PATTERN = /^\/t\/[^/]+\/(\d+)\/?$/;
+const SLUG_SEPARATORS_PATTERN = /[^a-z0-9]+/g;
+const EDGE_HYPHEN_PATTERN = /^-|-$/g;
+
 const ALLOWED_PROPOSALS_CATEGORY_ID = 5;
 
 export type * from "@/lib/clients/dao/authoring-types";
@@ -286,7 +290,7 @@ function parseForumTopicUrl(input: string): { topicId: number } | null {
     return null;
   }
 
-  const match = /^\/t\/[^/]+\/(\d+)\/?$/.exec(url.pathname);
+  const match = TOPIC_PATH_PATTERN.exec(url.pathname);
   if (!match) return null;
   const topicId = Number(match[1]);
   if (!Number.isSafeInteger(topicId) || topicId <= 0) return null;
@@ -305,8 +309,8 @@ function forumError(
 function slugify(value: string): string {
   return value
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(SLUG_SEPARATORS_PATTERN, "-")
+    .replace(EDGE_HYPHEN_PATTERN, "");
 }
 
 function deriveMockProposalId(transactionHash: Hex): bigint {

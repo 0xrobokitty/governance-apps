@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
+const ANVIL_PATTERN = /anvil/i;
+const ENV_FILE_PATTERN = /^(\.env($|\.)|\.dev\.vars($|\.))/;
+
 export const producerSha256 = "61c51b8528cb249b8290b0bc1fe9acc9f9514be7a5991d8af22fd61fedc8ff5c";
 // Next normalizes local request URLs to localhost. Matching that origin keeps
 // the production same-origin check intact even with NODE_ENV=production.
@@ -25,7 +28,7 @@ export async function forkRequest(rpc, method, params = []) {
   return result.result;
 }
 export async function verifyFork(rpc, identity) {
-  assert.match(await forkRequest(rpc, "web3_clientVersion"), /anvil/i);
+  assert.match(await forkRequest(rpc, "web3_clientVersion"), ANVIL_PATTERN);
   assert.equal(await forkRequest(rpc, "eth_chainId"), "0x1");
   if (identity) {
     const block = await forkRequest(rpc, "eth_getBlockByNumber", [identity.number, false]);
@@ -41,7 +44,7 @@ export function cleanEnvironment(home) {
 }
 export async function requireCleanSource(directory = process.cwd()) {
   const names = await readdir(directory);
-  assert.ok(!names.some(name => /^(\.env($|\.)|\.dev\.vars($|\.))/.test(name) && !name.endsWith(".example")),
+  assert.ok(!names.some(name => ENV_FILE_PATTERN.test(name) && !name.endsWith(".example")),
     "Built local validation requires an isolated source copy without private environment files.");
 }
 export function localAppEnvironment(base, deployments) {

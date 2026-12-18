@@ -38,6 +38,18 @@ describe("shared feed cancellation", () => {
     if (phase === "body") expect(cancel).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
+  it.each(["declared", "streamed"])("rejects a %s oversized body even when cancellation hangs", async mode => {
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    const stream = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(policy.maximumPayloadBytes + 1)); },
+      cancel,
+    });
+    const headers = mode === "declared" ? { "content-length": "17" } : undefined;
+    await expect(withFeedRequest("https://feed.test", policy,
+      (response, context) => readBoundedJson(response, context, policy),
+      async () => new Response(stream, { headers }))).rejects.toThrow("size");
+    expect(cancel).toHaveBeenCalledOnce();
+  });
   it("discards a fetch that resolves after its deadline", async () => {
     vi.useFakeTimers();
     let resolveFetch!: (response: Response) => void;
@@ -61,6 +73,7 @@ describe("shared feed cancellation", () => {
     const fetcher = vi.fn(async () => Response.json({ ok: true }));
     await expect(withFeedRequest("https://feed.test", policy,
       (response, context) => readBoundedJson(response, context, policy), fetcher, caller.signal)).resolves.toEqual({ ok: true });
+    expect(fetcher).toHaveBeenCalledWith("https://feed.test", expect.objectContaining({ redirect: "manual", credentials: "omit" }));
     expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
     expect(vi.getTimerCount()).toBe(0);
   });

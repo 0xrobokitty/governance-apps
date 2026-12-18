@@ -28,6 +28,7 @@ import type {
   TeamsViewerContext,
   TeamsViewerRole,
 } from "./types";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 type MockTeamsClientOptions = {
   latencyMs?: number;
@@ -685,7 +686,7 @@ function resolveMockRawAmount(
 }
 
 function isRawAmountString(value: string | undefined): value is string {
-  return typeof value === "string" && /^(0|[1-9]\d*)$/.test(value);
+  return typeof value === "string" && CANONICAL_UINT_PATTERN.test(value);
 }
 
 function normalizeTokenDecimals(value: number | undefined): number {

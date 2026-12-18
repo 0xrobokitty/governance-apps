@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { parseRecoveryFeed, type RecoveryFeedData } from "./feed-schema";
 export { parseRecoveryFeed } from "./feed-schema";
 export type { RecoveryFeedData } from "./feed-schema";
@@ -15,7 +15,7 @@ export class RecoveryFeedReader {
       fetchOptions: { cache: "no-store" as const, redirect: "error" as const },
     };
     const next = await withFeedRequest("/api/yeth-recovery-data", policy, async (response, context) => {
-      if (!response.ok) { await response.body?.cancel(); throw new Error("Recovery data is unavailable"); }
+      if (!response.ok) { cancelBody(response.body); throw new Error("Recovery data is unavailable"); }
       return parseRecoveryFeed(await readBoundedJson(response, context, policy));
     }, fetcher);
     if (this.previous) {

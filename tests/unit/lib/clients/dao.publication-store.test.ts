@@ -26,7 +26,7 @@ async function start() {
   db = platform.env.DAO_PUBLICATION_DB;
 }
 async function reserve(store: DaoPublicationStore, n = 0, now?: number) {
-  const i = identity(n); return store.reserve(i.digest, i.cid, i.bytes, now);
+  const i = identity(n); return { ...await store.reserve(i.digest, i.cid, i.bytes, now), digest: i.digest };
 }
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "dao-publication-test-")); await start();
@@ -84,6 +84,14 @@ describe("admission on real local D1", () => {
     expect((await db.prepare("SELECT * FROM dao_publication_policy").all()).results).toEqual(policy.results);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it("rejects a same-length byte mismatch even when the digest and CID are supplied again", async () => {
+    const store = new DaoPublicationStore(db, defaults);
+    const i = identity();
+    await reserve(store);
+    const changed = i.bytes.slice();
+    changed[changed.length - 1] ^= 1;
+    await expect(store.reserve(i.digest, i.cid, changed)).rejects.toMatchObject({ code: "invalid_content" });
+  });
   it("serializes same-digest races across independent stores", async () => {
     const requests = await Promise.allSettled(Array.from({ length: 12 }, () => reserve(new DaoPublicationStore(db, defaults))));
     expect(requests.filter(r => r.status === "fulfilled")).toHaveLength(1);
@@ -97,7 +105,7 @@ describe("admission on real local D1", () => {
   it.each(["hourlyDocuments", "dailyDocuments", "monthlyDocuments", "documents", "bytes"] as const)("enforces %s including abandoned documents", async field => {
     const limits = { ...defaults, hourlyDocuments: 100, dailyDocuments: 100, monthlyDocuments: 100, [field]: field === "bytes" ? identity().bytes.length * 2 - 1 : 1 };
     const store = new DaoPublicationStore(db, limits);
-    const first = await reserve(store); await store.release(first.row.digest, first.token!);
+    const first = await reserve(store); await store.release(first.digest, first.token!);
     await expect(reserve(store, 1)).rejects.toMatchObject({ code: "budget_reached" });
     expect(await db.prepare("SELECT COUNT(*) AS n FROM dao_publications").first()).toEqual({ n: 1 });
   });
@@ -110,24 +118,26 @@ describe("admission on real local D1", () => {
   });
   it("persists reservations and spent attempts across a runtime restart and fences stale owners", async () => {
     const now = Date.now(), store = new DaoPublicationStore(db, defaults);
-    const first = await reserve(store, 0, now); await store.spend(first.row.digest, first.token!, "upload", now);
+    const first = await reserve(store, 0, now); await store.spend(first.digest, first.token!, "upload", now);
     await platform.dispose(); await start();
     const restarted = new DaoPublicationStore(db, defaults);
     await expect(reserve(restarted, 0, now + 1)).rejects.toMatchObject({ code: "busy" });
     const next = await reserve(restarted, 0, now + DAO_PUBLICATION_LEASE_MS + 1);
-    expect(next.row.upload_attempts).toBe(1); expect(next.token).not.toBe(first.token);
-    await expect(restarted.spend(first.row.digest, first.token!, "upload", now)).rejects.toThrow();
-    await expect(restarted.verified(first.row.digest, first.token!)).rejects.toThrow();
-    await restarted.release(first.row.digest, first.token!);
+    expect(await db.prepare("SELECT upload_attempts FROM dao_publications WHERE digest = ?").bind(next.digest).first())
+      .toEqual({ upload_attempts: 1 });
+    expect(next.token).not.toBe(first.token);
+    await expect(restarted.spend(first.digest, first.token!, "upload", now)).rejects.toThrow();
+    await expect(restarted.verified(first.digest, first.token!)).rejects.toThrow();
+    await restarted.release(first.digest, first.token!);
     expect((await db.prepare("SELECT lease_token FROM dao_publications").first())?.lease_token).toBe(next.token);
   }, 30_000);
   it.each(["upload", "retrieval"] as const)("bounds global and per-document %s attempts without refunds", async kind => {
     const limits = { ...defaults, uploadAttempts: 2, retrievalAttempts: 2, documentUploadAttempts: 1, documentRetrievalAttempts: 1 };
     const store = new DaoPublicationStore(db, limits);
     const a = await reserve(store), b = await reserve(store, 1);
-    await Promise.all([store.spend(a.row.digest, a.token!, kind), store.spend(b.row.digest, b.token!, kind)]);
-    await expect(store.spend(a.row.digest, a.token!, kind)).rejects.toMatchObject({ code: "budget_reached" });
-    await store.release(a.row.digest, a.token!); await store.release(b.row.digest, b.token!);
+    await Promise.all([store.spend(a.digest, a.token!, kind), store.spend(b.digest, b.token!, kind)]);
+    await expect(store.spend(a.digest, a.token!, kind)).rejects.toMatchObject({ code: "budget_reached" });
+    await store.release(a.digest, a.token!); await store.release(b.digest, b.token!);
     await expect(reserve(store, 2, Date.now() + 3_600_001)).rejects.toMatchObject({ code: "budget_reached" });
   });
   it("caps restart/retry reservations even before an upload; rejects policy drift", async () => {
@@ -140,13 +150,13 @@ describe("admission on real local D1", () => {
   it("requires upload acceptance before completing a live reservation", async () => {
     const store = new DaoPublicationStore(db, defaults);
     const first = await reserve(store);
-    await store.spend(first.row.digest, first.token!, "upload");
-    await store.spend(first.row.digest, first.token!, "retrieval");
-    await expect(store.verified(first.row.digest, first.token!)).rejects.toThrow();
+    await store.spend(first.digest, first.token!, "upload");
+    await store.spend(first.digest, first.token!, "retrieval");
+    await expect(store.verified(first.digest, first.token!)).rejects.toThrow();
     expect(await db.prepare("SELECT published_at, upload_accepted, upload_attempts, retrieval_attempts FROM dao_publications").first())
       .toEqual({ published_at: null, upload_accepted: 0, upload_attempts: 1, retrieval_attempts: 1 });
-    await store.accepted(first.row.digest, first.token!);
-    expect(await store.verified(first.row.digest, first.token!)).toBeGreaterThan(0);
+    await store.accepted(first.digest, first.token!);
+    expect(await store.verified(first.digest, first.token!)).toBeGreaterThan(0);
   });
 });
 describe("publication with durable recovery", () => {

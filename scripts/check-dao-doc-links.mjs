@@ -3,6 +3,8 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
+const ABSOLUTE_LINK_PATTERN = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
+
 const root = resolve("docs/apps/dao");
 let checked = 0;
 const failures = [];
@@ -15,7 +17,7 @@ async function visit(directory) {
     async function walk(node) {
       if (["link", "image", "definition"].includes(node.type)) {
         const href = node.url.split("#")[0];
-        if (href && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) {
+        if (href && !ABSOLUTE_LINK_PATTERN.test(href)) {
           checked++;
           try { await stat(resolve(dirname(file), decodeURIComponent(href))); }
           catch { failures.push(file + ": " + href); }

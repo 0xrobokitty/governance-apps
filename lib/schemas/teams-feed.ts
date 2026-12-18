@@ -1,5 +1,6 @@
 import { z } from "@/lib/schemas/zod";
 import { TEAMS_FEED_CORRECTED_ACCOUNTING_BLOCK } from "@/lib/clients/teams/accounting-history";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 export { TEAMS_FEED_CORRECTED_ACCOUNTING_BLOCK } from "@/lib/clients/teams/accounting-history";
 
@@ -933,7 +934,7 @@ function isUint256String(value: string): boolean {
 }
 
 function parseUint256String(value: string): bigint | null {
-  if (!/^(0|[1-9]\d*)$/.test(value)) return null;
+  if (!CANONICAL_UINT_PATTERN.test(value)) return null;
   try {
     const parsed = BigInt(value);
     return parsed <= UINT256_MAX ? parsed : null;

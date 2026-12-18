@@ -1,6 +1,10 @@
 import { isAddress, parseAbi, type Address, type PublicClient } from "viem";
 import { isWalletTransactionHash, type WalletReceiptProvider, type WalletSubmission } from "./wallet-receipt";
 
+const HEX_NUMBER_PATTERN = /^0x[0-9a-f]+$/i;
+const DELEGATION_CODE_PATTERN = /^0xef0100[0-9a-f]{40}$/i;
+const SAFE_VERSION_PATTERN = /^1\.[0-9]+\.[0-9]+(?:[-+].*)?$/;
+
 export type WalletSubmissionIdentity = {
   account?: Address;
   chainId?: number;
@@ -38,7 +42,7 @@ function validChain(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 function providerChain(value: unknown) {
-  if (typeof value !== "string" || !/^0x[0-9a-f]+$/i.test(value)) return undefined;
+  if (typeof value !== "string" || !HEX_NUMBER_PATTERN.test(value)) return undefined;
   const result = Number(value);
   return validChain(result) ? result : undefined;
 }
@@ -95,7 +99,7 @@ export async function readWalletSubmissionContext(
     const code = await bounded(client.getBytecode({ address: account, blockNumber: block.number }));
     assertIdentity();
     if (code && code !== "0x") {
-      if (/^0xef0100[0-9a-f]{40}$/i.test(code)) {
+      if (DELEGATION_CODE_PATTERN.test(code)) {
         context.walletType = "delegated";
       } else {
         context.walletType = "unknown-contract";
@@ -108,7 +112,7 @@ export async function readWalletSubmissionContext(
             client.readContract({ address: account, abi: safeIdentityAbi, functionName: "getThreshold", blockNumber: block.number }),
             client.readContract({ address: account, abi: safeIdentityAbi, functionName: "nonce", blockNumber: block.number }),
           ]));
-          if (/^1\.[0-9]+\.[0-9]+(?:[-+].*)?$/.test(version) && owners.length > 0 && owners.length <= 1024 &&
+          if (SAFE_VERSION_PATTERN.test(version) && owners.length > 0 && owners.length <= 1024 &&
               owners.every(owner => isAddress(owner)) &&
               new Set(owners.map(owner => owner.toLowerCase())).size === owners.length &&
               threshold > 0n && threshold <= BigInt(owners.length) && nonce >= 0n) {

@@ -109,14 +109,10 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
     const tokenAddress = isSell ? token.address : YFI_ADDRESS;
     await approve(tokenAddress, SPENDER_REDEMPTION, amount, {
       invalidate: async () => {
-        if (isSell) {
-          await refetchLlyfiAllowance();
-        } else {
-          await refetchYfiAllowance();
-        }
-        await queryClient.invalidateQueries({
-          queryKey: veyfiKeys.account(address),
-        });
+        await Promise.all([
+          isSell ? refetchLlyfiAllowance() : refetchYfiAllowance(),
+          queryClient.invalidateQueries({ queryKey: veyfiKeys.account(address) }),
+        ]);
       },
     });
   };

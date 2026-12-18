@@ -1,5 +1,6 @@
 import { encodeFunctionData, parseAbi, toEventSelector } from "viem";
 import {
+  cancelBody,
   readBoundedJson,
   withFeedRequest,
 } from "../../../../../lib/feed-transport";
@@ -35,6 +36,7 @@ import {
   type YethMessagingState,
 } from "./messaging-state";
 import { WAD } from "./messages";
+import { HASH_IGNORE_CASE_PATTERN } from "../../../../../lib/patterns";
 
 const SETTLED = toEventSelector("AuctionSettled(address)");
 const balanceAbi = parseAbi([
@@ -74,7 +76,7 @@ export async function recoveryForecast(
       policy,
       async (response, context) => {
         if (!response.ok) {
-          await response.body?.cancel();
+          cancelBody(response.body);
           throw new Error("yeth_forecast_response");
         }
         return readBoundedJson(response, context, policy);
@@ -234,7 +236,7 @@ export async function scanMessagingRange(params: {
     kickLog &&
     (kickLog.topics.length !== 2 ||
       kickLog.topics[1]?.slice(-40).toLowerCase() !== WETH.slice(2) ||
-      !/^0x[0-9a-f]{64}$/i.test(kickLog.data))
+      !HASH_IGNORE_CASE_PATTERN.test(kickLog.data))
   )
     throw new Error("yeth_kick_invalid");
   const kick = kickLog
@@ -384,7 +386,7 @@ export async function scanMessagingRange(params: {
         },
         { blockHash: block.hash, requireCanonical: true },
       );
-      return /^0x[0-9a-f]{64}$/i.test(balance) ? BigInt(balance) : null;
+      return HASH_IGNORE_CASE_PATTERN.test(balance) ? BigInt(balance) : null;
     } catch {
       return null;
     }

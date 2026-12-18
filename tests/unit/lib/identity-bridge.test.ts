@@ -59,6 +59,9 @@ describe("shared address label bridge", () => {
     expect(parseAddressLabelBridgeResponse(null)).toBeNull();
   });
   it("serves a non-cacheable exact-parent CSP using forwarded host routing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RUNTIME_MODE", "production");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_DAO", "true");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_YBC", "true");
     const response = GET(new Request("http://localhost:3000/api/address-labels", { headers: { host: "ybc.yearn.fi" } }));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -68,7 +71,7 @@ describe("shared address label bridge", () => {
     expect(GET(new Request("https://untrusted.test/api/address-labels")).status).toBe(404);
   });
   it("closes the adapter when either production app is disabled", () => {
-    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_RUNTIME_MODE", "production");
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DAO", "false");
     vi.stubEnv("NEXT_PUBLIC_ENABLE_YBC", "true");
     expect(GET(new Request(`${ybc}/api/address-labels`)).status).toBe(404);

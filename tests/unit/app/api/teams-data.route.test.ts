@@ -82,6 +82,8 @@ describe("GET /api/teams-data", () => {
       "https://example.invalid/teams.json",
       {
         cache: "no-store",
+        credentials: "omit",
+        redirect: "manual",
         signal: expect.any(AbortSignal),
       }
     );

@@ -1,5 +1,6 @@
 import type { RenderedAlertMessage } from "../../catalogue";
 import type { RpcBlock } from "../../rpc";
+import { ADDRESS_IGNORE_CASE_PATTERN, HASH_IGNORE_CASE_PATTERN } from "../../../../../lib/patterns";
 
 export const WAD = 10n ** 18n;
 export const YETH_APP = "https://yeth.yearn.fi/";
@@ -38,7 +39,7 @@ export const accountLink = (
   address: string,
   names: Readonly<Record<string, string>> = {},
 ) => {
-  if (!/^0x[0-9a-f]{40}$/i.test(address))
+  if (!ADDRESS_IGNORE_CASE_PATTERN.test(address))
     throw new Error("yeth_message_address_invalid");
   const name = names[address.toLowerCase()];
   // Bound escaped labels so unusually long ENS names cannot block a payout batch.
@@ -78,7 +79,7 @@ export function message(
 ): RenderedAlertMessage {
   if (block.timestamp === null)
     throw new Error("yeth_message_timestamp_missing");
-  if (tx && !/^0x[0-9a-f]{64}$/i.test(tx))
+  if (tx && !HASH_IGNORE_CASE_PATTERN.test(tx))
     throw new Error("yeth_message_transaction_invalid");
   const footer =
     `<a href="${YETH_APP}">${actionable ? "View auction" : "My recovery"}</a>` +

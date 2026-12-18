@@ -77,6 +77,14 @@ import { createEmptyDaoState, loadDaoState, scanDaoBlocks } from "./domains/dao/
 import { isDaoAlertAction, type DaoAlertState } from "./domains/dao/types";
 import { pendingDaoVote } from "./domains/dao/delivery";
 import { DaoAlertContentError, DaoAlertContentReader } from "./domains/dao/content";
+import { ADDRESS_HEX_PATTERN, HASH_32_PATTERN, LOWERCASE_HASH_PATTERN } from "../../../lib/patterns";
+
+const STATUS_CODE_PATTERN = /^[a-z0-9_:-]{1,120}$/;
+const IDENTIFIER_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const SIGNED_INTEGER_PATTERN = /^-?\d+$/;
+const CONFIG_ERROR_PATTERN = /^alert_config_[a-z_]+$/;
+const ALERT_PREFIX_PATTERN = /^alert_/;
+const YETH_ERROR_PATTERN = /^yeth_[a-z_]{1,100}$/;
 
 const STATE_KEY = "state:v1";
 const RECEIPT_PREFIX = "sent:";
@@ -172,13 +180,13 @@ function safeFailureDiagnostic(error: unknown) {
     return {
       failureKind: "controlled",
       failureReason:
-        diagnostic !== null && /^[a-z0-9_:-]{1,120}$/.test(diagnostic.reason)
+        diagnostic !== null && STATUS_CODE_PATTERN.test(diagnostic.reason)
           ? diagnostic.reason
           : null,
       contract:
         diagnostic?.contract !== null &&
         diagnostic?.contract !== undefined &&
-        /^0x[0-9a-fA-F]{40}$/.test(diagnostic.contract)
+        ADDRESS_HEX_PATTERN.test(diagnostic.contract)
           ? diagnostic.contract.toLowerCase()
           : null,
       blockNumber:
@@ -191,13 +199,13 @@ function safeFailureDiagnostic(error: unknown) {
       transactionHash:
         diagnostic?.transactionHash !== null &&
         diagnostic?.transactionHash !== undefined &&
-        /^0x[0-9a-fA-F]{64}$/.test(diagnostic.transactionHash)
+        HASH_32_PATTERN.test(diagnostic.transactionHash)
           ? diagnostic.transactionHash.toLowerCase()
           : null,
       eventName:
         diagnostic?.eventName !== null &&
         diagnostic?.eventName !== undefined &&
-        /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(diagnostic.eventName)
+        IDENTIFIER_PATTERN.test(diagnostic.eventName)
           ? diagnostic.eventName
           : null,
     };
@@ -274,7 +282,7 @@ function validateStoredState(
     value.domainId !== domainId ||
     !Number.isSafeInteger(value.cursorBlock) ||
     value.cursorBlock < ALERT_DOMAIN_GENESIS_BLOCKS[domainId] - 1 ||
-    (value.cursorHash !== null && !/^0x[0-9a-f]{64}$/.test(value.cursorHash))
+    (value.cursorHash !== null && !LOWERCASE_HASH_PATTERN.test(value.cursorHash))
   ) {
     throw new AlertRunError("stored_state_invalid");
   }
@@ -288,7 +296,7 @@ function validateStoredState(
   if (value.yethPendingBlock !== undefined && (
     !value.yethMessaging || !Number.isSafeInteger(value.yethPendingBlock) ||
     value.yethPendingBlock <= value.cursorBlock ||
-    !/^0x[0-9a-f]{64}$/.test(value.yethPendingHash ?? "")
+    !LOWERCASE_HASH_PATTERN.test(value.yethPendingHash ?? "")
   )) {
     throw new AlertRunError("stored_state_invalid");
   }
@@ -298,8 +306,8 @@ function validateStoredState(
 function loadFlow(value: StoredDomainState["yethDailyFlow"]): YethFlowSummary {
   if (
     value === null ||
-    !/^-?\d+$/.test(value.recoveryNetFlowEth) ||
-    !/^-?\d+$/.test(value.yieldNetFlowEth)
+    !SIGNED_INTEGER_PATTERN.test(value.recoveryNetFlowEth) ||
+    !SIGNED_INTEGER_PATTERN.test(value.yieldNetFlowEth)
   ) {
     return { ...ZERO_FLOW };
   }
@@ -367,7 +375,7 @@ function recoveryShortfall(metrics: YethRepaymentMetrics): bigint | null {
 }
 
 function decodeWord(value: string): bigint {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
+  if (!HASH_32_PATTERN.test(value)) {
     throw new AlertRunError("vault_assets_invalid");
   }
   return BigInt(value);
@@ -833,8 +841,8 @@ export class AlertState implements DurableObject {
         config = runtimeConfig(this.env);
       } catch (error) {
         const safeCode =
-          error instanceof Error && /^alert_config_[a-z_]+$/.test(error.message)
-            ? error.message.replace(/^alert_/, "")
+          error instanceof Error && CONFIG_ERROR_PATTERN.test(error.message)
+            ? error.message.replace(ALERT_PREFIX_PATTERN, "")
             : "config_invalid";
         throw new AlertRunError(safeCode);
       }
@@ -1049,7 +1057,7 @@ export class AlertState implements DurableObject {
         return Response.json({ domain: domainId, outcome: "telegram_backoff" }, { status: 202 });
       }
       const code = error instanceof AlertRunError || error instanceof DaoAlertContentError ? error.code
-        : domainId === "yeth" && error instanceof Error && /^yeth_[a-z_]{1,100}$/.test(error.message) ? error.message : "processing_failed";
+        : domainId === "yeth" && error instanceof Error && YETH_ERROR_PATTERN.test(error.message) ? error.message : "processing_failed";
       const diagnostic = safeFailureDiagnostic(error);
       let errorStateRecorded = true;
       try {

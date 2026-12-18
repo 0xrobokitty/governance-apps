@@ -4,7 +4,7 @@ import { readDaoContentBytes } from "../../../../../lib/clients/dao/content-byte
 import { getDaoProposalSummary } from "../../../../../lib/clients/dao/content-summary";
 import { DAO_FEED_TRANSPORT_POLICY } from "../../../../../lib/clients/dao/feed";
 import { getDaoDiscussionUrl } from "../../../../../lib/clients/dao/read-display";
-import { readBoundedJson, withFeedRequest } from "../../../../../lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "../../../../../lib/feed-transport";
 import { DaoFeedError, parseDaoFeed, type DaoFeedWire } from "../../../../../lib/schemas/dao-feed";
 import { DAO_VOTING } from "./contracts";
 import type { DaoAlertProposal } from "./types";
@@ -56,7 +56,7 @@ export class DaoAlertContentReader {
         stage = "response";
         httpStatus = response.status;
         if (!response.ok) {
-          await response.body?.cancel();
+          cancelBody(response.body);
           throw new DaoAlertContentError("dao_content_feed_unavailable");
         }
         stage = "validation";

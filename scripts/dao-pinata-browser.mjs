@@ -6,6 +6,8 @@ import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 
+const ANVIL_PATTERN = /anvil/i;
+
 export function installForkWallet({ account, rpc, identity = undefined, origin = "http://127.0.0.1:3310" }) {
   if (!["http://127.0.0.1:3310", "http://localhost:3310"].includes(origin) || location.origin !== origin) return;
   const endpoint = new URL(rpc);
@@ -31,7 +33,7 @@ export function installForkWallet({ account, rpc, identity = undefined, origin =
         return null;
       }
       if (method === "wallet_getCapabilities") return {};
-      if (!method.startsWith("eth_") || /sign/i.test(method) || method === "eth_sendRawTransaction") throw new Error("Unsupported fork wallet request.");
+      if (!method.startsWith("eth_") || method.toLowerCase().includes("sign") || method === "eth_sendRawTransaction") throw new Error("Unsupported fork wallet request.");
       if (method === "eth_sendTransaction") {
         if (control.rejectNext) { control.rejectNext = false; throw Object.assign(new Error("User rejected the request."), { code: 4001 }); }
         if (params?.[0]?.from?.toLowerCase() !== account.toLowerCase()) throw new Error("Only the selected throwaway wallet can transact.");
@@ -40,7 +42,7 @@ export function installForkWallet({ account, rpc, identity = undefined, origin =
             body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(5000) });
           const body = await response.json(); if (body.error) throw new Error("Fork identity unavailable."); return body.result;
         };
-        if (!/anvil/i.test(await call("web3_clientVersion")) || await call("eth_chainId") !== "0x1") throw new Error("Only Anvil chain 1 is supported.");
+        if (!String(await call("web3_clientVersion")).toLowerCase().includes("anvil") || await call("eth_chainId") !== "0x1") throw new Error("Only Anvil chain 1 is supported.");
         if (identity && (await call("eth_getBlockByNumber", [identity.number, false]))?.hash !== identity.hash) throw new Error("Selected fork identity changed.");
       }
       const response = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
@@ -76,7 +78,7 @@ async function main() {
   const rpc = acceptanceForkRpc();
   const call = async method => (await (await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }), signal: AbortSignal.timeout(5000) })).json()).result;
-  assert.match(await call("web3_clientVersion"), /anvil/i);
+  assert.match(await call("web3_clientVersion"), ANVIL_PATTERN);
   assert.equal(await call("eth_chainId"), "0x1");
   assert.equal((await call("eth_accounts"))[0].toLowerCase(), state.accounts[0].toLowerCase());
   await runManualBrowser(directory, state.accounts[0], rpc);

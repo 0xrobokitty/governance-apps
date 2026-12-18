@@ -14,21 +14,6 @@ function parseCsvList(value) {
     .filter(Boolean);
 }
 
-function resolveRuntimeMode(env = process.env) {
-  const explicit = normalize(env.NEXT_PUBLIC_RUNTIME_MODE);
-  if (explicit === "development" || explicit === "preview" || explicit === "production") {
-    return explicit;
-  }
-
-  const markers = [env.VERCEL_ENV, env.CF_PAGES_ENV, env.DEPLOYMENT_ENV]
-    .map(normalize)
-    .filter(Boolean);
-  if (markers.includes("production")) return "production";
-  if (markers.includes("preview") || markers.includes("staging")) return "preview";
-
-  return normalize(env.NODE_ENV) === "production" ? "production" : "development";
-}
-
 const isNodeProduction = normalize(process.env.NODE_ENV) === "production";
 
 if (!isNodeProduction) {
@@ -37,18 +22,12 @@ if (!isNodeProduction) {
 }
 
 const errors = [];
-const runtimeMode = resolveRuntimeMode(process.env);
+const runtimeMode = normalize(process.env.NEXT_PUBLIC_RUNTIME_MODE);
 
-if (!process.env.NEXT_PUBLIC_RUNTIME_MODE?.trim()) {
-  errors.push(
-    "NEXT_PUBLIC_RUNTIME_MODE is required when NODE_ENV=production (set to production for production deployments)."
-  );
-}
-
-if (runtimeMode !== "production") {
-  errors.push(
-    `Runtime mode resolved to \"${runtimeMode}\". NEXT_PUBLIC_RUNTIME_MODE must resolve to \"production\" for production validation.`
-  );
+if (!runtimeMode) {
+  errors.push("NEXT_PUBLIC_RUNTIME_MODE is required when NODE_ENV=production.");
+} else if (runtimeMode !== "production" && runtimeMode !== "prod") {
+  errors.push("NEXT_PUBLIC_RUNTIME_MODE must resolve to production for production deployments.");
 }
 
 const forbiddenEnabledFlags = [
@@ -58,7 +37,7 @@ const forbiddenEnabledFlags = [
 ];
 
 for (const name of forbiddenEnabledFlags) {
-  if ((process.env[name] || "").toLowerCase() === "true") {
+  if (isEnabled(process.env[name])) {
     errors.push(`${name} must be false in production.`);
   }
 }

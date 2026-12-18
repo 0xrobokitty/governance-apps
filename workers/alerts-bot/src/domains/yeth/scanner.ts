@@ -40,6 +40,10 @@ import {
   type YethFlowSummary,
   type YethWithdrawalAttribution,
 } from "./accounting";
+import { HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN, LOWERCASE_HASH_PATTERN } from "../../../../../lib/patterns";
+
+const HEX_PREFIX_PATTERN = /^0x/;
+const LOWERCASE_HEX_PATTERN = /^[0-9a-f]*$/;
 
 export interface YethLogQueryPartition {
   readonly address: readonly Address[];
@@ -163,10 +167,10 @@ export class YethScanBlockError extends Error {
 }
 
 function decodeAddressTopic(topic: string): Address {
-  const value = topic.toLowerCase().replace(/^0x/, "");
+  const value = topic.toLowerCase().replace(HEX_PREFIX_PATTERN, "");
   if (
     value.length !== 64 ||
-    !/^[0-9a-f]+$/.test(value) ||
+    !LOWERCASE_HEX_PATTERN.test(value) ||
     value.slice(0, 24) !== "0".repeat(24)
   ) {
     throw new Error("invalid_address_topic");
@@ -206,8 +210,8 @@ function assertCanonicalDataWords(
   wordCount: number,
   addressWordIndex: number | null,
 ): void {
-  const value = data.toLowerCase().replace(/^0x/, "");
-  if (value.length !== wordCount * 64 || !/^[0-9a-f]*$/.test(value)) {
+  const value = data.toLowerCase().replace(HEX_PREFIX_PATTERN, "");
+  if (value.length !== wordCount * 64 || !LOWERCASE_HEX_PATTERN.test(value)) {
     throw new Error("invalid_event_data_length");
   }
   if (addressWordIndex !== null) {
@@ -360,7 +364,7 @@ function decodeYethLog(log: RpcLog): YethDecodedEvent {
 
 function isKnownYethAddressTopicPair(log: RpcLog): boolean {
   const address = log.address.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(address)) {
+  if (!LOWERCASE_ADDRESS_PATTERN.test(address)) {
     return false;
   }
   const topic0 = log.topics[0]?.toLowerCase();
@@ -387,7 +391,7 @@ function metadata(log: RpcLog): {
     log.transactionHash === null ||
     log.blockNumber === null ||
     log.logIndex === null ||
-    !/^0x[0-9a-fA-F]{64}$/.test(log.transactionHash) ||
+    !HASH_32_PATTERN.test(log.transactionHash) ||
     !Number.isSafeInteger(log.blockNumber) ||
     log.blockNumber < 0 ||
     !Number.isSafeInteger(log.logIndex) ||
@@ -755,10 +759,10 @@ function parseRuntimeLog(
     !topics.every((topic) => typeof topic === "string") ||
     typeof value.data !== "string" ||
     typeof value.blockHash !== "string" ||
-    !/^0x[0-9a-fA-F]{64}$/.test(value.blockHash) ||
+    !HASH_32_PATTERN.test(value.blockHash) ||
     value.blockNumber !== blockNumber ||
     typeof value.transactionHash !== "string" ||
-    !/^0x[0-9a-fA-F]{64}$/.test(value.transactionHash) ||
+    !HASH_32_PATTERN.test(value.transactionHash) ||
     !Number.isSafeInteger(value.logIndex) ||
     (value.logIndex as number) < 0 ||
     typeof value.removed !== "boolean"
@@ -782,7 +786,7 @@ function normalizedHashOrNull(value: unknown): string | null {
     return null;
   }
   const normalized = value.toLowerCase();
-  return /^0x[0-9a-f]{64}$/.test(normalized) ? normalized : null;
+  return LOWERCASE_HASH_PATTERN.test(normalized) ? normalized : null;
 }
 
 function normalizeRuntimeBlockIdentity(
@@ -832,7 +836,7 @@ function failure(
     blockNumber,
     blockHash: normalizedHashOrNull(blockHash),
     txHash:
-      typeof txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(txHash)
+      typeof txHash === "string" && HASH_32_PATTERN.test(txHash)
         ? txHash.toLowerCase()
         : null,
     logIndex:
@@ -1221,12 +1225,12 @@ export async function loadYethBlockIdentityRange(params: {
     !Number.isSafeInteger(params.toBlock) ||
     params.fromBlock < 0 ||
     params.toBlock < params.fromBlock ||
-    !/^0x[0-9a-fA-F]{64}$/.test(params.expectedParentHash) ||
+    !HASH_32_PATTERN.test(params.expectedParentHash) ||
     (params.expectedTerminal !== undefined &&
       (!Number.isSafeInteger(params.expectedTerminal.blockNumber) ||
         params.expectedTerminal.blockNumber < params.fromBlock ||
         params.expectedTerminal.blockNumber > params.toBlock ||
-        !/^0x[0-9a-fA-F]{64}$/.test(params.expectedTerminal.blockHash)))
+        !HASH_32_PATTERN.test(params.expectedTerminal.blockHash)))
   ) {
     throw new RangeError("invalid yETH block identity range");
   }

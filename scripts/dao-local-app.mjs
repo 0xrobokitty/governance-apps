@@ -46,7 +46,7 @@ if (liveProvider) {
 const platform = await getPlatformProxy({ configPath: "wrangler.jsonc", remoteBindings: false, envFiles: [],
   ...(process.env.DAO_PUBLICATION_LOCAL_STATE ? { persist: { path: process.env.DAO_PUBLICATION_LOCAL_STATE } } : {}) });
 try {
-  const exists = await platform.env.DAO_PUBLICATION_DB.prepare("SELECT name FROM sqlite_master WHERE name = 'dao_publications'").first();
+  const exists = await platform.env.DAO_PUBLICATION_DB.prepare("SELECT 1 FROM sqlite_master WHERE name = 'dao_publications' LIMIT 1").first();
   if (!exists) {
     if (liveProvider) throw new Error("Acceptance database schema is missing. Restore the checkpoint before publication.");
     const migration = await readFile("migrations/dao-publication/0001_publications.sql", "utf8");

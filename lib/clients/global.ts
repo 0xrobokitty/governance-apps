@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { GLOBAL_FEED_POLICY } from "@/lib/clients/global-payload";
 import { GlobalDataSchema, type GlobalData } from "@/lib/schemas/global";
 
@@ -13,7 +13,7 @@ async function fetchAndValidate(url: string, label: string) {
   try {
     return await withFeedRequest(url, GLOBAL_FEED_POLICY, async (response, context) => {
       if (!response.ok) {
-        void response.body?.cancel().catch(() => undefined);
+        cancelBody(response.body);
         console.warn(`Global data fetch failed (${label}):`, response.status);
         return null;
       }

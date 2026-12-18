@@ -800,7 +800,7 @@ function CommandAction({
   body: string;
   enabledVariant?: "primary" | "secondary";
 }) {
-  const reactId = useId().replace(/:/g, "");
+  const reactId = useId().replaceAll(":", "");
   const descriptionId = `teams-command-action-${reactId}-description`;
 
   return (

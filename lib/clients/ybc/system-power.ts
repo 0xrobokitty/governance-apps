@@ -3,6 +3,7 @@ import { assertVotingPowerSnapshotFresh, type DaoVotingPowerSnapshot } from "@/l
 import { readGovernanceWeightSources } from "@/lib/clients/styfi/voting-power";
 import type { YbcFeed } from "@/lib/schemas/ybc-feed";
 import { assertYbcMainnetPublicClient } from "./canonical-block";
+import { readRosterBatches } from "./roster-batches";
 import { assertYbcMainnetDeployment } from "./deployment";
 import type { YbcSystemVotingPower } from "./types";
 
@@ -28,25 +29,22 @@ export async function readYbcSystemVotingPower(client: PublicClient, feed: YbcFe
       ybc.toLowerCase() !== feed.deployment.ybc.toLowerCase() ||
       memberAggregator.toLowerCase() !== feed.deployment.ybcWeightAggregator.toLowerCase()) throw new Error("The DAO voting-power deployment changed.");
   const candidates = [...new Set(feed.members.map(member => member.address.toLowerCase()))] as Address[];
-  const members: Address[] = [];
-  for (let i = 0; i < candidates.length; i += 16) {
-    const batch = candidates.slice(i, i + 16);
-    const memberships = await client.multicall({ blockNumber, allowFailure: false,
+  const [memberships, count] = await Promise.all([
+    readRosterBatches(candidates, batch => client.multicall({
+      blockNumber, allowFailure: false,
       contracts: batch.map(address => ({ address: ybc, abi: membershipAbi, functionName: "members" as const, args: [address] as const })),
-    });
-    batch.forEach((address, index) => { if (memberships[index]) members.push(address); });
-  }
-  const count = await client.readContract({ blockNumber, address: ybc, abi: membershipAbi, functionName: "num_members" });
+    })),
+    client.readContract({ blockNumber, address: ybc, abi: membershipAbi, functionName: "num_members" }),
+  ]);
+  const members = candidates.filter((_, index) => memberships[index]);
   if (count !== BigInt(members.length)) throw new Error("The YBC roster is incomplete at the DAO snapshot.");
   const directAccounts = new Map(snapshot.accounts.map(account => [account.address.toLowerCase(), BigInt(account.directPower)]));
   const ownMembers = members.filter(address => address !== ybc.toLowerCase() && address !== delegatedStaking.toLowerCase());
   const accounts = [...ownMembers, ybc, delegatedStaking];
-  const weights: bigint[] = [];
-  for (let i = 0; i < accounts.length; i += 16) {
-    weights.push(...await client.multicall({ blockNumber, allowFailure: false,
-      contracts: accounts.slice(i, i + 16).map(address => ({ address: measure, abi: weightAbi, functionName: "weight" as const, args: [address] as const })),
-    }));
-  }
+  const weights = await readRosterBatches(accounts, batch => client.multicall({
+    blockNumber, allowFailure: false,
+    contracts: batch.map(address => ({ address: measure, abi: weightAbi, functionName: "weight" as const, args: [address] as const })),
+  }));
   accounts.forEach((address, index) => {
     const indexed = address.toLowerCase() === delegatedStaking.toLowerCase()
       ? BigInt(snapshot.totals.delegatedPower) : directAccounts.get(address.toLowerCase()) ?? 0n;

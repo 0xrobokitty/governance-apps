@@ -3,6 +3,8 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 
+const WHITESPACE_PATTERN = /\s+/;
+
 type TooltipProps = {
   content: React.ReactNode;
   children: React.ReactNode;
@@ -132,6 +134,6 @@ function mergeAriaDescribedBy(
   existingIds: string | undefined,
   tooltipId: string
 ) {
-  const ids = existingIds?.trim().split(/\s+/).filter(Boolean) ?? [];
+  const ids = existingIds?.trim().split(WHITESPACE_PATTERN).filter(Boolean) ?? [];
   return Array.from(new Set([...ids, tooltipId])).join(" ");
 }

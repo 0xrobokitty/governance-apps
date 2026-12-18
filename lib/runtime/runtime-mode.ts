@@ -18,8 +18,9 @@ function normalize(value: string | undefined) {
 
 function parseMode(value: string | undefined): RuntimeMode | null {
   const normalized = normalize(value);
-  if (!normalized) return null;
-  return RUNTIME_MODE_ALIASES[normalized] ?? null;
+  return Object.hasOwn(RUNTIME_MODE_ALIASES, normalized)
+    ? RUNTIME_MODE_ALIASES[normalized]
+    : null;
 }
 
 export function resolveRuntimeMode(env: EnvLike = process.env): RuntimeMode {

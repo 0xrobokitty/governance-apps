@@ -4,6 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+const LINE_ENDING_PATTERN = /\r?\n/;
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+
 const RATIO_SCALE = 1_000_000n;
 const VEYFI_BOOST_EPOCHS = 104;
 
@@ -95,7 +98,7 @@ function loadEnvValue(name) {
   const envPath = path.resolve(process.cwd(), ".env.local");
   if (!fs.existsSync(envPath)) return null;
 
-  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  const lines = fs.readFileSync(envPath, "utf8").split(LINE_ENDING_PATTERN);
   for (const line of lines) {
     if (!line || line.trim().startsWith("#")) continue;
     const separatorIndex = line.indexOf("=");
@@ -194,7 +197,7 @@ async function loadPayload(source) {
     return { label: "stdin", json: JSON.parse(content) };
   }
 
-  if (source && /^https?:\/\//i.test(source)) {
+  if (source && HTTP_URL_PATTERN.test(source)) {
     const response = await fetch(source);
     if (!response.ok) {
       throw new Error(`Failed to fetch ${source}: ${response.status} ${response.statusText}`);

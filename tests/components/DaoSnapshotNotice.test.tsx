@@ -29,10 +29,15 @@ describe("DAO snapshot notice", () => {
     vi.useFakeTimers();
     vi.setSystemTime((DAO_MOCK_FEED.canonicalBlock.timestamp + DAO_FEED_STALE_SECONDS + 1) * 1_000);
     const onRetry = vi.fn();
-    render(<DaoSnapshotNotice snapshot={DAO_MOCK_FEED} error={null} onRetry={onRetry} />);
+    const { rerender } = render(<DaoSnapshotNotice snapshot={DAO_MOCK_FEED} error={null} onRetry={onRetry} />);
 
     expect(screen.getByText("Updates delayed. Check again before relying on this snapshot.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    rerender(<DaoSnapshotNotice snapshot={DAO_MOCK_FEED} error={null} onRetry={onRetry} refreshing />);
+    const pending = screen.getByRole("button", { name: "Refreshing" });
+    expect(pending).toBeDisabled();
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(pending);
     expect(onRetry).toHaveBeenCalledOnce();
   });
 

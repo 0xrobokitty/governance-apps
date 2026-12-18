@@ -5,6 +5,9 @@ import { withDaoSubmissionLock } from "./submission-lock";
 import { serializeDaoProposalRef } from "./domain";
 import { restoreDaoWalletSubmission, daoWalletProvider, parseDaoWalletSubmission, isDaoSubmissionHash } from "./wallet-submission";
 import { isDaoTerminalTransactionError, DaoTransactionReplacedError, DaoSafeNonceConsumedError, DaoTransactionPendingError, DaoReconciliationRequiredError, waitForDaoReceipt } from "./live-receipt";
+import { ADDRESS_IGNORE_CASE_PATTERN } from "@/lib/patterns";
+
+const HEX_BYTES_IGNORE_CASE_PATTERN = /^0x(?:[0-9a-f]{2})*$/i;
 
 export type DaoActionRecovery = DaoPendingAction & {
   call: DaoTransactionCall;
@@ -59,7 +62,7 @@ export function parseDaoActionRecovery(raw: string | null, ref: DaoProposalRef, 
         r.ref.votingAddress.toLowerCase() !== ref.votingAddress.toLowerCase() || r.ref.proposalId !== String(ref.proposalId) ||
         !(hash(r.transactionHash) || (r.transactionHash === null && walletSubmission && !walletSubmission.submissionHash && r.receiptState === "unknown")) || !Number.isSafeInteger(r.submittedAt) ||
         r.call.chainId !== ref.chainId || r.call.from.toLowerCase() !== actor.toLowerCase() ||
-        !/^0x[0-9a-f]{40}$/i.test(r.call.to) || !/^0x(?:[0-9a-f]{2})*$/i.test(r.call.data) ||
+        !ADDRESS_IGNORE_CASE_PATTERN.test(r.call.to) || !HEX_BYTES_IGNORE_CASE_PATTERN.test(r.call.data) ||
         (r.receiptState === "confirmed" && (!hash(r.receiptBlockHash) || !hash(r.transactionHash)))) return null;
     return { ...r, walletSubmission, action: r.action as DaoActionType, ref, actor, direction: null, effectiveVotingWeight: null, reason: null };
   } catch { return null; }

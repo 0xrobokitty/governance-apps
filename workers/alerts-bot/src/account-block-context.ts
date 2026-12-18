@@ -23,6 +23,10 @@ import { ALERT_DOMAIN_GENESIS_BLOCKS } from "./domain-registry";
 import type { ActiveAlertDomainId } from "./domain-registry";
 import type { RpcCallRequest } from "./rpc";
 import type { NormalizedAction } from "./types";
+import { HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN, NONEMPTY_HEX_BYTES_PATTERN } from "../../../lib/patterns";
+
+const UNSAFE_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u;
+const HEX_DATA_PATTERN = /^0x[0-9a-fA-F]+$/;
 
 /**
  * A closed signal that an exact eth_call snapshot was unavailable even though
@@ -337,7 +341,7 @@ function canonicalResult(params: {
   readonly value: string;
   readonly functionName: "aggregate3" | "reverse";
 }): unknown {
-  if (!/^0x(?:[0-9a-fA-F]{2})+$/.test(params.value)) {
+  if (!NONEMPTY_HEX_BYTES_PATTERN.test(params.value)) {
     throw new Error("alert_account_block_context_ens_result_invalid");
   }
   try {
@@ -379,7 +383,7 @@ function canonicalResult(params: {
 }
 
 function isCanonicalUnavailableEnsError(value: Hex): boolean {
-  if (!/^0x(?:[0-9a-fA-F]{2})+$/.test(value)) return false;
+  if (!NONEMPTY_HEX_BYTES_PATTERN.test(value)) return false;
   try {
     const decoded = decodeErrorResult({
       abi: UNIVERSAL_RESOLVER_NULL_ERRORS_ABI,
@@ -409,7 +413,7 @@ export function isSafeAlertEnsName(value: string): boolean {
     value.length === 0 ||
     bytes > 255 ||
     [...value].length > 255 ||
-    /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(
+    UNSAFE_CHARACTER_PATTERN.test(
       value,
     )
   );
@@ -449,13 +453,13 @@ export async function resolveAlertEnsNamesAtBlock(
   if (
     !Number.isSafeInteger(input.block.blockNumber) ||
     input.block.blockNumber < ALERT_ENS_CONTEXT_READY_BLOCK ||
-    !/^0x[0-9a-fA-F]{64}$/.test(input.block.blockHash)
+    !HASH_32_PATTERN.test(input.block.blockHash)
   ) {
     throw new Error("alert_account_block_context_ens_block_invalid");
   }
   const addresses = [...new Set(input.addresses.map((value) => {
     const normalized = value.toLowerCase();
-    if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+    if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
       throw new Error("alert_account_block_context_ens_address_invalid");
     }
     return normalized;
@@ -613,7 +617,8 @@ function decodeWords(value: string, count: number): readonly bigint[] {
   if (
     !Number.isSafeInteger(count) ||
     count < 1 ||
-    !new RegExp(`^0x[0-9a-fA-F]{${count * 64}}$`).test(value)
+    value.length !== 2 + count * 64 ||
+    !HEX_DATA_PATTERN.test(value)
   ) {
     throw new Error("alert_account_block_context_result_invalid");
   }

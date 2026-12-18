@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { localDatabase } from "@/scripts/dao-publication-local-db.mjs";
+import { inspectLocalDatabase, localDatabase } from "@/scripts/dao-publication-local-db.mjs";
 import { acceptanceDatabaseRelativePath } from "@/scripts/dao-pinata-acceptance.mjs";
 
 describe("file-based local publication initialization", () => {
@@ -23,6 +23,10 @@ describe("file-based local publication initialization", () => {
       await expect(localDatabase("fresh", directory)).rejects.toThrow();
       expect(await readFile(path)).toEqual(original);
       expect(await readFile(join(directory, "acceptance-ledger.json"))).toEqual(ledger);
+      const malformed = new DatabaseSync(path);
+      malformed.exec("ALTER TABLE dao_publications RENAME COLUMN reservations TO unrelated");
+      malformed.close();
+      expect(() => inspectLocalDatabase(directory)).toThrow(/reservations/);
       const missing = join(parent, "missing-session");
       await expect(localDatabase("resume", missing)).rejects.toThrow();
       await expect(stat(missing)).rejects.toThrow();

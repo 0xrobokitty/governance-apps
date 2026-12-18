@@ -9,8 +9,7 @@ import { getDaoDeployments, daoDeploymentScope } from "@/lib/clients/dao/deploym
 import { deriveDaoProposalContentIdentity } from "@/lib/clients/dao/content";
 import { decodeDaoProposeReceipt } from "@/lib/clients/dao/receipt";
 import { normalizeTxError } from "@/lib/tx/errors";
-import { daoContentBase64, retrieveDaoPublishedContent } from "@/lib/clients/dao/publication";
-import { readDaoContentBytes } from "@/lib/clients/dao/content-bytes";
+import { retrieveDaoPublishedContent } from "@/lib/clients/dao/publication";
 import { daoProposeCall, DaoPreparationChangedError } from "@/lib/clients/dao/writes";
 import { DaoTransactionReplacedError, DaoSafeNonceConsumedError, DaoTransactionPendingError, DaoReconciliationRequiredError, isDaoTerminalTransactionError, waitForDaoReceipt } from "@/lib/clients/dao/live-receipt";
 import { withDaoSubmissionLock } from "@/lib/clients/dao/submission-lock";
@@ -71,8 +70,7 @@ export function useDaoAuthoringServices(address: Address, proposer: DaoProposerS
         const result = await response.json() as { digest?: unknown; cid?: unknown; publishedAt?: unknown };
         if (result.digest !== identity.digest || result.cid !== identity.cid || typeof result.publishedAt !== "number" ||
             !Number.isSafeInteger(result.publishedAt) || result.publishedAt <= 0) throw new Error("Publication returned a different content identity.");
-        const retained = await retrieveDaoPublishedContent(identity.digest);
-        if (readDaoContentBytes(daoContentBase64(retained), identity.digest).state !== "available") throw new Error("Published content could not be verified.");
+        await retrieveDaoPublishedContent(identity.digest);
         const publication = { fingerprint: identity.digest, cid: identity.cid, canonicalBytes: identity.bytes, publishedAt: result.publishedAt };
         saveDaoAuthoringRecovery(key, review, publication);
         return { state: "published", publication };

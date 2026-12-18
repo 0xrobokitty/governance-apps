@@ -4,6 +4,8 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { createPublicClient, http, parseAbi, encodeFunctionData, decodeEventLog, keccak256, sha256 } from "viem";
+
+const ANVIL_PATTERN = /anvil/i;
 const rpcUrl = process.env.DAO_FORK_RPC ?? "http://127.0.0.1:18545";
 const directory = process.env.DAO_FORK_DIR ?? "/tmp/governance-dao-uat";
 const url = new URL(rpcUrl);
@@ -31,7 +33,7 @@ const json = value => JSON.stringify(value, (_, v) => typeof v === "bigint" ? v.
 const load = async () => JSON.parse(await readFile(directory + "/state.json", "utf8"));
 const save = state => writeFile(directory + "/state.json", json(state));
 async function guard() {
-  assert.match(await rpc("web3_clientVersion"), /anvil/i, "Only Anvil is supported.");
+  assert.match(await rpc("web3_clientVersion"), ANVIL_PATTERN, "Only Anvil is supported.");
   assert.equal(await client.getChainId(), 1);
 }
 async function receipt(hash) {

@@ -10,6 +10,9 @@ import { serializeDaoProposalRef } from "./domain";
 import { validateDaoPublicationBytes } from "./publication";
 import { parseDaoForumUrl, DAO_FORUM_CATEGORIES } from "./forum";
 import { z } from "@/lib/schemas/zod";
+import { HASH_IGNORE_CASE_PATTERN } from "@/lib/patterns";
+
+const UNSIGNED_INTEGER_PATTERN = /^(0|[1-9][0-9]*)$/;
 
 const topicSchema = z.object({
   topicId: z.number().int().positive(), normalizedUrl: z.string().max(2048),
@@ -65,13 +68,13 @@ export function readDaoAuthoringRecovery(key: string, address: Address): DaoAuth
     }
     // Records without a state field are the existing published v1 format.
     if ((value.state !== undefined && value.state !== "published") ||
-        (value.transactionHash !== null && !/^0x[0-9a-f]{64}$/i.test(value.transactionHash)) ||
+        (value.transactionHash !== null && !HASH_IGNORE_CASE_PATTERN.test(value.transactionHash)) ||
         !Number.isSafeInteger(value.publishedAt) || value.publishedAt <= 0 ||
-        (value.expectedEpoch !== null && !/^(0|[1-9][0-9]*)$/.test(value.expectedEpoch))) return null;
+        (value.expectedEpoch !== null && !UNSIGNED_INTEGER_PATTERN.test(value.expectedEpoch))) return null;
     return {
       state: "published", review, walletSubmission,
       publication: { fingerprint: identity.digest, cid: identity.cid, canonicalBytes: identity.bytes, publishedAt: value.publishedAt },
-      lastFailure: value.lastFailure && /^0x[0-9a-f]{64}$/i.test(value.lastFailure.transactionHash) &&
+      lastFailure: value.lastFailure && HASH_IGNORE_CASE_PATTERN.test(value.lastFailure.transactionHash) &&
         ["PROPOSAL_REVERTED", "PROPOSAL_REPLACED", "PROPOSAL_CONSUMED"].includes(value.lastFailure.code) && typeof value.lastFailure.message === "string" &&
         value.lastFailure.message.length <= 1024 ? value.lastFailure : undefined,
       transactionHash: value.transactionHash,
@@ -88,7 +91,7 @@ export function readDaoPendingCreation(ref: import("./types").DaoProposalRef): {
     const raw = sessionStorage.getItem(pendingKey + serializeDaoProposalRef(ref));
     if (!raw || raw.length > 4096) return null;
     const value = JSON.parse(raw);
-    return typeof value.title === "string" && value.title.length <= 1024 && /^0x[0-9a-f]{64}$/i.test(value.transactionHash) ? value : null;
+    return typeof value.title === "string" && value.title.length <= 1024 && HASH_IGNORE_CASE_PATTERN.test(value.transactionHash) ? value : null;
   } catch { return null; }
 }
 

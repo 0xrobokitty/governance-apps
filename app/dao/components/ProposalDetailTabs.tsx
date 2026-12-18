@@ -41,7 +41,7 @@ interface Navigation {
 }
 
 function decodeFragment(hash: string): string {
-  const fragment = hash.replace(/^#/, "");
+  const fragment = hash.startsWith("#") ? hash.slice(1) : hash;
   try {
     return decodeURIComponent(fragment);
   } catch {
@@ -91,12 +91,11 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download")) return;
       if (anchor.target && anchor.target !== "_self") return;
-      const destination = new URL(anchor.href, window.location.href);
-      if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname || destination.search !== window.location.search) return;
+      if (anchor.origin !== window.location.origin || anchor.pathname !== window.location.pathname || anchor.search !== window.location.search) return;
       if (!(anchor.getAttribute("href") ?? "").includes("#")) return;
       // Observe instead of cancelling native navigation, including same-hash clicks
       // for which browsers do not emit another hashchange event.
-      applyHash(destination.hash);
+      applyHash(anchor.hash);
     };
 
     applyLocation();
@@ -178,10 +177,8 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
   const changeTab = (id: string) => {
     if (id !== "proposal" && id !== "votes" && id !== "details") return;
     const fragment = PANEL_IDS[id];
-    const url = new URL(window.location.href);
-    if (decodeFragment(url.hash) !== fragment) {
-      url.hash = fragment;
-      window.history.pushState(window.history.state, "", url);
+    if (decodeFragment(window.location.hash) !== fragment) {
+      window.history.pushState(window.history.state, "", "#" + fragment);
     }
     setNavigation({ tab: id, fragment, scroll: "tab" });
   };

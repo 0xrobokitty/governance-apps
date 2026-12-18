@@ -45,6 +45,8 @@ import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
 import { teamsCopy } from "../messages";
 
+const TRAILING_FRACTION_ZEROS_PATTERN = /\.?0+$/;
+
 type RevenueDepositCardProps = {
   team: TeamRecord | null;
   viewer: TeamsViewerContext | null;
@@ -844,7 +846,7 @@ function getUnavailableState(
 function normalizeDecimal(value: string): string {
   if (!value.includes(".")) return value;
 
-  return value.replace(/\.?0+$/, "");
+  return value.replace(TRAILING_FRACTION_ZEROS_PATTERN, "");
 }
 
 function isTeamsTxPending(state?: TxState) {

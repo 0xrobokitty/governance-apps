@@ -74,6 +74,10 @@ import {
   type TeamsWritePublicClient,
 } from "./security";
 import { TEAMS_MAINNET_DEPLOYMENT } from "./deployment";
+import { TRAILING_ZEROS_PATTERN } from "@/lib/patterns";
+
+const SLUG_SEPARATORS_PATTERN = /[^a-z0-9]+/g;
+const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
 
 const ZERO_FINANCIALS: TeamFinancials = {
   revenueUsd: "0.00",
@@ -1276,8 +1280,8 @@ function createTeamId(team: TeamsFeedTeam) {
   const slug = team.name
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(SLUG_SEPARATORS_PATTERN, "-")
+    .replace(EDGE_HYPHENS_PATTERN, "");
   return slug || normalizeAddress(team.address);
 }
 
@@ -1335,7 +1339,7 @@ function toFixedDisplay(value: string, decimals: number, fractionDigits: number)
   const paddedFraction = fraction.padEnd(fractionDigits, "0");
   const trimmedFraction = paddedFraction
     .slice(0, fractionDigits)
-    .replace(/0+$/, "");
+    .replace(TRAILING_ZEROS_PATTERN, "");
   return trimmedFraction.length > 0 ? `${whole}.${trimmedFraction}` : whole ?? "0";
 }
 

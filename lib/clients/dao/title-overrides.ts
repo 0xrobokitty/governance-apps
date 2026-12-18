@@ -1,6 +1,7 @@
 import { z } from "zod";
 import deployedOverrides from "@/public/dao-title-overrides.json";
 import type { DaoProposalRef } from "./types";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 export const DAO_TITLE_OVERRIDES_URL = "/dao-title-overrides.json";
 const unsafeTitleCharacters = /[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Noncharacter_Code_Point}\u2800\u3000\ufff9-\ufffb]/u;
@@ -9,7 +10,7 @@ const overrideSchema = z.object({
   chainId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   votingAddress: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
   proposalId: z.string().max(78).regex(/^(0|[1-9]\d*)$/)
-    .refine((value) => /^(0|[1-9]\d*)$/.test(value) && value.length <= 78 && BigInt(value) < 2n ** 256n),
+    .refine((value) => CANONICAL_UINT_PATTERN.test(value) && value.length <= 78 && BigInt(value) < 2n ** 256n),
   contentDigest: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
   title: z.string().min(1).max(200).refine((value) =>
     value === value.trim() && !unsafeTitleCharacters.test(value)),

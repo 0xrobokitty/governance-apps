@@ -18,11 +18,13 @@ export function createAddressLabelBridgeScript(parentOrigin: string, ownOrigin: 
     const maxName = ${ADDRESS_ALIAS_MAX_LENGTH};
     const addressPattern = /^0x[a-fA-F0-9]{40}$/;
     const unsafeName = /[\\p{Default_Ignorable_Code_Point}\\p{Cc}\\p{Noncharacter_Code_Point}\\u2800\\u3000\\ufff9-\\ufffb]/u;
+    const whitespace = /\\s+/gu;
+    const requestId = /^[a-f0-9-]{36}$/;
     const normalizeName = (value) => {
       if (typeof value !== "string" || value.length > maxName * 2) return null;
       const normalized = value.normalize("NFC");
       if (unsafeName.test(normalized)) return null;
-      const name = normalized.trim().replace(/\\s+/gu, " ");
+      const name = normalized.trim().replace(whitespace, " ");
       return name && Array.from(name).length <= maxName ? name : null;
     };
     const load = () => {
@@ -44,7 +46,7 @@ export function createAddressLabelBridgeScript(parentOrigin: string, ownOrigin: 
     addEventListener("message", (event) => {
       if (event.source !== parent || event.origin !== origin || parent === window) return;
       const request = event.data;
-      if (!request || typeof request !== "object" || Array.isArray(request) || request.kind !== kind || typeof request.id !== "string" || !/^[a-f0-9-]{36}$/.test(request.id)) return;
+      if (!request || typeof request !== "object" || Array.isArray(request) || request.kind !== kind || typeof request.id !== "string" || !requestId.test(request.id)) return;
       if (!Object.keys(request).every((name) => ["kind", "id", "operation", "address", "alias"].includes(name))) return;
       if (!["read", "set", "reset", "clear"].includes(request.operation)) return;
       if ((request.operation === "set" || request.operation === "reset") && (typeof request.address !== "string" || !addressPattern.test(request.address))) return reply(request.id, "invalid", {});

@@ -4,6 +4,10 @@ import { wagmiConfig } from "@/web3/wagmi";
 import { readWalletSubmissionContext } from "@/lib/tx/wallet-context";
 import type { WalletReceiptProvider, WalletSubmission } from "@/lib/tx/wallet-receipt";
 import type { DaoTransactionCall } from "./writes";
+import { HASH_IGNORE_CASE_PATTERN } from "@/lib/patterns";
+
+const UINT_STRING_PATTERN = /^(0|[1-9][0-9]{0,77})$/;
+const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
 
 export type DaoWalletSubmission = WalletSubmission & { intentId?: string; executionHash?: Hex; reconciliationRequired?: boolean; reconciliationVerified?: boolean };
 
@@ -34,17 +38,17 @@ export function parseDaoWalletSubmission(value: unknown, account: Address, chain
   if (!value || typeof value !== "object") throw new Error("Invalid DAO wallet submission.");
   const s = value as DaoWalletSubmission;
   if (s.account?.toLowerCase() !== account.toLowerCase() || s.chainId !== chainId || !["safe", "transaction"].includes(s.kind) ||
-      typeof s.submittedBlock !== "string" || !/^(0|[1-9][0-9]{0,77})$/.test(s.submittedBlock) ||
+      typeof s.submittedBlock !== "string" || !UINT_STRING_PATTERN.test(s.submittedBlock) ||
       (s.submissionHash !== undefined && !isDaoSubmissionHash(s.submissionHash)) ||
       (s.executionHash !== undefined && !isDaoSubmissionHash(s.executionHash)) ||
-      (s.intentId !== undefined && (typeof s.intentId !== "string" || !/^[0-9a-f-]{36}$/i.test(s.intentId))) ||
+      (s.intentId !== undefined && (typeof s.intentId !== "string" || !UUID_PATTERN.test(s.intentId))) ||
       (s.hashKind !== undefined && !["safe-proposal", "transaction", "unknown"].includes(s.hashKind)) ||
       (s.reconciliationRequired !== undefined && typeof s.reconciliationRequired !== "boolean") ||
       (s.reconciliationVerified !== undefined && typeof s.reconciliationVerified !== "boolean")) throw new Error("Invalid DAO wallet submission.");
   return s;
 }
 export function isDaoSubmissionHash(value: unknown): value is Hex {
-  return typeof value === "string" && /^0x[0-9a-f]{64}$/i.test(value);
+  return typeof value === "string" && HASH_IGNORE_CASE_PATTERN.test(value);
 }
 export function daoWalletSubmissionUrl(submission: WalletSubmission): string {
   return "https://app.safe.global/transactions/queue?safe=eth:" + submission.account;

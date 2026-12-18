@@ -1,6 +1,8 @@
 import { parseUnits } from "viem";
 import type { AuctionQuote, RecoveryAuction, RecoverySnapshot } from "./types";
 
+const TOKEN_AMOUNT_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d{0,18})?$/;
+
 export const WAD = 10n ** 18n;
 const RAY = 10n ** 27n;
 const rmul = (x: bigint, y: bigint) => (x * y + RAY / 2n) / RAY;
@@ -46,7 +48,7 @@ export function auctionEnd(auction: RecoveryAuction): number {
 }
 
 export function parseWethInput(value: string): bigint | null {
-  if (!/^(?:0|[1-9]\d*)(?:\.\d{0,18})?$/.test(value)) return null;
+  if (!TOKEN_AMOUNT_PATTERN.test(value)) return null;
   try { return parseUnits(value, 18); } catch { return null; }
 }
 

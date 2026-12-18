@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import {
   YbcPageClient,
   YbcPageContent,
-  YbcDataStatusNotice,
   YbcPageErrorState,
   YbcPageLoadingState,
 } from "@/app/ybc/YbcPageClient";
@@ -89,32 +88,6 @@ describe("YbcPageClient", () => {
     expect(screen.getByText("fixture load failed")).toBeInTheDocument();
   });
 
-  it("renders a compact feed warning with retry", () => {
-    const lastUpdatedAt = 1_785_000_000;
-    const onRetry = vi.fn();
-    const { container } = render(
-      <YbcDataStatusNotice
-        lastUpdatedAt={lastUpdatedAt}
-        onRetry={onRetry}
-        readStatus="stale"
-        warningMessage="Snapshot verification failed."
-      />
-    );
-
-    expect(
-      screen.getByText("Snapshot verification failed.")
-    ).toBeInTheDocument();
-    expect(container.querySelector("time")).toHaveAttribute(
-      "datetime",
-      new Date(lastUpdatedAt * 1_000).toISOString()
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", { name: ybcCopy.page.retryCta })
-    );
-    expect(onRetry).toHaveBeenCalledOnce();
-  });
-
   it("separates personal and pooled DAO power without an observer card", async () => {
     const data = await getScenarioData("observer");
     render(<YbcPageContent data={data} />);
@@ -142,11 +115,16 @@ describe("YbcPageClient", () => {
     window.history.replaceState(null, "", `/ybc?proposal=${proposalNumber}#proposals`);
 
     try {
-      const { container } = render(<YbcPageContent data={data} />);
+      const { container, rerender } = render(<YbcPageContent data={data} />);
       const card = container.querySelector(`#ybc-proposal-${proposal.id}`);
       expect(card).toHaveAttribute("data-focused", "true");
       expect(card?.querySelector("details")).toHaveAttribute("open");
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+      scrollIntoView.mockClear();
+      const proposals = { ...data.proposals, items: data.proposals.items.map(item => ({ ...item })) };
+      rerender(<YbcPageContent data={{ ...data, proposals }} />);
+      await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      expect(scrollIntoView).not.toHaveBeenCalled();
     } finally {
       restore();
     }

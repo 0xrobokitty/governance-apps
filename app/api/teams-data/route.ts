@@ -1,3 +1,4 @@
+import { cancelBody } from "@/lib/feed-transport";
 import {
   readBoundedTeamsJson,
   withTeamsFeedRequest,
@@ -34,7 +35,7 @@ export async function GET() {
       upstreamUrl,
       async (upstream, context) => {
         if (!upstream.ok) {
-          await upstream.body?.cancel().catch(() => undefined);
+          cancelBody(upstream.body);
           return jsonError(
             "Teams feed upstream request failed",
             upstream.status,

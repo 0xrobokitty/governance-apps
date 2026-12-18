@@ -9,13 +9,16 @@ import {
   concatHex, padHex, zeroAddress, keccak256,
 } from "viem";
 
+const EXIT_BUTTON_PATTERN = /^Exit via auction/;
+const EXIT_ACTION_PATTERN = /^(Exit via auction|Exit position|Take auction offer)/;
+
 const baseURL = process.env.YETH_UAT_URL ?? "http://127.0.0.1:3311";
 const rpcURL = process.env.YETH_FORK_RPC_URL ?? "http://127.0.0.1:18546";
 const flowMode = process.env.YETH_SAFE_FLOW ?? "auto";
 if (!["auto", "reload"].includes(flowMode)) throw new Error("Choose YETH_SAFE_FLOW=auto or reload.");
 const output = process.env.YETH_UAT_OUTPUT ?? ".local/yeth/safe-browser-" + flowMode;
-for (const value of [baseURL, rpcURL]) {
-  const url = new URL(value);
+const appUrl = new URL(baseURL);
+for (const url of [appUrl, new URL(rpcURL)]) {
   if (process.env.NODE_ENV === "production" || !["http:", "https:"].includes(url.protocol) ||
       !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.username || url.password) {
     throw new Error("Safe UAT requires development loopback URLs.");
@@ -208,7 +211,7 @@ try {
     const request = (async () => {
       const url = new URL(route.request().url());
       const local = new URL(url.pathname + url.search, baseURL);
-      const headers = { ...await route.request().allHeaders(), origin: new URL(baseURL).origin, referer: baseURL + "/yeth" };
+      const headers = { ...await route.request().allHeaders(), origin: appUrl.origin, referer: baseURL + "/yeth" };
       delete headers.host;
       const response = await route.fetch({ url: local.href, headers });
       await route.fulfill({ response });
@@ -252,13 +255,12 @@ try {
   const pending = app.getByTestId("recovery-safe-pending");
   const checkExecution = () => pending.getByRole("button", { name: "Check Safe execution", exact: true });
   const connectedWallet = () => app.getByRole("banner").getByRole("button", {
-    name: new RegExp(safeAddress.slice(0, 6), "i"),
+    name: safeAddress.slice(0, 6),
   });
-  const exitButton = () => app.getByRole("button", { name: /^Exit via auction/ });
+  const exitButton = () => app.getByRole("button", { name: EXIT_BUTTON_PATTERN });
   await expect(app.getByRole("heading", { name: "yETH Recovery", exact: true })).toBeVisible({ timeout: 120000 });
   await expect(connectedWallet()).toBeVisible({ timeout: 60000 });
-  await expect(app.getByRole("main").getByRole("button", { name: new RegExp(safeAddress.slice(0, 6), "i") })).toHaveCount(0);
-  await expect(app.getByRole("heading", { name:"yETH Recovery", exact:true })).toBeVisible();
+  await expect(app.getByRole("main").getByRole("button", { name: safeAddress.slice(0, 6) })).toHaveCount(0);
   await expect(exitButton()).toBeEnabled({ timeout: 60000 });
 
   async function assertPending(index, method) {
@@ -276,7 +278,7 @@ try {
     await checkExecution().click();
     await expect(checkExecution()).toBeEnabled({ timeout: 30000 });
     if (proposals.length !== index + 1) throw new Error("Checking a pending proposal resubmitted it.");
-    const exitActions = app.getByRole("button", { name: /^(Exit via auction|Exit position|Take auction offer)/ });
+    const exitActions = app.getByRole("button", { name: EXIT_ACTION_PATTERN });
     for (const button of await exitActions.all()) if (await button.isVisible()) await expect(button).toBeDisabled();
     await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await page.screenshot({ path: output + "/" + method + "-pending.png", fullPage: true, animations: "disabled" });

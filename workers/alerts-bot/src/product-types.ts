@@ -1,5 +1,8 @@
 import type { NormalizedAction, NormalizedActionSource } from "./types";
 import type { DaoAlertAction } from "./domains/dao/types";
+import { LOWERCASE_ADDRESS_PATTERN } from "../../../lib/patterns";
+
+const ZERO_ADDRESS_PATTERN = /^0x0{40}$/;
 
 export type TeamsAlertKind =
   | "team_added"
@@ -302,10 +305,10 @@ export function productAlertAddresses(
   const collect = (...values: readonly string[]): void => {
     for (const value of values) {
       const normalized = value.toLowerCase();
-      if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+      if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
         throw new Error("product_alert_address_invalid");
       }
-      if (!/^0x0{40}$/.test(normalized)) addresses.add(normalized);
+      if (!ZERO_ADDRESS_PATTERN.test(normalized)) addresses.add(normalized);
     }
   };
   for (const action of actions) {

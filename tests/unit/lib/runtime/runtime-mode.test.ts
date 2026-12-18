@@ -41,6 +41,10 @@ describe("resolveRuntimeMode", () => {
     ).toBe("preview");
   });
 
+  it("ignores inherited property names when resolving runtime aliases", () => {
+    expect(resolveRuntimeMode({ NEXT_PUBLIC_RUNTIME_MODE: "constructor", NODE_ENV: "production" })).toBe("production");
+  });
+
   it("falls back to NODE_ENV when no explicit mode or deployment markers exist", () => {
     expect(resolveRuntimeMode({ NODE_ENV: "production" })).toBe("production");
     expect(resolveRuntimeMode({ NODE_ENV: "development" })).toBe("development");

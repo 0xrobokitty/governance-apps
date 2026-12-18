@@ -43,6 +43,8 @@ import {
 } from "@/lib/constants";
 import { E2E_MOCK_ADDRESS } from "@/lib/constants";
 
+const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
+
 // Known tokens for tests. Extend only when added to app logic.
 export type TokenSymbol =
   | "YFI"
@@ -263,7 +265,7 @@ function parseStrictAmount(value: string, decimals: number): bigint {
   if (value.includes(",")) {
     throw new Error("Invalid amount format. Commas are not allowed.");
   }
-  if (!/^\d+(\.\d+)?$/.test(value)) {
+  if (!DECIMAL_PATTERN.test(value)) {
     throw new Error("Invalid amount format. Use digits and one decimal point.");
   }
   return parseUnits(value, decimals);

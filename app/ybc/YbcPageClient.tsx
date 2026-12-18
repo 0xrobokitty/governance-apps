@@ -7,7 +7,7 @@ import { useYbcSystemVotingPower } from "@/lib/hooks/useYbcSystemVotingPower";
 import type { YbcGovernancePower, YbcSystemVotingPower } from "@/lib/clients/ybc";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { UtcTime } from "@/components/ui/UtcTime";
+import { DataStatusNotice } from "@/components/ui/DataStatusNotice";
 import type {
   YbcMockDataV1,
   YbcProposalType,
@@ -28,6 +28,7 @@ import { YbcHero, YbcHeroSkeleton } from "./components/YbcHero";
 import { buildYbcIdentityMap } from "./identity";
 import { ybcCopy as copy } from "./messages";
 import { useYbcMemberAliases } from "./useYbcMemberAliases";
+import { DIGITS_PATTERN } from "@/lib/patterns";
 
 type YbcPageClientProps = {
   scenarioOverride?: YbcPrototypeScenarioId;
@@ -229,7 +230,11 @@ export function YbcPageContent({
     setAlias,
   } = useYbcMemberAliases();
   const showOperatorSection = Boolean(data.admin && data.me.isOperator);
-  const proposalIds = data.proposals.items.map(proposal => proposal.id).join("|");
+  // A new feed object with unchanged IDs must not scroll the reader back to a deep link.
+  const proposalIds = useMemo(
+    () => data.proposals.items.map(proposal => proposal.id).join("|"),
+    [data.proposals.items]
+  );
   const visibleIdentityAddresses = useMemo(
     () => getYbcIdentityAddresses(data),
     [data]
@@ -257,13 +262,14 @@ export function YbcPageContent({
   );
 
   useEffect(() => {
+    const ids = new Set(proposalIds.split("|"));
     const applyLocation = () => {
       const url = new URL(window.location.href);
       const hash = url.hash.slice(1);
       const rawProposal = url.searchParams.get("proposal");
       let selected: YbcTab = hash === "members" || hash === "rewards" || (hash === "admin" && showOperatorSection) ? hash as YbcTab : "proposals";
-      const proposalId = rawProposal !== null && /^\d+$/.test(rawProposal) ? `YBC-${BigInt(rawProposal).toString()}` : null;
-      const exists = proposalId !== null && proposalIds.split("|").includes(proposalId);
+      const proposalId = rawProposal !== null && rawProposal.length <= 78 && DIGITS_PATTERN.test(rawProposal) ? `YBC-${BigInt(rawProposal).toString()}` : null;
+      const exists = proposalId !== null && ids.has(proposalId);
       if (rawProposal !== null && !exists) {
         url.searchParams.delete("proposal");
         url.hash = "proposals";
@@ -338,7 +344,8 @@ export function YbcPageContent({
     >
       <YbcHero data={data} power={power} powerLoading={powerLoading} systemPower={systemPower} systemLoading={systemLoading} />
       <main className="container mx-auto space-y-6 px-4 pb-10 pt-4 md:px-6">
-        <YbcDataStatusNotice
+        <DataStatusNotice
+          labels={copy.page}
           isRefreshing={isRefreshing}
           lastUpdatedAt={lastUpdatedAt}
           onRetry={onRetry}
@@ -361,76 +368,6 @@ export function YbcPageContent({
           </div> : null}
         </div>
       </main>
-    </div>
-  );
-}
-
-export function YbcDataStatusNotice({
-  isRefreshing = false,
-  lastUpdatedAt,
-  onRetry,
-  readStatus,
-  warningMessage,
-}: {
-  isRefreshing?: boolean;
-  lastUpdatedAt?: number | null;
-  onRetry?: () => void;
-  readStatus: "current" | "stale";
-  warningMessage?: string | null;
-}) {
-  if (readStatus === "current") {
-    return (
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary"
-        role="status"
-        aria-live="polite"
-      >
-        {isRefreshing ? <span>{copy.page.refreshing}</span> : null}
-        {lastUpdatedAt !== null && lastUpdatedAt !== undefined ? (
-          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-            {copy.page.lastUpdated}:{" "}
-            <UtcTime
-              className="font-number"
-              timestamp={lastUpdatedAt}
-            />
-          </span>
-        ) : null}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex min-w-0 flex-col gap-3 rounded-box border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="min-w-0 space-y-1">
-        {warningMessage ? (
-          <p className="min-w-0 text-pretty break-words [overflow-wrap:anywhere]">
-            {warningMessage}
-          </p>
-        ) : null}
-        {lastUpdatedAt !== null && lastUpdatedAt !== undefined ? (
-          <p className="min-w-0 break-words font-number text-xs tabular-nums [overflow-wrap:anywhere]">
-            {copy.page.lastUpdated}:{" "}
-            <UtcTime timestamp={lastUpdatedAt} />
-          </p>
-        ) : null}
-      </div>
-      {onRetry ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="shrink-0"
-          disabled={isRefreshing}
-          aria-busy={isRefreshing || undefined}
-          onClick={onRetry}
-        >
-          {isRefreshing ? copy.page.retrying : copy.page.retryCta}
-        </Button>
-      ) : null}
     </div>
   );
 }

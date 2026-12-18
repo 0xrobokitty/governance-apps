@@ -10,6 +10,7 @@ import type { TeamsFeed } from "@/lib/schemas/teams-feed";
 import { teamsKeys } from "@/lib/hooks/teamsKeys";
 import type { PreparedTransaction, TxState } from "@/lib/tx/types";
 import { useTx } from "@/lib/tx/useTx";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 type TeamsWriteResult = {
   approveRevenueDeposit: (
@@ -314,7 +315,7 @@ function assertTeamsAmountWithinRawBalance(
   maximumRaw: string,
   label: string
 ) {
-  if (!/^(0|[1-9]\d*)$/.test(maximumRaw) || amount > BigInt(maximumRaw)) {
+  if (!CANONICAL_UINT_PATTERN.test(maximumRaw) || amount > BigInt(maximumRaw)) {
     throw new Error(`${label} exceeds the exact available balance.`);
   }
 }

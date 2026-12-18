@@ -63,6 +63,7 @@ import { withDaoSubmissionLock } from "@/lib/clients/dao/submission-lock";
 import { DaoTransactionPendingError, DaoReconciliationRequiredError } from "@/lib/clients/dao/live-receipt";
 
 import { daoActionStorageKey, subscribeDaoActionRecovery, readDaoActionRaw, parseDaoActionRecovery, saveDaoActionRecovery, confirmDaoAction, daoActionIsPending, type DaoActionRecovery } from "@/lib/clients/dao/action-recovery";
+import { CANONICAL_UINT_PATTERN } from "@/lib/patterns";
 
 function withDaoWriteLock<T>(chainId: number, account: Address, operation: () => Promise<T>) {
   return isDaoMockRuntimeEnabled() ? operation() : withDaoSubmissionLock(chainId, account, operation);
@@ -99,7 +100,7 @@ export function useDaoMockRuntime(enabled = true): DaoMockRuntimeSnapshot | null
 }
 
 export function parseDaoProposalId(value: string): bigint | null {
-  if (value.length > 78 || !/^(0|[1-9]\d*)$/.test(value)) return null;
+  if (value.length > 78 || !CANONICAL_UINT_PATTERN.test(value)) return null;
   const parsed = BigInt(value);
   return parsed < 2n ** 256n ? parsed : null;
 }

@@ -7,6 +7,8 @@ import type {
   DaoScriptFrame,
 } from "./types";
 
+const NON_HEX_DIGIT_PATTERN = /[^0-9a-fA-F]/;
+
 export const DAO_EXECUTOR_HEADER_BYTES = 32;
 export const DAO_EXECUTOR_MAX_CALLS = 64;
 export const DAO_EXECUTOR_MAX_SCRIPT_BYTES = 2_048;
@@ -156,7 +158,7 @@ function validateHexSyntax(script: string): DaoScriptError | null {
   }
 
   const digits = script.slice(2);
-  const invalidCharacterIndex = digits.search(/[^0-9a-fA-F]/);
+  const invalidCharacterIndex = digits.search(NON_HEX_DIGIT_PATTERN);
   if (invalidCharacterIndex >= 0) {
     return {
       code: "INVALID_HEX",

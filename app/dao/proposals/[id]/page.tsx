@@ -37,9 +37,7 @@ export default async function DaoProposalPage({
     notFound();
   }
 
-  const { id } = await params;
-  const { from, chain, voting } = await searchParams;
-  const requestHeaders = await headers();
+  const [{ id }, { from, chain, voting }, requestHeaders] = await Promise.all([params, searchParams, headers()]);
   const initialHostname = resolveRequestHostname(requestHeaders, "");
   return (
     <DaoProposalPageClient

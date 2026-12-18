@@ -37,7 +37,7 @@ export function ProposalBoard({
   now,
   onSelectGroup,
   proposals,
-  selectedGroup,
+  currentHref,
   snapshotNotice = null,
   participation = {},
 }: {
@@ -45,45 +45,33 @@ export function ProposalBoard({
   now: number;
   onSelectGroup?: (group: DaoDisplayGroup) => void;
   proposals: DaoProposal[];
-  selectedGroup?: DaoDisplayGroup;
+  currentHref?: string;
   snapshotNotice?: ReactNode;
   participation?: DaoParticipationMap;
 }) {
-  const counts = useMemo<DaoBoardGroupCounts>(
-    () =>
-      Object.fromEntries(
-        DAO_BOARD_GROUPS.map((group) => [
-          group,
-          proposals.filter((proposal) => proposal.displayGroup === group).length,
-        ])
-      ) as DaoBoardGroupCounts,
-    [proposals]
-  );
-  const fallbackGroup = parseDaoBoardGroup("/dao", counts);
-  const [localGroup, setLocalGroup] =
-    useState<DaoDisplayGroup>(fallbackGroup);
-  const filter = selectedGroup ?? localGroup;
+  const { counts, earliestUpcomingVote } = useMemo(() => {
+    const counts: DaoBoardGroupCounts = { active: 0, closed: 0, upcoming: 0 };
+    let earliestUpcomingVote: number | null = null;
+    for (const proposal of proposals) {
+      counts[proposal.displayGroup]++;
+      if (proposal.displayGroup === "upcoming") {
+        earliestUpcomingVote = Math.min(earliestUpcomingVote ?? Infinity, proposal.voteStartsAt);
+      }
+    }
+    return { counts, earliestUpcomingVote };
+  }, [proposals]);
+  const routeGroup = useMemo(() => parseDaoBoardGroup(currentHref ?? "/dao", counts), [currentHref, counts]);
+  const [localGroup, setLocalGroup] = useState<DaoDisplayGroup>(routeGroup);
+  const filter = currentHref === undefined ? localGroup : routeGroup;
   const selectGroup = (group: DaoDisplayGroup) => {
-    if (selectedGroup === undefined) setLocalGroup(group);
+    if (currentHref === undefined) setLocalGroup(group);
     onSelectGroup?.(group);
   };
   const filteredProposals = useMemo(
-    () =>
-      proposals
-        .filter((proposal) => proposal.displayGroup === filter)
-        .toSorted((left, right) =>
-          left.ref.proposalId > right.ref.proposalId ? -1 : 1
-        ),
+    () => proposals.filter(proposal => proposal.displayGroup === filter)
+      .sort((left, right) => left.ref.proposalId > right.ref.proposalId ? -1 : 1),
     [filter, proposals]
   );
-  const earliestUpcomingVote = useMemo(() => {
-    const upcomingVoteStarts = proposals
-      .filter((proposal) => proposal.displayGroup === "upcoming")
-      .map((proposal) => proposal.voteStartsAt);
-    return upcomingVoteStarts.length > 0
-      ? Math.min(...upcomingVoteStarts)
-      : null;
-  }, [proposals]);
 
   return (
     <section aria-label={daoCopy.board.title} className="space-y-5">
@@ -166,10 +154,9 @@ function ProposalBoardRow({
   participation?: DaoWalletParticipation;
 }) {
   const proposalId = proposal.ref.proposalId.toString();
-  const parsed = proposal.content.value
-    ? parseDaoProposalContent(proposal.content.value)
-    : null;
-  const title = getDaoDisplayTitle(proposal.ref, proposal.content.digest, parsed?.title) ?? daoCopy.detail.eyebrow(proposalId);
+  const content = proposal.content.value;
+  const originalTitle = useMemo(() => content ? parseDaoProposalContent(content).title : undefined, [content]);
+  const title = getDaoDisplayTitle(proposal.ref, proposal.content.digest, originalTitle) ?? daoCopy.detail.eyebrow(proposalId);
   const proposalHref = createDaoProposalHref(proposalId, origin, hostname, proposal.ref);
 
   return (
@@ -202,7 +189,7 @@ function ProposalBoardRow({
                   <span className="break-words [overflow-wrap:anywhere]">{title}</span>
                 </Link>
               </h3>
-              <ProposalTitleCorrection proposal={proposal} originalTitle={parsed?.title} />
+              <ProposalTitleCorrection proposal={proposal} originalTitle={originalTitle} />
             </div>
           </div>
 
@@ -239,7 +226,7 @@ function ProposalBoardRow({
 }
 
 function DiscussionState({ proposal }: { proposal: DaoProposal }) {
-  const url = getDaoDiscussionUrl(proposal.discussion.url);
+  const url = useMemo(() => getDaoDiscussionUrl(proposal.discussion.url), [proposal.discussion.url]);
   if (!url) return null;
   return (
     <a

@@ -10,6 +10,11 @@ import {
 import type { DaoAuthoringReview, DaoForumTopic } from "./mock-services";
 import { daoProposeCopy } from "./messages";
 
+const MARKDOWN_PUNCTUATION_PATTERN = /[\\`*_{}\[\]()#+\-.!<>~|&]/gu;
+const LEADING_LINE_BREAKS_PATTERN = /^(?:\r\n|\r|\n){1,2}/u;
+const SUMMARY_HEADING_PATTERN = /^summary[\s.:]*$/iu;
+const LINE_SEPARATOR_PATTERN = /[\r\n\u2028\u2029]/u;
+
 export const DAO_PROPOSAL_MARKDOWN_TEMPLATE = `A concise paragraph summarizing the proposal.
 
 ## Specification
@@ -99,7 +104,7 @@ export function composeDaoProposalMarkdown(title: string, body: string, original
     const original = splitDaoProposalMarkdown(originalMarkdown);
     if (original.title === title && original.markdown === body) return originalMarkdown;
   }
-  const literalTitle = title.replace(/[\\`*_{}\[\]()#+\-.!<>~|&]/gu, "\\$&");
+  const literalTitle = title.replace(MARKDOWN_PUNCTUATION_PATTERN, "\\$&");
   return `# ${literalTitle}\n\n${body}`;
 }
 
@@ -113,13 +118,13 @@ export function splitDaoProposalMarkdown(markdown: string): { title: string; mar
   const heading = parsed.ast.children[0];
   if (heading?.type !== "heading" || heading.depth !== 1 || !parsed.title) return { title: "", markdown };
   const bodyStart = heading.position?.end.offset ?? 0;
-  return { title: parsed.title, markdown: markdown.slice(bodyStart).replace(/^(?:\r\n|\r|\n){1,2}/u, "") };
+  return { title: parsed.title, markdown: markdown.slice(bodyStart).replace(LEADING_LINE_BREAKS_PATTERN, "") };
 }
 
 export function validateDaoAuthoringTitle(title: string): string | null {
   if (!title.trim()) return daoProposeCopy.content.titleRequired;
-  if (/^summary[\s.:]*$/iu.test(title.trim())) return daoProposeCopy.content.titleDescriptive;
-  if (/[\r\n\u2028\u2029]/u.test(title)) return daoProposeCopy.content.titleSingleLine;
+  if (SUMMARY_HEADING_PATTERN.test(title.trim())) return daoProposeCopy.content.titleDescriptive;
+  if (LINE_SEPARATOR_PATTERN.test(title)) return daoProposeCopy.content.titleSingleLine;
   const parsed = parseDaoProposalContent({
     schema: "yearn.dao.proposal.v1", markdown: composeDaoProposalMarkdown(title, DAO_PROPOSAL_MARKDOWN_TEMPLATE),
     discussionUrl: "https://gov.yearn.fi/t/pending/0", proposalType: "signal",

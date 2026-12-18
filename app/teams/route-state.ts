@@ -1,5 +1,7 @@
 import type { TeamRecord } from "@/lib/clients/teams";
 
+const LOWERCASE_ADDRESS_PATTERN = /^0x[a-f0-9]{40}$/;
+
 export const TEAMS_ROUTE_SECTIONS = [
   "directory",
   "overview",
@@ -28,14 +30,18 @@ const workspaceSections = new Set<TeamsRouteSection>([
   "lifecycle",
 ]);
 
+function teamsUrl(href: string | URL) {
+  return typeof href === "string" ? new URL(href, "https://teams.yearn.fi") : href;
+}
+
 export function parseTeamsRouteState(
-  href: string,
+  href: string | URL,
   options: {
     canUseAdmin?: boolean;
     adminAuthorizationReady?: boolean;
   } = {}
 ): TeamsRouteState {
-  const url = new URL(href, "https://teams.yearn.fi");
+  const url = teamsUrl(href);
   const requestedSection = url.searchParams.get("section");
   let section: TeamsRouteSection = "directory";
 
@@ -75,10 +81,10 @@ export function parseTeamsRouteState(
 }
 
 export function getCanonicalTeamsRouteHref(
-  currentHref: string,
+  currentHref: string | URL,
   state: TeamsRouteState
 ): string | null {
-  const url = new URL(currentHref, "https://teams.yearn.fi");
+  const url = teamsUrl(currentHref);
   const requestedSection = url.searchParams.get("section");
   const requestedTeam = url.searchParams.get("team");
   const normalizedRequestedTeam = normalizeTeamsRouteAddress(requestedTeam);
@@ -94,11 +100,11 @@ export function getCanonicalTeamsRouteHref(
     return null;
   }
 
-  return createTeamsRouteHref(currentHref, state);
+  return formatTeamsRouteHref(url, state);
 }
 
-export function isTeamsAdminRouteRequest(href: string) {
-  const url = new URL(href, "https://teams.yearn.fi");
+export function isTeamsAdminRouteRequest(href: string | URL) {
+  const url = teamsUrl(href);
   return url.searchParams.get("section") === "admin";
 }
 
@@ -106,23 +112,26 @@ export function createTeamsRouteHref(
   currentHref: string,
   state: TeamsRouteState
 ) {
-  const url = new URL(currentHref, "https://teams.yearn.fi");
+  return formatTeamsRouteHref(teamsUrl(currentHref), state);
+}
+
+function formatTeamsRouteHref(url: URL, state: TeamsRouteState) {
+  const search = new URLSearchParams(url.search);
   if (state.section === "directory") {
-    url.searchParams.delete("section");
+    search.delete("section");
   } else {
-    url.searchParams.set("section", state.section);
+    search.set("section", state.section);
   }
   if (state.teamAddress) {
     const teamAddress = normalizeTeamsRouteAddress(state.teamAddress);
     if (!teamAddress) {
       throw new Error("Cannot build a Teams route with an invalid team address.");
     }
-    url.searchParams.set("team", teamAddress);
+    search.set("team", teamAddress);
   } else {
-    url.searchParams.delete("team");
+    search.delete("team");
   }
-  url.hash = "";
-  return `${url.pathname}${url.search}`;
+  return search.size ? `${url.pathname}?${search}` : url.pathname;
 }
 
 export function getTeamsTopSection(section: TeamsRouteSection) {
@@ -147,5 +156,5 @@ export function findTeamByRouteAddress(
 export function normalizeTeamsRouteAddress(value: string | null) {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
-  return /^0x[a-f0-9]{40}$/.test(normalized) ? normalized : null;
+  return LOWERCASE_ADDRESS_PATTERN.test(normalized) ? normalized : null;
 }

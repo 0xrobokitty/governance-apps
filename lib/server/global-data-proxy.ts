@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
 import { GlobalFeedTimeoutError } from "@/lib/clients/global-payload";
 
 /** Preserve legacy cache/status contracts while bounding the complete upstream read. */
@@ -18,7 +18,7 @@ export function createGlobalDataProxy(
       return await withFeedRequest(upstreamUrl, policy, async (upstream, context) => {
         const cacheControl = upstream.headers.get("cache-control") ?? "no-store";
         if (!upstream.ok) {
-          void upstream.body?.cancel().catch(() => undefined);
+          cancelBody(upstream.body);
           return jsonError(`${label} upstream request failed`, upstream.status, upstream.status, cacheControl);
         }
         const json = await readBoundedJson(upstream, context, policy);

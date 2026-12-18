@@ -1,5 +1,6 @@
 import { encodeFunctionData, parseAbi, type Address, type Hex } from "viem";
 import type { DaoCapabilityInput, DaoProposalRef, DaoStateObservation } from "./types";
+import { HASH_32_PATTERN } from "@/lib/patterns";
 
 const executeAbi = parseAbi(["function execute(uint256,bytes)"]);
 export type DaoExecuteCall = { chainId: number; to: Address; caller: Address; data: Hex };
@@ -19,7 +20,7 @@ export function matchesDaoExecuteCall(actual: DaoExecuteCall | null, expected: D
 
 export function isDaoStateObservation(value: DaoStateObservation | null | undefined): value is DaoStateObservation {
   return value != null && typeof value.number === "bigint" && value.number >= 0n &&
-    /^0x[0-9a-fA-F]{64}$/.test(value.hash) && Number.isSafeInteger(value.timestamp) && value.timestamp >= 0;
+    HASH_32_PATTERN.test(value.hash) && Number.isSafeInteger(value.timestamp) && value.timestamp >= 0;
 }
 
 /** Local equality key for the live preparation inputs, never a feed proof.

@@ -1,8 +1,9 @@
-import { cancelDaoBody } from "./publication";
 import { z } from "@/lib/schemas/zod";
 import type { DaoForumValidationResult } from "./authoring-types";
-import { readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest, type FeedTransportPolicy } from "@/lib/feed-transport";
 import { isProductionMode } from "@/lib/runtime/runtime-mode";
+
+const TOPIC_PATH_PATTERN = /^\/t\/[^/%?#\s]+\/([1-9][0-9]*)$/;
 
 export const DAO_FORUM_CATEGORIES: Readonly<Record<number, { name: string; slug: string; parent: number | null }>> = {
   5: { name: "Proposals", slug: "proposals", parent: null },
@@ -19,7 +20,7 @@ export function parseDaoForumUrl(input: string): { topicId: number } | null {
     const url = new URL(input);
     if (url.origin !== "https://gov.yearn.fi" || url.username || url.password || url.port ||
         input !== url.origin + url.pathname) return null;
-    const match = /^\/t\/[^/%?#\s]+\/([1-9][0-9]*)$/.exec(url.pathname);
+    const match = TOPIC_PATH_PATTERN.exec(url.pathname);
     const topicId = Number(match?.[1]);
     return match && Number.isSafeInteger(topicId) ? { topicId } : null;
   } catch { return null; }
@@ -52,7 +53,7 @@ function forumOrigin(): string {
 }
 async function readForum(path: string) {
   return withFeedRequest(forumOrigin() + path, policy, async (response, context) => {
-    if (!response.ok) { cancelDaoBody(response.body); throw new Error(response.status === 404 ? "TOPIC_NOT_FOUND" : "FORUM_UNAVAILABLE"); }
+    if (!response.ok) { cancelBody(response.body); throw new Error(response.status === 404 ? "TOPIC_NOT_FOUND" : "FORUM_UNAVAILABLE"); }
     return readBoundedJson(response, context, policy);
   });
 }

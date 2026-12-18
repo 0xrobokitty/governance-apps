@@ -1,8 +1,10 @@
 import { daoProposalPasses } from "../../../../../lib/clients/dao/domain";
 import type { DaoVoteTally } from "./types";
 
+const FINAL_ZERO_PATTERN = /0$/;
+
 function hundredths(value: bigint): string {
-  return `${value / 100n}${value % 100n ? "." + (value % 100n).toString().padStart(2, "0").replace(/0$/, "") : ""}`;
+  return `${value / 100n}${value % 100n ? "." + (value % 100n).toString().padStart(2, "0").replace(FINAL_ZERO_PATTERN, "") : ""}`;
 }
 
 export function approval(tally: DaoVoteTally): string {

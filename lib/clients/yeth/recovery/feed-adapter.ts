@@ -2,6 +2,8 @@ import { normalizedRecovery, WAD } from "./model";
 import type { RecoveryAuction, RecoverySnapshot } from "./types";
 import type { RecoveryFeedData } from "./feed-schema";
 
+const RECOVERY_EVENT_ID_PATTERN = /^1:(0x[a-fA-F0-9]{64}):[0-9]+:v1$/;
+
 export type RecoveryChainObservation = {
   address?: string; blockTimestamp: number; shares: bigint; allowance: bigint; wethBalance: bigint;
   directAssets: bigint; maxRedeem: bigint; vaultPps: bigint; recoveryRate: bigint; auction: RecoveryAuction | null;
@@ -51,7 +53,7 @@ export function buildRecoverySnapshot(data: RecoveryFeedData, options: {
     amount: BigInt(entry.amountWei),
     destination: entry.destination,
     // Older auction evidence carries the deposit transaction in the economic flow ID.
-    transactionHash: entry.transactionHash ?? /^1:(0x[a-fA-F0-9]{64}):[0-9]+:v1$/.exec(entry.economicFlowId ?? "")?.[1] ?? null,
+    transactionHash: entry.transactionHash ?? RECOVERY_EVENT_ID_PATTERN.exec(entry.economicFlowId ?? "")?.[1] ?? null,
   }));
   const inputs = h.forecast.inputs;
   const forecastInputsMatch = h.recoveryVault.sharesWei !== "0" && h.yieldVault.assetsWei !== "0" &&

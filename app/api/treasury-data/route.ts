@@ -1,4 +1,4 @@
-import { readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
+import { cancelBody, readBoundedJson, withFeedRequest } from "@/lib/feed-transport";
 import { TREASURY_FEED_POLICY, TreasuryFeedError } from "@/lib/clients/treasury/feed";
 import { parseTreasuryFeed } from "@/lib/schemas/treasury-feed";
 import { isTreasuryEnabled, isProductionRuntime } from "@/lib/runtime/features";
@@ -18,7 +18,7 @@ export async function GET() {
     }
     return await withFeedRequest(url, TREASURY_FEED_POLICY, async (upstream, context) => {
       if (!upstream.ok) {
-        await upstream.body?.cancel().catch(() => undefined);
+        cancelBody(upstream.body);
         return Response.json({ error: "Treasury upstream is unavailable." }, { status: 502, headers });
       }
       const feed = parseTreasuryFeed(await readBoundedJson(upstream, context, TREASURY_FEED_POLICY));
@@ -37,6 +37,6 @@ export async function GET() {
 
 export async function HEAD() {
   const response = await GET();
-  await response.body?.cancel();
+  cancelBody(response.body);
   return new Response(null, { status: response.status, headers: response.headers });
 }

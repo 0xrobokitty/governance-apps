@@ -1,5 +1,6 @@
 import { ZERO_ADDRESS } from "../../abis";
 import type { NormalizedAction, YethWithdrawalType } from "../../types";
+import { CANONICAL_UINT_PATTERN, HASH_32_PATTERN, LOWERCASE_ADDRESS_PATTERN } from "../../../../../lib/patterns";
 
 export type YethSnapshotBucket = "unclaimed" | "stayed" | "exited";
 
@@ -81,14 +82,14 @@ export const YETH_SYNTHETIC_LOG_INDEX = Object.freeze({
 
 export function normalizeYethAddress(address: string): string {
   const normalized = address.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(normalized)) {
+  if (!LOWERCASE_ADDRESS_PATTERN.test(normalized)) {
     throw new TypeError("invalid yETH address");
   }
   return normalized;
 }
 
 function parseDecimalBigInt(value: unknown, label: string): bigint {
-  if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value)) {
+  if (typeof value !== "string" || !CANONICAL_UINT_PATTERN.test(value)) {
     throw new TypeError(`${label} must be a canonical nonnegative decimal string`);
   }
   return BigInt(value);
@@ -210,7 +211,7 @@ export function assertYethAccountingInvariants(
   for (const [address, account] of state.accounts) {
     if (
       address !== normalizeYethAddress(address) ||
-      !/^0x[0-9a-f]{40}$/.test(address) ||
+      !LOWERCASE_ADDRESS_PATTERN.test(address) ||
       (address === ZERO_ADDRESS.toLowerCase() && account.snapshotEth > 0n) ||
       account.snapshotEth < 0n ||
       account.bucket !== "unclaimed"
@@ -229,7 +230,7 @@ export function assertYethAccountingInvariants(
   for (const [address, value] of state.observedSharesByAddress) {
     if (
       address !== normalizeYethAddress(address) ||
-      !/^0x[0-9a-f]{40}$/.test(address) ||
+      !LOWERCASE_ADDRESS_PATTERN.test(address) ||
       address === ZERO_ADDRESS.toLowerCase() ||
       value <= 0n
     ) {
@@ -241,7 +242,7 @@ export function assertYethAccountingInvariants(
     const observed = state.observedSharesByAddress.get(address) ?? 0n;
     if (
       address !== normalizeYethAddress(address) ||
-      !/^0x[0-9a-f]{40}$/.test(address) ||
+      !LOWERCASE_ADDRESS_PATTERN.test(address) ||
       address === ZERO_ADDRESS.toLowerCase() ||
       tracked <= 0n ||
       tracked > observed
@@ -253,7 +254,7 @@ export function assertYethAccountingInvariants(
   for (const [address, costBasis] of state.trackedStayedCostBasisByAddress) {
     if (
       address !== normalizeYethAddress(address) ||
-      !/^0x[0-9a-f]{40}$/.test(address) ||
+      !LOWERCASE_ADDRESS_PATTERN.test(address) ||
       address === ZERO_ADDRESS.toLowerCase() ||
       costBasis <= 0n ||
       !state.trackedStayedSharesByAddress.has(address)
@@ -798,7 +799,7 @@ function syntheticProgressAction(
   blockHash: string,
   amounts: NormalizedAction["amounts"],
 ): NormalizedAction {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(blockHash)) {
+  if (!HASH_32_PATTERN.test(blockHash)) {
     throw new TypeError("yeth_synthetic_block_hash_invalid");
   }
   const normalizedBlockHash = blockHash.toLowerCase();

@@ -6,7 +6,7 @@ import {tvlFixture} from "../../fixtures/pulse-tvl";
 import fixture from "../../fixtures/pulse-live.json";
 import {packCapital} from "../../fixtures/pulse-packed";
 test.skip(process.env.NEXT_PUBLIC_ENABLE_PULSE !== "true", "Pulse live review is opt-in.");
-test("Pulse live feed uses nine cards, real observations and visible gaps", async ({ page }, testInfo) => {
+test("Pulse shows ten cards and supports wall view and mobile layouts", async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("**/api/pulse-data", route => route.fulfill({ json: fixture }));

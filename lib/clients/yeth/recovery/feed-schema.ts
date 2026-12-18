@@ -3,7 +3,7 @@ import { YETH_CLAIM, YETH_RECOVERY_VAULT, YETH_YIELD_VAULT } from "../deployment
 import { RECOVERY_WRAPPER, RECOVERY_AUCTION, RECOVERY_WETH } from "./onchain";
 
 const UINT_MAX = (1n << 256n) - 1n;
-export const uint = z.string().regex(/^(0|[1-9]\d{0,77})$/).refine(v => /^(0|[1-9]\d{0,77})$/.test(v) && BigInt(v) <= UINT_MAX, "Integer exceeds uint256");
+export const uint = z.string().regex(/^(0|[1-9]\d{0,77})$/).pipe(z.string().refine(v => BigInt(v) <= UINT_MAX, "Integer exceeds uint256"));
 const signed = z.string().regex(/^-?(0|[1-9]\d{0,77})$/);
 const seconds = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);

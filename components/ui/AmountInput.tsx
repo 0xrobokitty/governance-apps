@@ -1,6 +1,8 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 
+const AMOUNT_INPUT_PATTERN = /^\d*\.?\d*$/;
+
 interface AmountInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> {
   value: string;
@@ -29,7 +31,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
     ref
   ) => {
     const generatedId = React.useId();
-    const inputId = id ?? `amount-${generatedId.replace(/:/g, "")}`;
+    const inputId = id ?? `amount-${generatedId.replaceAll(":", "")}`;
     const inputName = name ?? inputId;
 
     return (
@@ -55,7 +57,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
             value={value}
             onChange={(e) => {
               // Only allow digits and one decimal point
-              if (/^\d*\.?\d*$/.test(e.target.value)) {
+              if (AMOUNT_INPUT_PATTERN.test(e.target.value)) {
                 onChange(e.target.value);
               }
             }}

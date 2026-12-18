@@ -56,10 +56,10 @@ export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
     if (effectiveAmount <= 0n) return;
     await approve(token.address, token.depositorAddress, effectiveAmount, {
       invalidate: async () => {
-        await refetchAllowance();
-        await queryClient.invalidateQueries({
-          queryKey: veyfiKeys.account(address),
-        });
+        await Promise.all([
+          refetchAllowance(),
+          queryClient.invalidateQueries({ queryKey: veyfiKeys.account(address) }),
+        ]);
       },
     });
   };

@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const NPM_VERSION_PATTERN = /^npm@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 const ROOT = process.cwd();
 const packageJsonPath = path.join(ROOT, "package.json");
 const packageLockPath = path.join(ROOT, "package-lock.json");
@@ -44,7 +48,7 @@ function readJson(filePath) {
 function isExactSemverSpecifier(version) {
   if (typeof version !== "string") return false;
   const normalized = version.trim();
-  return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
+  return SEMVER_PATTERN.test(
     normalized
   );
 }
@@ -52,7 +56,7 @@ function isExactSemverSpecifier(version) {
 function isExactNpmPackageManager(value) {
   if (typeof value !== "string") return false;
   const normalized = value.trim();
-  return /^npm@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
+  return NPM_VERSION_PATTERN.test(
     normalized
   );
 }
@@ -210,7 +214,7 @@ function utcDateStart(date) {
 
 function parseUtcDateStart(dateString) {
   if (typeof dateString !== "string") return Number.NaN;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return Number.NaN;
+  if (!CALENDAR_DATE_PATTERN.test(dateString)) return Number.NaN;
   const timestamp = Date.parse(`${dateString}T00:00:00.000Z`);
   return Number.isNaN(timestamp) ? Number.NaN : timestamp;
 }

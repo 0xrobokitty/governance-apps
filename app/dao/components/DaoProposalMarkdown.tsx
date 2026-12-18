@@ -17,6 +17,8 @@ import {
   resolveGovernanceHref,
 } from "@/lib/governance-links";
 
+const DAO_PATH_PATTERN = /^\/dao(?:$|[/?#])/u;
+
 export function DaoProposalMarkdown({
   className,
   context,
@@ -367,7 +369,7 @@ function AttachmentCard({
 }
 
 function resolveMarkdownHref(href: string, hostname?: string): string {
-  if (/^\/dao(?:$|[/?#])/u.test(href)) {
+  if (DAO_PATH_PATTERN.test(href)) {
     const remainder = href.slice("/dao".length);
     const path =
       !remainder
