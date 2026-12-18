@@ -53,7 +53,9 @@ CI workflow `/.github/workflows/security-and-quality.yml` enforces:
 - `npm run typecheck`
 - `npm run lint`
 - `npm test`
-- `npm run build` with production flags and placeholder service URLs
+- A production Worker build and runtime check with gated apps disabled
+- Playwright checks of enabled production DAO endpoints and host routing with a local upstream
+- Chromium scenarios tagged `@enabled-apps` for DAO, Teams, Treasury, YBC and yETH Recovery in a separate development build. This job uses fixture wallets, publication failures and stale data without production credentials.
 
 The production build generates and checks Next.js route types. This catches
 framework type changes that a fresh checkout's standalone typecheck cannot detect.
@@ -217,9 +219,9 @@ Production invariants (enforced when runtime mode resolves to `production`):
 
 Feature gating in production:
 
-- `NEXT_PUBLIC_ENABLE_DAO=true` is a temporary route-local mock exception for
-  the unaccepted internal preproduction review only. Public production
-  hardcodes it false; global mocks, E2E, and debug UI remain disabled.
+- Production reads `NEXT_PUBLIC_ENABLE_DAO` from the repository variable and defaults to `false`.
+  Enabling DAO exposes live routes. Mocks, E2E and review controls stay disabled in production.
+  Content publication requires separate server configuration.
 - `NEXT_PUBLIC_ENABLE_TEAMS=true` is required to expose Teams route/host.
 - `NEXT_PUBLIC_ENABLE_YBC=true` is required to expose YBC route/host.
 - `NEXT_PUBLIC_ENABLE_YETH=true` is required to expose yETH route/host.

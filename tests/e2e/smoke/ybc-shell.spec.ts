@@ -7,7 +7,7 @@ import {
   waitForTestBridge,
 } from "../utils";
 
-test("renders the YBC overview and operator panel states", async ({ page }) => {
+test("renders the YBC overview and operator panel states", { tag: "@enabled-apps" }, async ({ page }) => {
   await page.goto("/ybc"); await waitForTestBridge(page); await resetBridge(page);
   await expect(page.getByRole("heading",{name:"Yearn Builder's Collective",level:1})).toBeVisible();
   await expect(page.getByRole("button",{name:"About observer access"})).toBeVisible();

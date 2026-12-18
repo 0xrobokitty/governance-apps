@@ -73,7 +73,7 @@ test("renders the Team Finances route shell", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("keeps loading and empty coverage reachable through the shared Teams runtime", async ({
+test("keeps loading and empty coverage reachable through the shared Teams runtime", { tag: "@enabled-apps" }, async ({
   page,
 }) => {
   await page.goto("/teams");

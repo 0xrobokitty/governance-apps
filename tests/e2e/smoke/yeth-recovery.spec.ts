@@ -23,7 +23,7 @@ test("full auction is the only exit offer and preserves the original claim", asy
   await expect(page.getByRole("button", { name: "Exit position" })).toHaveCount(0);
 });
 
-test("partial auction can resume the second exit after close and failure", async ({ page }) => {
+test("partial auction can resume the second exit after close and failure", { tag: "@enabled-apps" }, async ({ page }) => {
   await page.goto("/yeth");
   await page.getByLabel("Preview state").selectOption("redeem-error");
   await expect(page.getByRole("radio", { name: "Exit fully", exact: true })).toBeChecked();
