@@ -32,6 +32,7 @@ export const teamsCopy = {
     description:
       "Review each team's revenue, costs, funding, bonus, and status.",
     refreshing: "Refreshing Teams data",
+    staleBody: "Team finances may be out of date. Retry to check the latest balances and permissions.",
     lastUpdated: "Last updated",
     unavailableTitle: "Teams snapshot unavailable",
     unavailableBody:

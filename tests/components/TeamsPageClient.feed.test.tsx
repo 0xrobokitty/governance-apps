@@ -561,9 +561,8 @@ describe("TeamsPageClient feed mode", () => {
     );
 
     expect(queryState.lastWriteFeed).toBeNull();
-    expect(
-      screen.getByText("The snapshot block could not be verified.")
-    ).toBeInTheDocument();
+    expect(screen.getByText(teamsCopy.page.staleBody)).toBeInTheDocument();
+    expect(screen.queryByText(queryState.warning.message)).not.toBeInTheDocument();
     expect(
       screen.getByText(teamsCopy.revenue.unavailable.untrustedTitle)
     ).toBeInTheDocument();

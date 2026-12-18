@@ -99,6 +99,7 @@ rewardHandoff: {
       "YBC data could not be loaded. Retry to restore the page.",
     retryCta: "Retry",
     refreshing: "Refreshing YBC data",
+    staleBody: "YBC data may be out of date. Retry to check the latest proposals and wallet permissions.",
     lastUpdated: "Last updated",
     retrying: "Retrying",
   },

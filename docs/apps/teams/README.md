@@ -104,3 +104,7 @@ See the [compiler and linter requirements](../../shared/testing.md#compiler-and-
 The shared transaction writer retains unresolved Safe submissions across reloads.
 The wallet status panel checks execution without sending another transaction.
 See [Safe transaction tracking](../../shared/frontend-architecture.md#safe-transaction-tracking) for receipt checks and recovery limits.
+
+## Refresh failures
+
+When a newer snapshot is delayed or fails verification, the page keeps the available balances and timestamp, explains that data may be out of date and offers a retry. Write permissions still depend on the verified feed.
