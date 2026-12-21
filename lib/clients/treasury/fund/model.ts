@@ -18,9 +18,10 @@ export type Approval = Evidence & {
   team: Address;
   teamName?: string;
   period: number;
-  token: { address: Address; symbol: string; decimals: number };
+  token: { address: Address; symbol: string; decimals: number | null };
   amount: bigint;
   used: bigint;
+  claimable?: bigint;
   movements: Movement[];
   cid: string;
   title?: string;
@@ -36,6 +37,7 @@ export type FundSnapshot = {
   convertedUsdc: bigint | null;
   idleUsdc: bigint;
   approvals: Approval[];
+  funding?: (Evidence & {amount: bigint; symbol: string; kind: "funding" | "withdrawal" | "deposit" | "unclassified"; inbound: boolean})[];
 };
 
 export type HistoricalExpense = (typeof reconciliation)[number];
@@ -112,6 +114,7 @@ export function fundDollars(wad: bigint): string {
 }
 
 export function tokenAmount(record: Approval, amount: bigint): string {
+  if (record.token.decimals === null) return amount.toString() + " raw · " + record.token.address;
   return formatTokenAmount(amount, record.token.decimals, record.token.decimals) + " " + record.token.symbol;
 }
 

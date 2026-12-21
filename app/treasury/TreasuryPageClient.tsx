@@ -13,7 +13,8 @@ import type { TreasuryTab } from "@/lib/clients/treasury/types";
 import { TreasuryAccountHoldings } from "./components/TreasuryHoldings";
 import { TreasuryAllocations, TreasuryHistory } from "./components/TreasuryAllocations";
 import { UsdValue, treasuryControlClass, treasuryLinkClass, treasurySummaryClass } from "./components/TreasuryPrimitives";
-import { DiscretionaryFund } from "./components/DiscretionaryFund";
+import { isDiscretionaryFundEnabled } from "@/lib/runtime/features";
+import { DiscretionaryFund, LiveDiscretionaryFund } from "./components/DiscretionaryFund";
 import { fundCopy, treasuryCopy as copy } from "./messages";
 
 const badgeClass = "inline-flex items-center rounded bg-surface-secondary px-2 py-1 text-[11px] text-text-secondary";
@@ -44,8 +45,9 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
   const [accountId, setAccountId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [excludeYfi, setExcludeYfi] = useState(false);
-  const preview = feed?.mode === "fixture";
-  const showFund = preview && tab === "fund";
+  const fixture = feed?.mode === "fixture";
+  const fundEnabled = fixture || isDiscretionaryFundEnabled();
+  const showFund = fundEnabled && tab === "fund";
   const holdings = feed ? selectTreasuryHoldings(feed, { accountId, teamId }) : [];
   const groups = feed ? groupTreasuryAccounts(feed, holdings, excludeYfi) : [];
   const allGroups = feed ? groupTreasuryAccounts(feed, feed.holdings, excludeYfi) : [];
@@ -55,11 +57,11 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
 
   const navigation = (
     <Tabs
-      tabs={[{ id: "portfolio", label: copy.portfolioTab }, { id: "allocations", label: copy.allocationsTab }, ...(preview ? [{ id: "fund", label: fundCopy.tab }] : [])]}
+      tabs={[{ id: "portfolio", label: copy.portfolioTab }, { id: "allocations", label: copy.allocationsTab }, ...(fundEnabled ? [{ id: "fund", label: fundCopy.tab }] : [])]}
       activeTab={tab}
       onChange={(next) => setTab(next as TreasuryTab)}
       variant="line"
-      className={preview ? "gap-1.5 sm:gap-5 max-sm:[overflow-wrap:normal] max-sm:flex-wrap max-sm:[&>span]:[flex:1_0_min-content] max-sm:[&>span:first-child]:flex-none max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:text-xs" : undefined}
+      className={fundEnabled ? "gap-1.5 sm:gap-5 max-sm:[overflow-wrap:normal] max-sm:flex-wrap max-sm:[&>span]:[flex:1_0_min-content] max-sm:[&>span:first-child]:flex-none max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:text-xs" : undefined}
       aria-label={copy.tabLabel}
       getTabId={(id) => "treasury-tab-" + id}
       getPanelId={(id) => "treasury-panel-" + id}
@@ -73,11 +75,11 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-2xl font-bold">{copy.title}</h1>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className={preview ? "hidden text-xs text-text-secondary sm:inline" : "text-xs text-text-secondary"}>{copy.network}</span>
+              <span className={fundEnabled ? "hidden text-xs text-text-secondary sm:inline" : "text-xs text-text-secondary"}>{copy.network}</span>
               {feed?.mode === "fixture" ? <span className={badgeClass} title={showFund ? fundCopy.snapshot : copy.exampleBody}>{showFund ? fundCopy.snapshot : copy.exampleTitle}</span> : null}
             </div>
           </div>
-          {preview ? navigation : null}
+          {fundEnabled ? navigation : null}
           {feed && !showFund ? (
             <>
               <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
@@ -106,13 +108,14 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
           ) : null}
         </header>
 
-        {loading && !feed ? (
+        {showFund ? (fixture ? <DiscretionaryFund /> : <LiveDiscretionaryFund now={now} />) : null}
+        {!showFund && loading && !feed ? (
           <Card role="status" aria-busy="true" className="space-y-4">
             <p className="text-sm">{copy.loading}</p>
             <div aria-hidden="true" className="space-y-4"><Skeleton className="h-12 w-56 motion-reduce:animate-none" /><Skeleton className="h-48 w-full motion-reduce:animate-none" /></div>
           </Card>
         ) : null}
-        {!loading && !feed ? (
+        {!showFund && !loading && !feed ? (
           <Card role="alert" className="space-y-3">
             <h2 className="text-lg font-bold">{copy.errorTitle}</h2>
             <p className="text-sm text-text-secondary">{copy.errorBody}</p>
@@ -120,32 +123,30 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
           </Card>
         ) : null}
 
-        {feed ? (
+        {feed && !showFund ? (
           <>
-            {!showFund && (failed || stale) ? <p role="status" className="text-xs text-text-secondary">{failed ? copy.failedRefreshBody : copy.staleBody}</p> : null}
-            {!preview ? navigation : null}
-            {!showFund ? (
-              <div className="flex min-w-0 flex-wrap justify-end gap-2">
-                {tab === "portfolio" ? (
-                  <label className="min-w-0">
-                    <span className="sr-only">{copy.accountFilter}</span>
-                    <select className={treasuryControlClass} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-                      <option value="">{copy.allAccounts}</option>
-                      {allGroups.map((group) => <option key={group.id} value={group.id}>{accountLabel(group)}</option>)}
-                    </select>
-                  </label>
-                ) : null}
+            {failed || stale ? <p role="status" className="text-xs text-text-secondary">{failed ? copy.failedRefreshBody : copy.staleBody}</p> : null}
+            {!fundEnabled ? navigation : null}
+            <div className="flex min-w-0 flex-wrap justify-end gap-2">
+              {tab === "portfolio" ? (
                 <label className="min-w-0">
-                  <span className="sr-only">{copy.teamFilter}</span>
-                  <select className={treasuryControlClass} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
-                    <option value="">{copy.allTeams}</option>
-                    {feed.teams.map((team) => <option key={team.id} value={team.id}>{team.label}</option>)}
+                  <span className="sr-only">{copy.accountFilter}</span>
+                  <select className={treasuryControlClass} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+                    <option value="">{copy.allAccounts}</option>
+                    {allGroups.map((group) => <option key={group.id} value={group.id}>{accountLabel(group)}</option>)}
                   </select>
                 </label>
-              </div>
-            ) : null}
+              ) : null}
+              <label className="min-w-0">
+                <span className="sr-only">{copy.teamFilter}</span>
+                <select className={treasuryControlClass} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
+                  <option value="">{copy.allTeams}</option>
+                  {feed.teams.map((team) => <option key={team.id} value={team.id}>{team.label}</option>)}
+                </select>
+              </label>
+            </div>
 
-            {showFund ? <DiscretionaryFund /> : tab === "portfolio" ? (
+            {tab === "portfolio" ? (
               <section id="treasury-panel-portfolio" role="tabpanel" aria-labelledby="treasury-tab-portfolio" className="space-y-6">
                 {groups.length ? groups.map((group) => <TreasuryAccountHoldings key={group.id} feed={feed} group={group} excludeYfi={excludeYfi} />) : <EmptyState text={feed.holdings.length ? copy.emptyFiltered : copy.emptyTitle} />}
                 <SnapshotDetails feed={feed} excludeYfi={excludeYfi} />

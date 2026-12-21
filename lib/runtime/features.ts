@@ -14,6 +14,7 @@ function getPublicFeatureEnv(): FeatureEnv {
     NEXT_PUBLIC_ENABLE_GOVERNANCE_DISCOVERY:
       process.env.NEXT_PUBLIC_ENABLE_GOVERNANCE_DISCOVERY,
     NEXT_PUBLIC_ENABLE_TREASURY: process.env.NEXT_PUBLIC_ENABLE_TREASURY,
+    NEXT_PUBLIC_ENABLE_DISCRETIONARY_FUND: process.env.NEXT_PUBLIC_ENABLE_DISCRETIONARY_FUND,
     NEXT_PUBLIC_ENABLE_DAO_REVIEW_CONTROLS:
       process.env.NEXT_PUBLIC_ENABLE_DAO_REVIEW_CONTROLS,
     NEXT_PUBLIC_ENABLE_TEAMS: process.env.NEXT_PUBLIC_ENABLE_TEAMS,
@@ -111,4 +112,8 @@ export function isYethRecoveryPreviewEnabled(env: FeatureEnv = getPublicFeatureE
 /** Staged live recovery dashboard. Mock preview remains unavailable in production. */
 export function isYethRecoveryLiveEnabled(env: FeatureEnv = getPublicFeatureEnv()) {
   return isYethEnabled(env) && isEnabled(env.NEXT_PUBLIC_YETH_RECOVERY_LIVE);
+}
+
+export function isDiscretionaryFundEnabled(env: FeatureEnv = getPublicFeatureEnv()) {
+  return isTreasuryEnabled(env) && isEnabled(env.NEXT_PUBLIC_ENABLE_DISCRETIONARY_FUND);
 }

@@ -91,6 +91,13 @@ export const treasuryCopy = {
 export const fundCopy = {
   tab: "Discretionary fund",
   snapshot: "Review snapshot",
+  unavailable: "Discretionary fund unavailable",
+  loading: "Loading discretionary fund…",
+  claimable: "Claimable now",
+  missingVote: "YBC reference pending",
+  noActivity: "No approvals recorded since the distributor was deployed.",
+  missingPrice: "The vault conversion is unavailable. See funding details for the raw balances.",
+  movements: { funding: "Funding received", withdrawal: "Shares redeemed", deposit: "Shares issued", unclassified: "Unclassified transfer" },
   balance: "Distributor balance",
   conversion: "USDC and yvUSDC-1 shares at the snapshot rate.",
   budget: "Approved budget",

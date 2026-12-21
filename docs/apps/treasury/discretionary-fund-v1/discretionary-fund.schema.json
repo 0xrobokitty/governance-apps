@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yearn Treasury discretionary fund v1 · proposed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "chainId",
+    "mode",
+    "generatedAt",
+    "blockNumber",
+    "blockHash",
+    "blockTimestamp",
+    "distributor",
+    "fromBlock",
+    "fromBlockHash",
+    "period",
+    "numApprovals",
+    "tokens",
+    "approvals",
+    "costs",
+    "holdings",
+    "transfers"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "chainId": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "live",
+        "fixture"
+      ]
+    },
+    "generatedAt": {
+      "$ref": "#/$defs/index"
+    },
+    "blockNumber": {
+      "type": "integer",
+      "minimum": 26391599,
+      "maximum": 9007199254740991
+    },
+    "blockHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "blockTimestamp": {
+      "$ref": "#/$defs/index"
+    },
+    "distributor": {
+      "const": "0x7637734ff8e9c84bde59177fd061a125e3b72f19"
+    },
+    "fromBlock": {
+      "const": 26391599
+    },
+    "fromBlockHash": {
+      "const": "0xc01ee629122a2bfe1ad316eb0f6aecfbbff43488249ca631efd1707bec5bd00f"
+    },
+    "period": {
+      "$ref": "#/$defs/index"
+    },
+    "numApprovals": {
+      "$ref": "#/$defs/index"
+    },
+    "tokens": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/approval"
+      }
+    },
+    "costs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cost"
+      }
+    },
+    "holdings": {
+      "$ref": "#/$defs/holdings"
+    },
+    "transfers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/transfer"
+      }
+    }
+  },
+  "$defs": {
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "uint": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,77})$"
+    },
+    "address": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{40}$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^0x[0-9a-f]{64}$"
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blockNumber",
+        "blockHash",
+        "blockTimestamp",
+        "transactionHash",
+        "transactionIndex",
+        "logIndex"
+      ],
+      "properties": {
+        "blockNumber": {
+          "$ref": "#/$defs/index"
+        },
+        "blockHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "blockTimestamp": {
+          "$ref": "#/$defs/index"
+        },
+        "transactionHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "transactionIndex": {
+          "$ref": "#/$defs/index"
+        },
+        "logIndex": {
+          "$ref": "#/$defs/index"
+        }
+      }
+    },
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address",
+        "symbol",
+        "decimals"
+      ],
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/address"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decimals": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "at",
+        "team",
+        "period",
+        "token",
+        "amount",
+        "durationSeconds",
+        "used",
+        "claimable",
+        "ipfsDigest",
+        "metadata",
+        "claims",
+        "returns"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/index"
+        },
+        "at": {
+          "$ref": "#/$defs/position"
+        },
+        "team": {
+          "$ref": "#/$defs/address"
+        },
+        "period": {
+          "$ref": "#/$defs/index"
+        },
+        "token": {
+          "$ref": "#/$defs/address"
+        },
+        "amount": {
+          "$ref": "#/$defs/uint"
+        },
+        "durationSeconds": {
+          "$ref": "#/$defs/uint"
+        },
+        "used": {
+          "$ref": "#/$defs/uint"
+        },
+        "claimable": {
+          "$ref": "#/$defs/uint"
+        },
+        "ipfsDigest": {
+          "$ref": "#/$defs/hash"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/claim"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/return"
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "title",
+        "description",
+        "ybcProposalId"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "verified",
+            "unavailable",
+            "invalid"
+          ]
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ybcProposalId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "amount",
+        "costUsd",
+        "recipient",
+        "vest"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/position"
+        },
+        "amount": {
+          "$ref": "#/$defs/uint"
+        },
+        "costUsd": {
+          "$ref": "#/$defs/uint"
+        },
+        "recipient": {
+          "$ref": "#/$defs/address"
+        },
+        "vest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "return": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "amount",
+        "refundUsd",
+        "sender"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/position"
+        },
+        "amount": {
+          "$ref": "#/$defs/uint"
+        },
+        "refundUsd": {
+          "$ref": "#/$defs/uint"
+        },
+        "sender": {
+          "$ref": "#/$defs/address"
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "team",
+        "period",
+        "token",
+        "amount",
+        "price"
+      ],
+      "properties": {
+        "team": {
+          "$ref": "#/$defs/address"
+        },
+        "period": {
+          "$ref": "#/$defs/index"
+        },
+        "token": {
+          "$ref": "#/$defs/address"
+        },
+        "amount": {
+          "$ref": "#/$defs/uint"
+        },
+        "price": {
+          "$ref": "#/$defs/uint"
+        }
+      }
+    },
+    "holdings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "vault",
+        "idleAssets",
+        "shares",
+        "convertedAssets"
+      ],
+      "properties": {
+        "asset": {
+          "const": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        },
+        "vault": {
+          "const": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204"
+        },
+        "idleAssets": {
+          "$ref": "#/$defs/uint"
+        },
+        "shares": {
+          "$ref": "#/$defs/uint"
+        },
+        "convertedAssets": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "token",
+        "from",
+        "to",
+        "amount",
+        "kind",
+        "relatedLogIndex"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/position"
+        },
+        "token": {
+          "enum": [
+            "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/address"
+        },
+        "to": {
+          "$ref": "#/$defs/address"
+        },
+        "amount": {
+          "$ref": "#/$defs/uint"
+        },
+        "kind": {
+          "enum": [
+            "funding",
+            "withdrawal",
+            "deposit",
+            "claim",
+            "return",
+            "unclassified"
+          ]
+        },
+        "relatedLogIndex": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/index"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

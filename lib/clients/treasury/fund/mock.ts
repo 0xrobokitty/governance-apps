@@ -8,6 +8,8 @@ const receipt = { tx: firstPayment, timestamp: 1794847151 } as const;
 export const reviewFund: FundSnapshot = {
   blockNumber: 26679256, timestamp: 1797862103, period: 4,
   shares: 124420742053n, convertedUsdc: 140665519609n, idleUsdc: 0n,
+  funding: [{ ...receipt, kind: "funding", amount: 133303600774n, inbound: true, symbol: "yvUSDC-1" },
+    { ...receipt, kind: "withdrawal", amount: 8882858721n, inbound: false, symbol: "yvUSDC-1" }],
   approvals: [{
     ...receipt, index: 0, period: 4, team: globalCost,
     token: { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", symbol: "USDC", decimals: 6 },
@@ -28,5 +30,3 @@ export const otherSignals = [
   { title: "Immunefi report #104220", id: "0x57831a727e50cf8f850e25b7c8fe6077a6c51de32a2d8b8741f4d41fd57f0edb", amount: 3300 },
   { title: "Vyper compiler development and verification", id: "0xcd797b1b754d671c3a1e562521477c33e596104d06ba7f93f883d7c81ddf9529", amount: 100000 },
 ] as const;
-
-export const openingTransfer = { tx: firstPayment, received: 133303600774n, redeemed: 8882858721n };

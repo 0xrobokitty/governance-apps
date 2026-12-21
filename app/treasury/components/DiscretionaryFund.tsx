@@ -1,5 +1,10 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTeamsData } from "@/lib/hooks/useTeamsData";
+import { useDocumentVisibility } from "@/lib/hooks/usePollingGate";
+import type { FundFeed } from "@/lib/schemas/discretionary-fund";
+import { fundSnapshot, readFund } from "@/lib/clients/treasury/fund/onchain";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -7,19 +12,15 @@ import { AddressLink, TransactionLink } from "@/components/ui/ExplorerLink";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { UtcTime } from "@/components/ui/UtcTime";
-import { formatTreasuryAmount, treasuryAddressHref } from "@/lib/clients/treasury/display";
+import { formatTreasuryAmount, isTreasuryStale, treasuryAddressHref } from "@/lib/clients/treasury/display";
 import {
-  allocation, decision, distributor, expenseTotals, fundDollars, summarizeFund, tokenAmount, usdcBalance,
-  type Expense,
+  allocation, decision, distributor, globalCost, expenseTotals, fundDollars, summarizeFund, tokenAmount, usdcBalance,
+  type Expense, type FundSnapshot,
 } from "@/lib/clients/treasury/fund/model";
-import { openingTransfer, otherSignals, reviewFund } from "@/lib/clients/treasury/fund/mock";
+import { otherSignals, reviewFund } from "@/lib/clients/treasury/fund/mock";
 import { fundCopy as copy, treasuryCopy } from "../messages";
 import { Chevron, MissingValue, treasuryControlClass, treasuryLinkClass, treasurySummaryClass } from "./TreasuryPrimitives";
 
-const snapshot = summarizeFund(reviewFund);
-const allExpenses = [...snapshot.current, ...snapshot.history];
-const teams = [...new Set(allExpenses.map((row) => row.team))];
-const statuses = [...new Set(allExpenses.map((row) => row.status))];
 const signalBase = "https://snapshot.box/#/s:ybc.styfi.eth/proposal/";
 const numeric = "font-number tabular-nums";
 const secondary = "text-xs text-text-secondary";
@@ -29,7 +30,7 @@ function Reference({ href, children }: { href: string; children: React.ReactNode
   return <a className={treasuryLinkClass} href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
 }
 
-function FundSummary() {
+function FundSummary({ data, snapshot }: { data: FundSnapshot; snapshot: ReturnType<typeof summarizeFund> }) {
   const { paid, remaining, percentPaid, held } = snapshot;
   return (
     <Card className="space-y-4 rounded-lg p-4 sm:p-5">
@@ -40,7 +41,7 @@ function FundSummary() {
             <span className={numeric + " text-3xl font-bold tracking-tight sm:text-5xl"}>{held === null ? <MissingValue /> : usdcBalance(held)}</span>
             <span className="text-sm font-bold text-text-secondary">USDC</span>
           </p>
-          <p className={secondary}>{copy.conversion}</p>
+          <p className={secondary}>{held === null ? copy.missingPrice : copy.conversion}</p>
         </div>
         <div className="min-w-0 space-y-3 md:border-l md:border-border md:pl-8">
           <div className="flex flex-wrap items-baseline justify-between gap-1 text-sm">
@@ -57,25 +58,31 @@ function FundSummary() {
       <div className="border-t border-border pt-3">
         <div className="flex flex-wrap items-center gap-x-4">
           <p className={secondary + " mr-auto leading-5"}>{copy.budgetNote}</p>
-          <span className={secondary}><UtcTime timestamp={reviewFund.timestamp} /></span>
-          <Reference href={"https://etherscan.io/block/" + reviewFund.blockNumber}>{treasuryCopy.block} {reviewFund.blockNumber.toLocaleString("en-US")}</Reference>
+          <span className={secondary}><UtcTime timestamp={data.timestamp} /></span>
+          <Reference href={"https://etherscan.io/block/" + data.blockNumber}>{treasuryCopy.block} {data.blockNumber.toLocaleString("en-US")}</Reference>
         </div>
         <details className={disclosure}>
           <summary className={treasurySummaryClass}><span aria-hidden className="group-open:rotate-90">›</span>{copy.funding}</summary>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {([
-              [copy.received, openingTransfer.received, "yvUSDC-1"],
-              [copy.redeemed, openingTransfer.redeemed, "yvUSDC-1"],
-              [copy.shares, reviewFund.shares, "yvUSDC-1"],
-              [copy.idle, reviewFund.idleUsdc, "USDC"],
+              [copy.shares, data.shares, "yvUSDC-1"],
+              [copy.idle, data.idleUsdc, "USDC"],
             ] as const).map(([label, amount, symbol]) => (
               <div key={label}><dt className={secondary}>{label}</dt><dd className={numeric + " mt-1"}>{formatTreasuryAmount(String(amount), 6)} {symbol}</dd></div>
             ))}
           </dl>
           <div className="mt-1 flex flex-wrap gap-x-5">
             <Reference href={treasuryAddressHref(distributor)}>{copy.distributor}</Reference>
-            <Reference href={"https://etherscan.io/tx/" + openingTransfer.tx}>{copy.transfer}</Reference>
+            <Reference href={decision}>{copy.authorization}</Reference>
           </div>
+          {data.funding?.map((t, i) => (
+            <div key={t.tx + i} className="mt-2 flex flex-wrap items-center gap-x-3">
+              <UtcTime timestamp={t.timestamp} format="date" />
+              <span>{copy.movements[t.kind]}</span>
+              <span className={numeric}>{t.inbound ? "+" : "−"}{formatTreasuryAmount(String(t.amount), 6)} {t.symbol}</span>
+              <TransactionLink variant="compact" hash={t.tx} />
+            </div>
+          ))}
         </details>
       </div>
     </Card>
@@ -102,7 +109,8 @@ function ExpenseDetails({ expense }: { expense: Expense }) {
         <span>{copy.approvals} #{record.index} · {tokenAmount(record, record.amount)}</span>
         <span>{copy.period} #{record.period}</span>
         {unclaimed > 0n ? <span>{copy.unclaimed} · {tokenAmount(record, unclaimed)}</span> : null}
-        {record.signal ? <Reference href={signalBase + record.signal}>{copy.signal}</Reference> : null}
+        {record.claimable !== undefined && unclaimed > 0n ? <span>{copy.claimable} · {tokenAmount(record, record.claimable)}</span> : null}
+        {record.signal ? <Reference href={signalBase + record.signal}>{copy.signal}</Reference> : <span>{copy.missingVote}</span>}
         <Reference href={"https://gateway.pinata.cloud/ipfs/" + record.cid}>{copy.record}</Reference>
         <Reference href={"https://etherscan.io/tx/" + record.tx}>{copy.approval}</Reference>
       </div>
@@ -191,14 +199,19 @@ function Expenses({ rows, title, earlier = false }: { rows: Expense[]; title: st
   );
 }
 
-export function DiscretionaryFund() {
+export function DiscretionaryFund({ data = reviewFund, preview = true }: { data?: never; preview?: true } | { data: FundSnapshot; preview: false }) {
+  const snapshot = summarizeFund(data);
+  const allExpenses = [...snapshot.current, ...snapshot.history];
+  const teams = [...new Set(allExpenses.map((row) => row.team))];
+  const statuses = [...new Set(allExpenses.map((row) => row.status))];
   const [team, setTeam] = useState("");
   const [status, setStatus] = useState("");
   const matches = (row: Expense) => (!team || row.team === team) && (!status || row.status === status);
   const current = snapshot.current.filter(matches), history = snapshot.history.filter(matches);
   return (
     <section role="tabpanel" id="treasury-panel-fund" aria-labelledby="treasury-tab-fund" className="min-w-0 space-y-5">
-      <FundSummary />
+      <FundSummary data={data} snapshot={snapshot} />
+      {snapshot.current.length === 0 ? <p className={secondary}>{copy.noActivity}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">{copy.records}</h2>
         <div className="flex min-w-0 flex-wrap gap-2">
@@ -213,7 +226,7 @@ export function DiscretionaryFund() {
         </div>
       </div>
       {current.length ? <Expenses rows={current} title={copy.current} /> : null}
-      {!team && !status ? (
+      {preview && !team && !status ? (
         <details className={disclosure}>
           <summary className={treasurySummaryClass}><span aria-hidden className="group-open:rotate-90">›</span>{copy.signals} · {otherSignals.length}</summary>
           <p className={secondary}>{copy.signalNote}</p>
@@ -228,5 +241,42 @@ export function DiscretionaryFund() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+const fundKey = ["treasury", "discretionary", "live"] as const;
+
+export function LiveDiscretionaryFund({ now }: { now: number }) {
+  const cache = useQueryClient();
+  const visible = useDocumentVisibility();
+  const query = useQuery({
+    queryKey: fundKey,
+    queryFn: () => readFund(cache.getQueryData<FundFeed>(fundKey)),
+    staleTime: 60_000, refetchInterval: visible ? 60_000 : false, retry: false,
+  });
+  const directory = useTeamsData(visible && !!query.data?.approvals.some((a) => a.team !== globalCost));
+  const refresh = (
+    <Button type="button" variant="ghost" size="sm" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>
+      {query.isFetching ? treasuryCopy.refreshing : treasuryCopy.refresh}
+    </Button>
+  );
+  if (!query.data) return (
+    <section role="tabpanel" id="treasury-panel-fund" aria-labelledby="treasury-tab-fund">
+      <Card className="space-y-2" role={query.isPending ? "status" : "alert"}>
+        <p>{query.isPending ? copy.loading : copy.unavailable}</p>
+        {!query.isPending ? refresh : null}
+      </Card>
+    </section>
+  );
+  const stale = isTreasuryStale(query.data, now);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+        <span role="status">{query.isError ? treasuryCopy.failedRefreshTitle + " · " + treasuryCopy.failedRefreshBody
+          : stale ? treasuryCopy.staleTitle + " · " + treasuryCopy.staleBody : <UtcTime timestamp={query.data.generatedAt} />}</span>
+        {refresh}
+      </div>
+      <DiscretionaryFund data={fundSnapshot(query.data, directory.data?.feed.teams)} preview={false} />
+    </>
   );
 }

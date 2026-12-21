@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "chainId": 1,
+  "mode": "fixture",
+  "generatedAt": 1797862103,
+  "blockNumber": 26679256,
+  "blockHash": "0x7df04837e6d8a0cdd524f644169a1e5a3dfc613bf49f4ad859125b588b835efc",
+  "blockTimestamp": 1797862103,
+  "distributor": "0x7637734ff8e9c84bde59177fd061a125e3b72f19",
+  "fromBlock": 26391599,
+  "fromBlockHash": "0xc01ee629122a2bfe1ad316eb0f6aecfbbff43488249ca631efd1707bec5bd00f",
+  "period": 4,
+  "numApprovals": 1,
+  "tokens": [
+    {
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "symbol": "USDC",
+      "decimals": 6
+    },
+    {
+      "address": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204",
+      "symbol": "yvUSDC-1",
+      "decimals": 6
+    }
+  ],
+  "approvals": [
+    {
+      "id": 0,
+      "at": {
+        "blockNumber": 26428839,
+        "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+        "blockTimestamp": 1794847151,
+        "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+        "transactionIndex": 230,
+        "logIndex": 365
+      },
+      "team": "0x0000000000000000000000000000000000000001",
+      "period": 4,
+      "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "amount": "10000000000",
+      "durationSeconds": "0",
+      "used": "10000000000",
+      "claimable": "0",
+      "ipfsDigest": "0xd0a27a71a0d618fbdabedf14de882fa0f90fa4621a2e61258c83a999cf838f1a",
+      "metadata": {
+        "status": "verified",
+        "title": "trace-interop: cross-client trace API standardization",
+        "description": "I started [yearn-exporter](https://github.com/yearn/yearn-exporter) in 2020. Building tools to understand Yearn's on-chain activity led me into tracing, and I've kept working on it since.",
+        "ybcProposalId": "0x1e370169aa44ca8cddac591401f47b440e6aa71fc84386c6a1aff8e8424c1673"
+      },
+      "claims": [
+        {
+          "at": {
+            "blockNumber": 26428839,
+            "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+            "blockTimestamp": 1794847151,
+            "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+            "transactionIndex": 230,
+            "logIndex": 368
+          },
+          "amount": "10000000000",
+          "costUsd": "10000000000000000000000",
+          "recipient": "0x7a1057e6e9093da9c1d4c1d049609b6889fc4c67",
+          "vest": null
+        }
+      ],
+      "returns": []
+    }
+  ],
+  "costs": [
+    {
+      "team": "0x0000000000000000000000000000000000000001",
+      "period": 4,
+      "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "amount": "10000000000",
+      "price": "1000000000000000000000000000000"
+    }
+  ],
+  "holdings": {
+    "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "vault": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204",
+    "idleAssets": "0",
+    "shares": "124420742053",
+    "convertedAssets": "140665519609"
+  },
+  "transfers": [
+    {
+      "at": {
+        "blockNumber": 26428839,
+        "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+        "blockTimestamp": 1794847151,
+        "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+        "transactionIndex": 230,
+        "logIndex": 336
+      },
+      "token": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204",
+      "from": "0xfeb4acf3df3cdea7399794d0869ef76a6efaff52",
+      "to": "0x7637734ff8e9c84bde59177fd061a125e3b72f19",
+      "amount": "133303600774",
+      "kind": "funding",
+      "relatedLogIndex": null
+    },
+    {
+      "at": {
+        "blockNumber": 26428839,
+        "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+        "blockTimestamp": 1794847151,
+        "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+        "transactionIndex": 230,
+        "logIndex": 362
+      },
+      "token": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204",
+      "from": "0x7637734ff8e9c84bde59177fd061a125e3b72f19",
+      "to": "0x0000000000000000000000000000000000000000",
+      "amount": "8882858721",
+      "kind": "withdrawal",
+      "relatedLogIndex": 364
+    },
+    {
+      "at": {
+        "blockNumber": 26428839,
+        "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+        "blockTimestamp": 1794847151,
+        "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+        "transactionIndex": 230,
+        "logIndex": 363
+      },
+      "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "from": "0xbe53a109b494e5c9f97b9cd39fe969be68bf6204",
+      "to": "0x7637734ff8e9c84bde59177fd061a125e3b72f19",
+      "amount": "10000000000",
+      "kind": "withdrawal",
+      "relatedLogIndex": 364
+    },
+    {
+      "at": {
+        "blockNumber": 26428839,
+        "blockHash": "0x0b41a58c8b5e91592af13ecbe846eb3caab8c17f45b4c7dbaa43799070de2a21",
+        "blockTimestamp": 1794847151,
+        "transactionHash": "0xf2ac69b26faa0ebcffcf6bdc8ea20263ca70331dc28336121a053b0d180b63ac",
+        "transactionIndex": 230,
+        "logIndex": 367
+      },
+      "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "from": "0x7637734ff8e9c84bde59177fd061a125e3b72f19",
+      "to": "0x7a1057e6e9093da9c1d4c1d049609b6889fc4c67",
+      "amount": "10000000000",
+      "kind": "claim",
+      "relatedLogIndex": 368
+    }
+  ]
+}

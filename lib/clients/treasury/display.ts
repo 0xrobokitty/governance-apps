@@ -38,7 +38,7 @@ export function selectTreasuryHoldings(feed: TreasuryFeed, filters: TreasuryFilt
     (!filters.teamId || holding.accountableTeamId === filters.teamId));
 }
 
-export function isTreasuryStale(feed: TreasuryFeed, now: number): boolean {
+export function isTreasuryStale(feed: Pick<TreasuryFeed, "generatedAt" | "blockTimestamp">, now: number): boolean {
   return now - Math.min(feed.generatedAt, feed.blockTimestamp) > TREASURY_FEED_STALE_SECONDS;
 }
 
