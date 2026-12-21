@@ -4,6 +4,7 @@ test("discretionary fund traces a payment and filters the earlier allocation", {
   await page.goto("/treasury");
   await page.getByRole("tab", { name: "Loans & allocations" }).click();
   await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Discretionary fund" })).toBeFocused();
   const fund = page.getByRole("tabpanel", { name: "Discretionary fund" });
   await expect(fund).toContainText("140,665.52");
   await expect(fund).toContainText("$240,000");

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { TreasuryTab } from "@/lib/clients/treasury/types";
 import { createTreasuryClient } from "@/lib/clients/treasury/client";
 import { parseTreasuryMockScenario } from "@/lib/clients/treasury/mock";
 import { isTreasuryMockRuntimeEnabled } from "@/lib/runtime/features";
@@ -9,17 +10,36 @@ import { useDocumentVisibility, useIsRouteActive } from "./usePollingGate";
 import { useHostname } from "./useHostname";
 import { resolveHostPrefix } from "@/lib/runtime/host-routing";
 
+const tabChange = "treasury:tab-change";
+
+function selectTab(next: TreasuryTab) {
+  const url = new URL(window.location.href);
+  if (next === "portfolio") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", next);
+  if (url.href === window.location.href) return;
+  window.history.pushState(null, "", url);
+  // pushState does not fire popstate. Sync before the next keyboard event.
+  window.dispatchEvent(new Event(tabChange));
+}
+
 function subscribeLocation(onChange: () => void) {
   window.addEventListener("popstate", onChange);
-  return () => window.removeEventListener("popstate", onChange);
+  window.addEventListener(tabChange, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(tabChange, onChange);
+  };
 }
 const getSearch = () => window.location.search;
 const getServerSearch = () => "";
 
 export function useTreasury() {
   const search = useSyncExternalStore(subscribeLocation, getSearch, getServerSearch);
+  const params = new URLSearchParams(search);
+  const view = params.get("tab");
+  const tab: TreasuryTab = view === "fund" || view === "allocations" ? view : "portfolio";
   const mocks = isTreasuryMockRuntimeEnabled();
-  const scenario = mocks ? parseTreasuryMockScenario(new URLSearchParams(search).get("scenario")) : "ready";
+  const scenario = mocks ? parseTreasuryMockScenario(params.get("scenario")) : "ready";
   const client = useMemo(() => createTreasuryClient(scenario), [scenario]);
   const visible = useDocumentVisibility();
   const pathActive = useIsRouteActive(["/treasury"]);
@@ -42,6 +62,7 @@ export function useTreasury() {
   });
   return {
     ...query,
+    navigation: { tab, selectTab },
     now: mocks && query.data ? query.data.generatedAt + (scenario === "stale" ? 3600 : 60) : now,
     loading: scenario === "loading" || (query.isPending && !query.data),
   };

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -22,18 +21,10 @@ const badgeClass = "inline-flex items-center rounded bg-surface-secondary px-2 p
 
 export function TreasuryPageClient() {
   const query = useTreasury();
-  const view = useSearchParams().get("tab");
-
-  function selectTab(next: TreasuryTab) {
-    const url = new URL(window.location.href);
-    if (next === "portfolio") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
-    window.history.pushState(null, "", url);
-  }
   return (
     <TreasuryDashboard
       feed={query.data}
-      navigation={{ tab: view === "fund" || view === "allocations" ? view : "portfolio", selectTab }}
+      navigation={query.navigation}
       loading={query.loading}
       failed={query.isError}
       refreshing={query.isFetching}
