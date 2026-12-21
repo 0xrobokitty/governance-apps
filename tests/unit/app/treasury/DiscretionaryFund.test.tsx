@@ -67,6 +67,7 @@ describe("discretionary fund", () => {
     expect(screen.queryByText("Exclude YFI")).toBeNull();
     expect(screen.getByText("140,665.52")).toBeVisible();
     await user.click(screen.getByRole("button", { name: /trace-interop/ }));
+    expect(screen.getByText("Budget period #4")).toBeVisible();
     expect(screen.getByText(/yChad approval/)).toHaveAttribute("href", "https://etherscan.io/tx/" + firstPayment);
     expect(screen.getByRole("link", { name: /YBC vote/ })).toHaveAttribute("href", expect.stringContaining("ybc.styfi.eth"));
     await user.selectOptions(screen.getByLabelText("Attribution"), "DAO-ops");

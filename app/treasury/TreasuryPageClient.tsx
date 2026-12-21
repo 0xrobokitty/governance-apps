@@ -59,7 +59,7 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
       activeTab={tab}
       onChange={(next) => setTab(next as TreasuryTab)}
       variant="line"
-      className={preview ? "gap-1.5 sm:gap-5 max-sm:[overflow-wrap:normal] max-sm:flex-wrap max-sm:[&>span]:[flex:1_0_min-content] max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:text-xs" : undefined}
+      className={preview ? "gap-1.5 sm:gap-5 max-sm:[overflow-wrap:normal] max-sm:flex-wrap max-sm:[&>span]:[flex:1_0_min-content] max-sm:[&>span:first-child]:flex-none max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:text-xs" : undefined}
       aria-label={copy.tabLabel}
       getTabId={(id) => "treasury-tab-" + id}
       getPanelId={(id) => "treasury-panel-" + id}

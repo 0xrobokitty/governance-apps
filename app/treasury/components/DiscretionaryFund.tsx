@@ -100,7 +100,7 @@ function ExpenseDetails({ expense }: { expense: Expense }) {
       {record.description ? <p>{record.description}</p> : null}
       <div className="flex flex-wrap items-center gap-x-4">
         <span>{copy.approvals} #{record.index} · {tokenAmount(record, record.amount)}</span>
-        <span>{copy.period} {record.period + 1}</span>
+        <span>{copy.period} #{record.period}</span>
         {unclaimed > 0n ? <span>{copy.unclaimed} · {tokenAmount(record, unclaimed)}</span> : null}
         {record.signal ? <Reference href={signalBase + record.signal}>{copy.signal}</Reference> : null}
         <Reference href={"https://gateway.pinata.cloud/ipfs/" + record.cid}>{copy.record}</Reference>
