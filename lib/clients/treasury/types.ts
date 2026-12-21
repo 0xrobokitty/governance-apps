@@ -5,4 +5,4 @@ export type TreasuryAllocation = TreasuryFeed["allocations"][number];
 export type TreasuryClient = { read: () => Promise<TreasuryFeed> };
 export type TreasuryViewState = "loading" | "ready" | "error";
 export type TreasuryFilter = { accountId: string; teamId: string };
-export type TreasuryTab = "portfolio" | "allocations";
+export type TreasuryTab = "portfolio" | "allocations" | "fund";
