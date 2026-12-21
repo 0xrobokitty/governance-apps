@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -21,9 +22,18 @@ const badgeClass = "inline-flex items-center rounded bg-surface-secondary px-2 p
 
 export function TreasuryPageClient() {
   const query = useTreasury();
+  const view = useSearchParams().get("tab");
+
+  function selectTab(next: TreasuryTab) {
+    const url = new URL(window.location.href);
+    if (next === "portfolio") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.pushState(null, "", url);
+  }
   return (
     <TreasuryDashboard
       feed={query.data}
+      navigation={{ tab: view === "fund" || view === "allocations" ? view : "portfolio", selectTab }}
       loading={query.loading}
       failed={query.isError}
       refreshing={query.isFetching}
@@ -33,7 +43,8 @@ export function TreasuryPageClient() {
   );
 }
 
-export function TreasuryDashboard({ feed, loading = false, failed = false, refreshing = false, now, onRefresh }: {
+export function TreasuryDashboard({ feed, loading = false, failed = false, refreshing = false, now, onRefresh, navigation: location }: {
+  navigation?: { tab: TreasuryTab; selectTab: (tab: TreasuryTab) => void };
   feed?: TreasuryFeed;
   loading?: boolean;
   failed?: boolean;
@@ -41,13 +52,15 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
   now: number;
   onRefresh: () => void;
 }) {
-  const [tab, setTab] = useState<TreasuryTab>("portfolio");
+  const [localTab, setLocalTab] = useState<TreasuryTab>("portfolio");
+  const { tab: requestedTab, selectTab } = location ?? { tab: localTab, selectTab: setLocalTab };
   const [accountId, setAccountId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [excludeYfi, setExcludeYfi] = useState(false);
   const fixture = feed?.mode === "fixture";
   const fundEnabled = fixture || isDiscretionaryFundEnabled();
-  const showFund = fundEnabled && tab === "fund";
+  const tab = requestedTab === "fund" && !fundEnabled ? "portfolio" : requestedTab;
+  const showFund = tab === "fund";
   const holdings = feed ? selectTreasuryHoldings(feed, { accountId, teamId }) : [];
   const groups = feed ? groupTreasuryAccounts(feed, holdings, excludeYfi) : [];
   const allGroups = feed ? groupTreasuryAccounts(feed, feed.holdings, excludeYfi) : [];
@@ -59,7 +72,7 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
     <Tabs
       tabs={[{ id: "portfolio", label: copy.portfolioTab }, { id: "allocations", label: copy.allocationsTab }, ...(fundEnabled ? [{ id: "fund", label: fundCopy.tab }] : [])]}
       activeTab={tab}
-      onChange={(next) => setTab(next as TreasuryTab)}
+      onChange={(next) => selectTab(next as TreasuryTab)}
       variant="line"
       className={fundEnabled ? "gap-1.5 sm:gap-5 max-sm:[overflow-wrap:normal] max-sm:flex-wrap max-sm:[&>span]:[flex:1_0_min-content] max-sm:[&>span:first-child]:flex-none max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:text-xs" : undefined}
       aria-label={copy.tabLabel}

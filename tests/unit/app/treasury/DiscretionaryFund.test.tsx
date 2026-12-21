@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TreasuryDashboard } from "@/app/treasury/TreasuryPageClient";
 import { createTreasuryMockFeed } from "@/lib/clients/treasury/mock";
 import { firstPayment, reviewFund } from "@/lib/clients/treasury/fund/mock";
-import { decision, expenseTotals, fundDollars, summarizeFund } from "@/lib/clients/treasury/fund/model";
+import { decision, expenseTotals, fundDollars, spendingByTeam, summarizeFund } from "@/lib/clients/treasury/fund/model";
 
 function show(live = false) {
   const feed = createTreasuryMockFeed();
@@ -35,6 +35,28 @@ describe("discretionary fund", () => {
     expect(summarizeFund({ ...reviewFund, convertedUsdc: null }).held).toBeNull();
   });
 
+  it("breaks down each authorization separately and clears a team without changing the budget", async () => {
+    const { current, history } = summarizeFund(reviewFund);
+    const totals = spendingByTeam([...current, ...history]);
+    expect(fundDollars(totals.get("Global")!.current)).toBe("$10,000");
+    expect(fundDollars(totals.get("Global")!.previous)).toBe("$239,050");
+    expect(fundDollars(totals.get("DAO-ops")!.committed)).toBe("$25,000");
+    expect(totals.get("yAudit")!.current).toBe(0n);
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("tab", { name: "Discretionary fund" }));
+    await user.click(screen.getByRole("button", { name: "Spending by attribution" }));
+    const filter = screen.getByRole("button", { name: "Filter expenses by DAO-ops" });
+    await user.click(filter);
+    expect(filter).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Attribution")).toHaveValue("DAO-ops");
+    expect(screen.queryByRole("table", { name: "Distributor activity" })).toBeNull();
+    expect(screen.getByText("$240,000")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(filter).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("table", { name: "Distributor activity" })).toBeVisible();
+  });
+
   it("accounts for partial payments and refunds at their own reported costs without reopening usage", () => {
     const approval = reviewFund.approvals[0];
     const { current: [row], paid } = summarizeFund({ ...reviewFund, approvals: [{
@@ -48,6 +70,7 @@ describe("discretionary fund", () => {
     expect(row.status).toBe("partial");
     expect(row.source === "distributor" && row.unclaimed).toBe(approval.used);
     expect(fundDollars(paid)).toBe("$9,998.01");
+    expect(spendingByTeam([row]).get("Vaults")?.current).toBe(paid);
     expect(() => summarizeFund({ ...reviewFund, approvals: [{ ...approval, movements: [] }] })).toThrow("Incomplete");
   });
 

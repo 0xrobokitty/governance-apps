@@ -142,6 +142,8 @@ In mock mode the tab uses a fixed replay, including illustrative standalone vote
 
 [Executed proposal 1](https://dao.yearn.fi/proposals/1?chain=1&voting=0x543e8871562a8c53e8b6a26835aeecb3a5a13070) separates the September 30 reconciliation from the new $250,000 authorization. Preserve the earlier 14 payments and two commitments as reported. The new budget subtracts emitted USD costs less refunds at 18 decimals. Only recorded claims consume approval usage. No additional accountant total is added. Direct USDC and yvUSDC-1 converted to USDC measure assets at the distributor, without promising withdrawal capacity. Review subsequent renewals, cross-allocation settlements and new custody assets explicitly before changing these accounting boundaries.
 
+Open `/treasury?tab=fund` to share the fund view. The Portfolio tab remains the default when the feature is disabled. Browser navigation restores the tab. Expand **Spending by attribution** to compare current net payments, earlier payments and earlier commitments for each team. Select a team to filter the records across both allocations. The breakdown and budget remain unfiltered.
+
 ### Rollout and review
 
 1. Publish the separate producer output and validate the ordinary staging URL first. Set the Worker runtime value `DISCRETIONARY_FUND_DATA_URL` to `https://data.dao-ops.com/staging/discretionary-fund.json` on preprod. After acceptance use `https://data.dao-ops.com/prod/discretionary-fund.json` for production. The existing `TREASURY_DATA_URL` remains unchanged.

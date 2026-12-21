@@ -96,6 +96,21 @@ export function expenseTotals(rows: Expense[]) {
   }), { paid: 0n, committed: 0n });
 }
 
+/** Keep the proposal's historical commitments separate from both periods' payments. */
+export function spendingByTeam(expenses: Expense[]) {
+  const groups = new Map<string, { current: bigint; previous: bigint; committed: bigint }>();
+  for (const row of expenses) {
+    const totals = groups.get(row.team) ?? { current: 0n, previous: 0n, committed: 0n };
+    if (row.source === "distributor") totals.current += row.paid;
+    else {
+      totals.previous += row.paid;
+      totals.committed += row.committed;
+    }
+    groups.set(row.team, totals);
+  }
+  return groups;
+}
+
 export function summarizeFund(snapshot: FundSnapshot) {
   const current = snapshot.approvals.map((a) => currentExpense(a, snapshot.period));
   const history = reconciliation.map(historicalExpense);

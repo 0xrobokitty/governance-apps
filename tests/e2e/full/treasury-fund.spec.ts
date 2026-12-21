@@ -32,3 +32,24 @@ test("discretionary fund traces a payment and filters the earlier allocation", {
   await page.getByRole("tab", { name: "Portfolio" }).click();
   await expect(page.getByTestId("treasury-portfolio-value")).toBeVisible();
 });
+
+test("fund links survive reload and browser navigation while preserving other parameters", { tag: "@enabled-apps" }, async ({ page }) => {
+  await page.goto("/treasury?tab=fund&ref=review#expenses");
+  const fund = page.getByRole("tabpanel", { name: "Discretionary fund" });
+  await expect(fund).toContainText("$240,000");
+  await page.getByRole("tab", { name: "Portfolio", exact: true }).click();
+  await expect(page).toHaveURL(/treasury\?ref=review#expenses$/);
+  await page.goBack();
+  await expect(fund).toBeVisible();
+  await page.reload();
+  await expect(fund).toContainText("$240,000");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await fund.getByRole("button", { name: "Spending by attribution" }).click();
+  await expect(fund).toContainText("$239,050");
+  await fund.getByRole("button", { name: "Filter expenses by DAO-ops" }).click();
+  await expect(fund.getByLabel("Attribution", { exact: true })).toHaveValue("DAO-ops");
+  await expect(fund.getByRole("table", { name: "Distributor activity" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await fund.getByRole("button", { name: "Clear filters" }).click();
+  await expect(fund.getByRole("table", { name: "Distributor activity" })).toBeVisible();
+});

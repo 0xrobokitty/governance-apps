@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { UtcTime } from "@/components/ui/UtcTime";
 import { formatTreasuryAmount, isTreasuryStale, treasuryAddressHref } from "@/lib/clients/treasury/display";
 import {
-  allocation, decision, distributor, globalCost, expenseTotals, fundDollars, summarizeFund, tokenAmount, usdcBalance,
+  allocation, decision, distributor, globalCost, expenseTotals, fundDollars, spendingByTeam, summarizeFund, tokenAmount, usdcBalance,
   type Expense, type FundSnapshot,
 } from "@/lib/clients/treasury/fund/model";
 import { otherSignals, reviewFund } from "@/lib/clients/treasury/fund/mock";
@@ -58,7 +58,7 @@ function FundSummary({ data, snapshot }: { data: FundSnapshot; snapshot: ReturnT
       <div className="border-t border-border pt-3">
         <div className="flex flex-wrap items-center gap-x-4">
           <p className={secondary + " mr-auto leading-5"}>{copy.budgetNote}</p>
-          <span className={secondary}><UtcTime timestamp={data.timestamp} /></span>
+          <span className={secondary}>{copy.balancesAt} <UtcTime timestamp={data.timestamp} /></span>
           <Reference href={"https://etherscan.io/block/" + data.blockNumber}>{treasuryCopy.block} {data.blockNumber.toLocaleString("en-US")}</Reference>
         </div>
         <details className={disclosure}>
@@ -86,6 +86,46 @@ function FundSummary({ data, snapshot }: { data: FundSnapshot; snapshot: ReturnT
         </details>
       </div>
     </Card>
+  );
+}
+
+function AttributionBreakdown({ totals, selected, onSelect }: {
+  totals: ReturnType<typeof spendingByTeam>;
+  selected: string;
+  onSelect: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" className={treasurySummaryClass} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Chevron open={open} />{copy.breakdown}
+      </button>
+      {open ? (
+        <div className="divide-y divide-border rounded-lg border border-border bg-surface px-3 text-xs">
+          {Array.from(totals, ([name, values]) => (
+            <div key={name} className="grid items-center gap-x-4 pb-3 sm:grid-cols-4 sm:py-2">
+              <button type="button" className={treasuryLinkClass + " text-left font-bold aria-pressed:text-primary"}
+                aria-pressed={selected === name} aria-label={copy.filterBy + " " + name}
+                onClick={() => onSelect(selected === name ? "" : name)}>
+                <span className="min-w-0">{name}</span><span aria-hidden>→</span>
+              </button>
+              <dl className="grid gap-1 sm:col-span-3 sm:grid-cols-3">
+                {([
+                  [copy.currentPaid, values.current],
+                  [copy.earlierPaid, values.previous],
+                  [copy.earlierCommitted, values.committed],
+                ] as const).map(([label, amount]) => (
+                  <div key={label} className="flex flex-wrap justify-between gap-x-2 sm:block sm:text-right">
+                    <dt className={secondary}>{label}</dt>
+                    <dd className={numeric + " font-bold sm:mt-1"}>{fundDollars(amount)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -202,31 +242,38 @@ function Expenses({ rows, title, earlier = false }: { rows: Expense[]; title: st
 export function DiscretionaryFund({ data = reviewFund, preview = true }: { data?: never; preview?: true } | { data: FundSnapshot; preview: false }) {
   const snapshot = summarizeFund(data);
   const allExpenses = [...snapshot.current, ...snapshot.history];
-  const teams = [...new Set(allExpenses.map((row) => row.team))];
+  const totals = spendingByTeam(allExpenses);
+  const teams = [...totals.keys()];
   const statuses = [...new Set(allExpenses.map((row) => row.status))];
   const [team, setTeam] = useState("");
   const [status, setStatus] = useState("");
-  const matches = (row: Expense) => (!team || row.team === team) && (!status || row.status === status);
+  const selectedTeam = totals.has(team) ? team : "";
+  const selectedStatus = statuses.find((value) => value === status) ?? "";
+  const matches = (row: Expense) => (!selectedTeam || row.team === selectedTeam) && (!selectedStatus || row.status === selectedStatus);
   const current = snapshot.current.filter(matches), history = snapshot.history.filter(matches);
   return (
     <section role="tabpanel" id="treasury-panel-fund" aria-labelledby="treasury-tab-fund" className="min-w-0 space-y-5">
       <FundSummary data={data} snapshot={snapshot} />
+      <AttributionBreakdown totals={totals} selected={selectedTeam} onSelect={(name) => { setTeam(name); setStatus(""); }} />
       {snapshot.current.length === 0 ? <p className={secondary}>{copy.noActivity}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">{copy.records}</h2>
         <div className="flex min-w-0 flex-wrap gap-2">
-          <select className={treasuryControlClass} aria-label={copy.filter} value={team} onChange={(event) => setTeam(event.target.value)}>
+          {selectedTeam || selectedStatus ? (
+            <Button size="sm" variant="ghost" onClick={() => { setTeam(""); setStatus(""); }}>{copy.clear}</Button>
+          ) : null}
+          <select className={treasuryControlClass} aria-label={copy.filter} value={selectedTeam} onChange={(event) => setTeam(event.target.value)}>
             <option value="">{copy.all}</option>
             {teams.map((name) => <option key={name}>{name}</option>)}
           </select>
-          <select className={treasuryControlClass} aria-label={copy.status} value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select className={treasuryControlClass} aria-label={copy.status} value={selectedStatus} onChange={(event) => setStatus(event.target.value)}>
             <option value="">{copy.allStatuses}</option>
             {statuses.map((id) => <option key={id} value={id}>{copy.labels[id]}</option>)}
           </select>
         </div>
       </div>
       {current.length ? <Expenses rows={current} title={copy.current} /> : null}
-      {preview && !team && !status ? (
+      {preview && !selectedTeam && !selectedStatus ? (
         <details className={disclosure}>
           <summary className={treasurySummaryClass}><span aria-hidden className="group-open:rotate-90">›</span>{copy.signals} · {otherSignals.length}</summary>
           <p className={secondary}>{copy.signalNote}</p>
@@ -235,10 +282,7 @@ export function DiscretionaryFund({ data = reviewFund, preview = true }: { data?
       ) : null}
       {history.length ? <Expenses rows={history} title={copy.history} earlier /> : null}
       {!current.length && !history.length ? (
-        <div className="space-y-2">
-          <p role="status" className={secondary}>{copy.empty}</p>
-          <Button size="sm" variant="secondary" onClick={() => { setTeam(""); setStatus(""); }}>{copy.clear}</Button>
-        </div>
+        <p role="status" className={secondary}>{copy.empty}</p>
       ) : null}
     </section>
   );
@@ -273,7 +317,7 @@ export function LiveDiscretionaryFund({ now }: { now: number }) {
     <>
       <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
         <span role="status">{query.isError ? treasuryCopy.failedRefreshTitle + " · " + treasuryCopy.failedRefreshBody
-          : stale ? treasuryCopy.staleTitle + " · " + treasuryCopy.staleBody : <UtcTime timestamp={query.data.generatedAt} />}</span>
+          : stale ? treasuryCopy.staleTitle + " · " + treasuryCopy.staleBody : <>{copy.updated} <UtcTime timestamp={query.data.generatedAt} /></>}</span>
         {refresh}
       </div>
       <DiscretionaryFund data={fundSnapshot(query.data, directory.data?.feed.teams)} preview={false} />
