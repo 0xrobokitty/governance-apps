@@ -1,6 +1,6 @@
 import { parseUnits, type Address, type Hex } from "viem";
 import { formatTokenAmount, formatUsd } from "@/lib/format";
-import { reconciliation } from "./history";
+import { manualPayments, reconciliation, type FundRound, type ManualPayment } from "./history";
 
 export const distributor = "0x7637734ff8E9c84bDe59177FD061a125E3B72F19";
 export const globalCost = "0x0000000000000000000000000000000000000001";
@@ -42,6 +42,7 @@ export type FundSnapshot = {
 
 export type HistoricalExpense = (typeof reconciliation)[number];
 export type Expense = {
+  round: FundRound;
   id: string;
   title: string | null;
   team: string;
@@ -50,7 +51,7 @@ export type Expense = {
   paid: bigint;
   committed: bigint;
 } & (
-  | { source: "history"; record: HistoricalExpense }
+  | { source: "manual"; record: HistoricalExpense | ManualPayment }
   | { source: "distributor"; record: Approval; returned: bigint; unclaimed: bigint }
 );
 
@@ -72,7 +73,7 @@ function currentExpense(record: Approval, period: number): Expense {
     : unclaimed > 0n ? (claimed > 0n ? "partial" : "committed")
     : returned >= cost && returned > 0n ? "returned" : "paid";
   return {
-    id: "approval-" + record.index, source: "distributor", record,
+    id: "approval-" + record.index, round: "renewal", source: "distributor", record,
     title: record.title ?? null,
     team: record.team === globalCost ? "Global" : record.teamName ?? record.team,
     timestamp: record.timestamp, status, paid: cost - returned, returned, unclaimed,
@@ -80,13 +81,17 @@ function currentExpense(record: Approval, period: number): Expense {
   };
 }
 
-function historicalExpense(record: HistoricalExpense): Expense {
+function manualExpense(record: HistoricalExpense | ManualPayment): Expense {
   const dollars = parseUnits(record.amount, 18);
+  const reported = "index" in record;
+  const status = reported ? record.status : "paid";
   return {
-    id: "history-" + record.index, source: "history", record,
-    title: record.title, team: record.team, timestamp: record.timestamp, status: record.status,
-    paid: record.status === "paid" ? dollars : 0n,
-    committed: record.status === "committed" ? dollars : 0n,
+    id: reported ? "history-" + record.index : "manual-" + record.tx.toLowerCase() + "-" + record.logIndex,
+    round: reported ? "original" : record.round,
+    source: "manual", record,
+    title: record.title, team: record.team, timestamp: record.timestamp, status,
+    paid: status === "paid" ? dollars : 0n,
+    committed: status === "committed" ? dollars : 0n,
   };
 }
 
@@ -101,7 +106,7 @@ export function spendingByTeam(expenses: Expense[]) {
   const groups = new Map<string, { current: bigint; previous: bigint; committed: bigint }>();
   for (const row of expenses) {
     const totals = groups.get(row.team) ?? { current: 0n, previous: 0n, committed: 0n };
-    if (row.source === "distributor") totals.current += row.paid;
+    if (row.round === "renewal") totals.current += row.paid;
     else {
       totals.previous += row.paid;
       totals.committed += row.committed;
@@ -111,16 +116,23 @@ export function spendingByTeam(expenses: Expense[]) {
   return groups;
 }
 
-export function summarizeFund(snapshot: FundSnapshot) {
-  const current = snapshot.approvals.map((a) => currentExpense(a, snapshot.period));
-  const history = reconciliation.map(historicalExpense);
+export function summarizeFund(snapshot: FundSnapshot, payments = manualPayments) {
+  const rows = [
+    ...snapshot.approvals.map((a) => currentExpense(a, snapshot.period)),
+    ...payments.map(manualExpense),
+    ...reconciliation.map(manualExpense),
+  ];
+  if (new Set(rows.map((row) => row.id)).size !== rows.length) throw new Error("Duplicate discretionary expense");
+  const current = rows.filter((row) => row.round === "renewal");
+  const history = rows.filter((row) => row.round === "original");
   const newestFirst = (a: Expense, b: Expense) => (b.timestamp ?? 0) - (a.timestamp ?? 0);
   const { paid } = expenseTotals(current);
+  const remaining = allocation - paid;
   return {
     current: current.sort(newestFirst), history: history.sort(newestFirst),
     held: snapshot.convertedUsdc === null ? null : snapshot.convertedUsdc + snapshot.idleUsdc,
-    paid, remaining: allocation - paid,
-    percentPaid: Number((paid * 10_000n) / allocation) / 100,
+    paid, remaining,
+    percentRemaining: Math.min(100, Math.max(0, Number((remaining * 10_000n) / allocation) / 100)),
   };
 }
 

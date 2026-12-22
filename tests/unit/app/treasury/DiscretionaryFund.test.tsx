@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TreasuryDashboard } from "@/app/treasury/TreasuryPageClient";
 import { createTreasuryMockFeed } from "@/lib/clients/treasury/mock";
+import type { ManualPayment } from "@/lib/clients/treasury/fund/history";
 import { firstPayment, reviewFund } from "@/lib/clients/treasury/fund/mock";
 import { decision, expenseTotals, fundDollars, spendingByTeam, summarizeFund } from "@/lib/clients/treasury/fund/model";
 
@@ -35,6 +36,28 @@ describe("discretionary fund", () => {
     expect(summarizeFund({ ...reviewFund, convertedUsdc: null }).held).toBeNull();
   });
 
+  it("charges manual payments to their approval round, independently of method and contract period", () => {
+    const payment: ManualPayment = {
+      round: "renewal", amount: "2500", team: "DAO-ops", category: "Audit", title: "Test audit",
+      timestamp: reviewFund.timestamp, tx: "0xaaaa", logIndex: 1,
+    };
+    const { current, history, remaining, percentRemaining } = summarizeFund(
+      { ...reviewFund, period: reviewFund.period + 1 },
+      [payment, { ...payment, round: "original", amount: "10.25", logIndex: 2 }],
+    );
+    expect(current.map((row) => row.source).sort()).toEqual(["distributor", "manual"]);
+    expect(fundDollars(remaining)).toBe("$237,500");
+    expect(percentRemaining).toBe(95);
+    expect(fundDollars(expenseTotals(history).paid)).toBe("$413,206.78");
+    const team = spendingByTeam([...current, ...history]).get("DAO-ops")!;
+    expect(fundDollars(team.current)).toBe("$2,500");
+    expect(fundDollars(team.previous)).toBe("$174,156.78");
+    expect(fundDollars(team.committed)).toBe("$25,000");
+    expect(() => summarizeFund(reviewFund, [payment, payment])).toThrow("Duplicate");
+    expect(summarizeFund(reviewFund, [{ ...payment, amount: "240000" }]).percentRemaining).toBe(0);
+    expect(summarizeFund({ ...reviewFund, approvals: [] }).percentRemaining).toBe(100);
+  });
+
   it("breaks down each authorization separately and clears a team without changing the budget", async () => {
     const { current, history } = summarizeFund(reviewFund);
     const totals = spendingByTeam([...current, ...history]);
@@ -45,16 +68,16 @@ describe("discretionary fund", () => {
     const user = userEvent.setup();
     show();
     await user.click(screen.getByRole("tab", { name: "Discretionary fund" }));
-    await user.click(screen.getByRole("button", { name: "Spending by attribution" }));
+    expect(screen.getByRole("table", { name: "Spending by attribution" })).toBeVisible();
     const filter = screen.getByRole("button", { name: "Filter expenses by DAO-ops" });
     await user.click(filter);
     expect(filter).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Attribution")).toHaveValue("DAO-ops");
-    expect(screen.queryByRole("table", { name: "Distributor activity" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Current round" })).toBeNull();
     expect(screen.getByText("$240,000")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(filter).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("table", { name: "Distributor activity" })).toBeVisible();
+    expect(screen.getByRole("table", { name: "Current round" })).toBeVisible();
   });
 
   it("accounts for partial payments and refunds at their own reported costs without reopening usage", () => {
@@ -88,16 +111,19 @@ describe("discretionary fund", () => {
     await user.click(screen.getByRole("tab", { name: "Discretionary fund" }));
     expect(screen.queryByText("Portfolio value")).toBeNull();
     expect(screen.queryByText("Exclude YFI")).toBeNull();
-    expect(screen.getByText("140,665.52")).toBeVisible();
+    const bar = screen.getByRole("progressbar", { name: "Unspent budget" });
+    expect(bar).toHaveAttribute("aria-valuenow", "96");
+    expect(bar.firstElementChild).toHaveStyle({ width: "96%" });
+    expect(screen.getByText("140,665.52 USDC")).toBeVisible();
     await user.click(screen.getByRole("button", { name: /trace-interop/ }));
     expect(screen.getByText("Budget period #4")).toBeVisible();
     expect(screen.getByText(/yChad approval/)).toHaveAttribute("href", "https://etherscan.io/tx/" + firstPayment);
     expect(screen.getByRole("link", { name: /YBC vote/ })).toHaveAttribute("href", expect.stringContaining("ybc.styfi.eth"));
     await user.selectOptions(screen.getByLabelText("Attribution"), "DAO-ops");
-    expect(screen.getByText("$174,146.53")).toBeVisible();
+    expect(screen.getByText("$174,146.53", { selector: "strong" })).toBeVisible();
     expect(screen.getByText("$240,000")).toBeVisible();
     await user.selectOptions(screen.getByLabelText("Status"), "committed");
-    const table = within(screen.getByRole("table", { name: "Earlier expenses" }));
+    const table = within(screen.getByRole("table", { name: "Previous round" }));
     await user.click(table.getByRole("button", { name: /Proposal & Vote boost/ }));
     expect(table.getByText(/Reconciliation/)).toHaveAttribute("href", decision);
     expect(table.queryByText("Payment transaction")).toBeNull();

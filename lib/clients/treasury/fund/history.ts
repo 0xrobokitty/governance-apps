@@ -18,3 +18,19 @@ export const reconciliation = [
   { index: 15, title: "Donations to projects on Giveth", category: "Donation", team: "Global", amount: "4000.00", status: "paid", timestamp: 1778618315, tx: "0x30d61dd142a1e7bd606c48ee8e824973e8ca7fecf178dfc91717d0bcb8e24f07" },
   { index: 16, title: "yBold Lender Borrower Audit", category: "Audit", team: "yAudit", amount: "25000.00", status: "committed", timestamp: null, tx: null },
 ] as const;
+
+// Rounds follow DAO authorizations, independent of transfers to the distributor.
+export type FundRound = "original" | "renewal";
+export type ManualPayment = {
+  round: FundRound;
+  title: string;
+  category: string;
+  team: string;
+  amount: string; // USD decimal, as reported
+  timestamp: number;
+  tx: `0x${string}`;
+  logIndex: number;
+};
+
+// Only include confirmed payments outside the distributor and the reconciliation above.
+export const manualPayments: readonly ManualPayment[] = [];

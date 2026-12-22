@@ -12,7 +12,7 @@ import type { TreasuryFeed } from "@/lib/schemas/treasury-feed";
 import type { TreasuryTab } from "@/lib/clients/treasury/types";
 import { TreasuryAccountHoldings } from "./components/TreasuryHoldings";
 import { TreasuryAllocations, TreasuryHistory } from "./components/TreasuryAllocations";
-import { UsdValue, treasuryControlClass, treasuryLinkClass, treasurySummaryClass } from "./components/TreasuryPrimitives";
+import { UsdValue, TreasurySelect, treasuryLinkClass, treasurySummaryClass } from "./components/TreasuryPrimitives";
 import { isDiscretionaryFundEnabled } from "@/lib/runtime/features";
 import { DiscretionaryFund, LiveDiscretionaryFund } from "./components/DiscretionaryFund";
 import { fundCopy, treasuryCopy as copy } from "./messages";
@@ -135,18 +135,18 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
               {tab === "portfolio" ? (
                 <label className="min-w-0">
                   <span className="sr-only">{copy.accountFilter}</span>
-                  <select className={treasuryControlClass} value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+                  <TreasurySelect value={accountId} onChange={(event) => setAccountId(event.target.value)}>
                     <option value="">{copy.allAccounts}</option>
                     {allGroups.map((group) => <option key={group.id} value={group.id}>{accountLabel(group)}</option>)}
-                  </select>
+                  </TreasurySelect>
                 </label>
               ) : null}
               <label className="min-w-0">
                 <span className="sr-only">{copy.teamFilter}</span>
-                <select className={treasuryControlClass} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
+                <TreasurySelect value={teamId} onChange={(event) => setTeamId(event.target.value)}>
                   <option value="">{copy.allTeams}</option>
                   {feed.teams.map((team) => <option key={team.id} value={team.id}>{team.label}</option>)}
-                </select>
+                </TreasurySelect>
               </label>
             </div>
 

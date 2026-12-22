@@ -1,12 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
+import { IconChevron } from "@/components/icons/IconChevron";
 import { formatTreasuryUsd } from "@/lib/clients/treasury/display";
 import { treasuryAssetIconSource } from "@/lib/clients/treasury/asset-icons";
 import type { TreasuryAsset } from "@/lib/schemas/treasury-feed";
 import { treasuryCopy as copy } from "../messages";
 
-export const treasuryControlClass = "h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary";
+export function TreasurySelect({ children, ...props }: ComponentProps<"select">) {
+  return (
+    <span className="relative block min-w-0 max-w-full">
+      <select {...props}
+        className="h-10 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-border bg-surface pl-3 pr-9 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary">
+        {children}
+      </select>
+      <IconChevron aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
+    </span>
+  );
+}
+
 export const treasuryLinkClass = "inline-flex min-h-10 min-w-10 items-center gap-1 rounded-md text-xs text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary";
 export const treasurySummaryClass = "flex min-h-10 cursor-pointer items-center gap-2 rounded-md text-xs font-medium text-text-secondary transition-[color] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary motion-reduce:transition-none";
 
