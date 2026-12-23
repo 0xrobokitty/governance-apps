@@ -39,6 +39,7 @@ Verify the Cloudflare account, existing deployment, one-minute schedule, flags,
 intentional production overrides. If the account or Worker is wrong, stop.
 
 ```fish
+npm ci
 set cfg wrangler.alerts.jsonc
 npx wrangler whoami
 npx wrangler deployments status --config $cfg
@@ -270,7 +271,10 @@ confirmed head, caught-up state, last run and success times, last error code,
 and Telegram backoff expiry. A saved run error makes `caughtUp` false. Failures
 after fetching the chain head retain that head without advancing the cursor.
 
-The status response flags missing or older-than-five-minute runs as stale. A disabled or stale stream cannot report caught up. A failed dispatch rejects the scheduled task after all enabled streams settle. A frozen confirmed head at the cursor for more than five minutes also reports a failure. No external monitor is installed. During replay and the
+A missing run or one older than five minutes is stale. A disabled or stale stream
+cannot report caught up. A failed dispatch rejects the scheduled task after all
+enabled streams settle. A frozen confirmed head at the cursor for more than five
+minutes also reports a failure. No external monitor is installed. During replay and the
 first production week, check status and structured logs manually. A scanner,
 context, rendering, cursor-hash, RPC, or Telegram failure leaves the domain at
 its saved cursor for retry. Unknown monitored data is never silently skipped.

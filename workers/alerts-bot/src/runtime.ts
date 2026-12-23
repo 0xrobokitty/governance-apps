@@ -903,14 +903,13 @@ export class AlertState implements DurableObject {
         ? stored.headChangedAt ?? currentTime : currentTime;
       stored = withRunMetadata(stored, { lastObservedHead: confirmedHead, headChangedAt });
       if (stored.cursorHash !== null) {
+        // A lagging provider may not even have the saved block yet.
+        if (confirmedHead < stored.cursorBlock) throw new AlertRunError("rpc_head_behind_cursor");
         stage = "cursor_validation";
         const cursor = await rpc.getBlockByNumber(stored.cursorBlock);
         if (cursor.number !== stored.cursorBlock || cursor.hash !== stored.cursorHash) {
           throw new AlertRunError("cursor_reorg_detected");
         }
-      }
-      if (stored.cursorHash !== null && confirmedHead < stored.cursorBlock) {
-        throw new AlertRunError("rpc_head_behind_cursor");
       }
       if (confirmedHead === stored.cursorBlock && currentTime - headChangedAt > STALE_RUN_SECONDS) {
         stage = "head";

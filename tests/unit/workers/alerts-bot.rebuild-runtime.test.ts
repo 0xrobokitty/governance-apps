@@ -257,6 +257,34 @@ describe("minimal durable runtime", () => {
     });
   });
 
+  it("can switch when a lagging provider does not have the saved block yet", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { state, storage } = durableState();
+    const cursor = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
+    const fallback = "https://backup.invalid";
+    const env = baseEnv({ ALERTS_STYFI_ENABLED: "true", RPC_FALLBACK_URL: fallback });
+    const run = () => new AlertState(state, env).fetch(
+      new Request("https://alerts.internal/run?domain=styfi", { method: "POST" }),
+    );
+    vi.stubGlobal("fetch", rpcFetch({ latest: cursor + 6 }));
+    await run();
+    const lagging = vi.fn(async () => Response.json({
+      jsonrpc: "2.0", id: 1, result: `0x${(cursor - 10).toString(16)}`,
+    }));
+    const backup = rpcFetch({ latest: cursor + 11 });
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit) =>
+      String(input) === fallback ? backup(input, init) : lagging());
+    expect((await run()).status).toBe(500);
+    expect(storage.values.get("state:v1")).toMatchObject({
+      lastErrorCode: "rpc_head_behind_cursor", cursorBlock: cursor, rpcFallbackUntil: expect.any(Number),
+    });
+    expect((await run()).status).toBe(200);
+    expect(lagging).toHaveBeenCalledTimes(1);
+    expect(storage.values.get("state:v1")).toMatchObject({
+      rpcSource: "fallback", cursorBlock: cursor + 5, lastErrorCode: null,
+    });
+  });
+
   it.each(["healthy", "mismatch", "unconfigured", "insecure", "protocol"])(
     "recovers only at a verified cursor on the next run (%s)", async mode => {
       vi.useFakeTimers();
