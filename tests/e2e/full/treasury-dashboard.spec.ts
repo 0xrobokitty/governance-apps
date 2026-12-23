@@ -93,6 +93,10 @@ test("treasury stays readable on mobile with enlarged text and dark theme", asyn
   await expect(page.getByText("Not yet funded.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("treasury-mobile-dark-loans.png"), fullPage: true });
+  // Chromium can report a zero-sized rectangle for a link inside closed details.
+  // Expose the historical references so their touch targets are measured too.
+  await page.locator("main summary").filter({ hasText: "Closed positions" }).click();
+  await expect(page.getByText("Written off", { exact: true })).toBeVisible();
   for (const selector of ['button[role="tab"]', 'select', 'main summary', 'main a', 'main tbody button']) {
     const targets = page.locator(selector);
     for (let i = 0; i < await targets.count(); i++) {
