@@ -1,5 +1,7 @@
 # yETH Recovery & Auctions bot
 
+For a production delivery gap, use the [six-stream recovery procedure](../../alerts-bot.md#recover-an-existing-six-stream-deployment). Preserve the existing cursor and delivery receipts.
+
 Implemented 6 November 2026. Deployment is pending.
 
 This upgrade uses the existing yETH channel and bot. It changes future messages only.

@@ -62,6 +62,7 @@ import {
 } from "./domains/ybc/scanner";
 import {
   createRpcClient,
+  isRpcUnavailable,
   RpcRequestError,
   type RpcBlock,
   type RpcClient,
@@ -89,6 +90,8 @@ const YETH_ERROR_PATTERN = /^yeth_[a-z_]{1,100}$/;
 const STATE_KEY = "state:v1";
 const RECEIPT_PREFIX = "sent:";
 const TELEGRAM_SPACING_MS = 1_100;
+const STALE_RUN_SECONDS = 5 * 60;
+const RPC_FALLBACK_SECONDS = 10 * 60;
 const ZERO_FLOW = Object.freeze({ recoveryNetFlowEth: 0n, yieldNetFlowEth: 0n });
 
 interface StoredDomainState {
@@ -97,9 +100,13 @@ interface StoredDomainState {
   readonly cursorBlock: number;
   readonly cursorHash: string | null;
   readonly lastObservedHead: number | null;
+  readonly headChangedAt?: number;
   readonly lastRunAt: number | null;
   readonly lastSuccessAt: number | null;
   readonly lastErrorCode: string | null;
+  readonly lastFailure?: ReturnType<typeof failureStatus> | null;
+  readonly rpcSource?: "primary" | "fallback";
+  readonly rpcFallbackUntil?: number | null;
   readonly telegramRetryAfterUntil: number | null;
   readonly yethState: StoredYethState | null;
   readonly yethMetrics: StoredYethRepaymentMetrics | null;
@@ -233,6 +240,22 @@ function safeFailureDiagnostic(error: unknown) {
     failureKind: "unexpected",
     exceptionName: safeExceptionName(error),
   };
+}
+
+// Store only the operational fields needed to distinguish a broken schedule,
+// provider outage and rejected send. Keep scanner evidence in the logs.
+function failureStatus(stage: AlertRunStage, error: unknown) {
+  if (error instanceof RpcRequestError || error instanceof TelegramSendError) {
+    return { stage, ...safeFailureDiagnostic(error) };
+  }
+  return { stage, failureKind: safeFailureDiagnostic(error).failureKind };
+}
+
+function fallbackEndpoint(env: AlertsEnv): string | null {
+  const value = env.RPC_FALLBACK_URL?.trim();
+  if (!value || value === env.RPC_URL?.trim()) return null;
+  const url = URL.parse(value);
+  return url?.protocol === "https:" && !url.username && !url.password && !url.hash ? value : null;
 }
 
 function nowSeconds(): number {
@@ -784,14 +807,21 @@ export class AlertState implements DurableObject {
         { status: 500 },
       );
     }
+    const age = nowSeconds() - (stored.lastRunAt ?? 0);
+    const stale = !stored.lastRunAt || age < 0 || age > STALE_RUN_SECONDS;
     return Response.json({
       domain: domainId,
+      stale,
+      rpcSource: stored.rpcSource ?? null,
+      rpcFallbackUntil: stored.rpcFallbackUntil ?? null,
+      lastFailure: stored.lastFailure ?? null,
       cursorBlock: stored.cursorBlock,
       cursorHash: stored.cursorHash,
       lastObservedHead: stored.lastObservedHead,
+      headChangedAt: stored.headChangedAt ?? null,
       caughtUp:
-        stored.lastErrorCode === null &&
-        stored.lastObservedHead !== null && stored.cursorBlock >= stored.lastObservedHead,
+        !stale && stored.lastErrorCode === null &&
+        stored.cursorBlock === stored.lastObservedHead,
       lastRunAt: stored.lastRunAt,
       lastSuccessAt: stored.lastSuccessAt,
       lastErrorCode: stored.lastErrorCode,
@@ -808,6 +838,7 @@ export class AlertState implements DurableObject {
     stored: StoredDomainState,
     code: string,
     observedHead: number | null = stored.lastObservedHead,
+    lastFailure: StoredDomainState["lastFailure"] = null,
   ): Promise<void> {
     await this.state.storage.put(
       STATE_KEY,
@@ -815,6 +846,7 @@ export class AlertState implements DurableObject {
         lastObservedHead: observedHead,
         lastRunAt: nowSeconds(),
         lastErrorCode: code,
+        lastFailure,
       }),
     );
   }
@@ -853,17 +885,36 @@ export class AlertState implements DurableObject {
       ) {
         return Response.json({ domain: domainId, outcome: "telegram_backoff" }, { status: 202 });
       }
-      const rpc = createRpcClient(config.rpcUrl);
+      // Pin the entire run to one provider. Only an existing canonical cursor
+      // can anchor a change of provider. No retry inside a delivery attempt.
+      const fallback = fallbackEndpoint(this.env);
+      const useFallback = fallback !== null && stored.cursorHash !== null &&
+        (stored.rpcFallbackUntil ?? 0) > currentTime;
+      stored = {
+        ...stored,
+        rpcSource: useFallback ? "fallback" : "primary",
+        rpcFallbackUntil: useFallback ? stored.rpcFallbackUntil : null,
+      };
+      const rpc = createRpcClient(useFallback ? fallback : config.rpcUrl);
       stage = "head";
       const latest = await rpc.getBlockNumber();
       const confirmedHead = Math.max(0, latest - config.confirmations);
-      stored = withRunMetadata(stored, { lastObservedHead: confirmedHead });
+      const headChangedAt = stored.lastObservedHead === confirmedHead
+        ? stored.headChangedAt ?? currentTime : currentTime;
+      stored = withRunMetadata(stored, { lastObservedHead: confirmedHead, headChangedAt });
       if (stored.cursorHash !== null) {
         stage = "cursor_validation";
         const cursor = await rpc.getBlockByNumber(stored.cursorBlock);
-        if (cursor.hash !== stored.cursorHash) {
+        if (cursor.number !== stored.cursorBlock || cursor.hash !== stored.cursorHash) {
           throw new AlertRunError("cursor_reorg_detected");
         }
+      }
+      if (stored.cursorHash !== null && confirmedHead < stored.cursorBlock) {
+        throw new AlertRunError("rpc_head_behind_cursor");
+      }
+      if (confirmedHead === stored.cursorBlock && currentTime - headChangedAt > STALE_RUN_SECONDS) {
+        stage = "head";
+        throw new AlertRunError("rpc_head_stalled");
       }
       if (domainId === "yeth") {
         if (stored.yethMessaging && !config.yethUpgradedMessages) {
@@ -890,6 +941,7 @@ export class AlertState implements DurableObject {
           lastObservedHead: confirmedHead,
           lastRunAt: currentTime,
           lastSuccessAt: currentTime,
+          lastFailure: null,
           lastErrorCode: null,
           telegramRetryAfterUntil: null,
         });
@@ -1006,6 +1058,7 @@ export class AlertState implements DurableObject {
           lastObservedHead: confirmedHead,
           lastRunAt: successTime,
           lastSuccessAt: successTime,
+          lastFailure: null,
           lastErrorCode: null,
           telegramRetryAfterUntil: null,
           yethState:
@@ -1050,6 +1103,7 @@ export class AlertState implements DurableObject {
           withRunMetadata(stored, {
             lastRunAt: nowSeconds(),
             lastErrorCode: "telegram_rate_limited",
+            lastFailure: { stage, failureKind: "telegram" },
             telegramRetryAfterUntil: retryAfterUntil,
           }),
         );
@@ -1061,7 +1115,14 @@ export class AlertState implements DurableObject {
       const diagnostic = safeFailureDiagnostic(error);
       let errorStateRecorded = true;
       try {
-        await this.recordError(stored, code);
+        if (stored.rpcSource === "primary" && stored.cursorHash !== null &&
+            (isRpcUnavailable(error) || code === "rpc_head_stalled" || code === "rpc_head_behind_cursor") &&
+            fallbackEndpoint(this.env)) {
+          stored = { ...stored, rpcFallbackUntil: nowSeconds() + RPC_FALLBACK_SECONDS };
+        } else if (stored.rpcSource === "fallback" && stage !== "telegram_send") {
+          stored = { ...stored, rpcFallbackUntil: null };
+        }
+        await this.recordError(stored, code, stored.lastObservedHead, failureStatus(stage, error));
       } catch {
         errorStateRecorded = false;
       }
@@ -1071,6 +1132,8 @@ export class AlertState implements DurableObject {
         code,
         stage,
         ...diagnostic,
+        rpcSource: stored.rpcSource ?? null,
+        rpcFallbackUntil: stored.rpcFallbackUntil ?? null,
         errorStateRecorded,
         cursorBlock: stored.cursorBlock,
         nextBlock: stored.cursorBlock + 1,

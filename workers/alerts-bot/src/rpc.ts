@@ -180,7 +180,7 @@ interface RawRpcTransactionReceipt {
   logs: RawRpcLog[];
 }
 
-export type RpcRequestErrorKind = "local" | "protocol" | "provider" | "http";
+export type RpcRequestErrorKind = "local" | "protocol" | "provider" | "http" | "network" | "timeout" | "archive";
 
 export class RpcRequestError extends Error {
   constructor(
@@ -196,6 +196,14 @@ export class RpcRequestError extends Error {
     super(message);
     this.name = "RpcRequestError";
   }
+}
+
+/** Only availability failures may switch providers on a later scheduled run. */
+export function isRpcUnavailable(error: unknown): boolean {
+  if (!(error instanceof RpcRequestError)) return false;
+  if (error.kind === "network" || error.kind === "timeout" || error.kind === "archive") return true;
+  if (error.kind !== "http" || error.httpStatus === undefined) return false;
+  return [401, 402, 403, 408, 429].includes(error.httpStatus) || error.httpStatus >= 500;
 }
 
 class EthereumRpcClient implements RpcClient {
@@ -491,7 +499,7 @@ class EthereumRpcClient implements RpcClient {
         redirect: "manual",
         credentials: "omit",
       },
-      createTimeoutError: () => new RpcRequestError("RPC request timed out", method),
+      createTimeoutError: () => new RpcRequestError("RPC request timed out", method, undefined, undefined, undefined, false, "timeout"),
       createPayloadTooLargeError: () => malformedResponse(method, "response_size"),
       payloadTooLargeCancelReason: "RPC response size limit",
       timeoutCancelReason: "RPC request deadline",
@@ -517,7 +525,7 @@ class EthereumRpcClient implements RpcClient {
       if (signal?.aborted) throw signal.reason;
       if (error instanceof RpcRequestError) throw error;
       // Provider URLs can contain credentials. Never retain fetch error text.
-      throw new RpcRequestError("RPC request failed", method);
+      throw new RpcRequestError("RPC request failed", method, undefined, undefined, undefined, false, "network");
     }
   }
 }
@@ -550,6 +558,10 @@ function extractResult<TResult>(
     ) {
       throw malformedResponse(method, "error_shape");
     }
+    // Provider error text is never persisted. Do not retry contract reverts,
+    // malformed replies or range limits through another endpoint.
+    const unavailableState = method === "eth_call" && error.code === -32000 &&
+      /^(?:state not available: historical state|missing trie node|historical state unavailable)\b/i.test(error.message);
     throw new RpcRequestError(
       `RPC error ${String(error.code)}`,
       method,
@@ -557,7 +569,7 @@ function extractResult<TResult>(
       error.code as number,
       undefined,
       isClosedRangeLimitMessage(error.message),
-      isProtocolRpcErrorCode(error.code as number) ? "protocol" : "provider",
+      isProtocolRpcErrorCode(error.code as number) ? "protocol" : unavailableState ? "archive" : "provider",
     );
   }
 

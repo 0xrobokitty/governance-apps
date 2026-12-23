@@ -219,6 +219,102 @@ describe("minimal durable runtime", () => {
     expect(await (await object.fetch(statusRequest())).json()).toMatchObject({ caughtUp: false });
   });
 
+  it("expires a stale success without touching the saved cursor or calling RPC", async () => {
+    vi.useFakeTimers();
+    const { state, storage } = durableState();
+    const cursor = ALERT_DOMAIN_GENESIS_BLOCKS.dao;
+    storage.values.set("state:v1", {
+      version: 1, domainId: "dao", cursorBlock: cursor, cursorHash: hashOf(cursor),
+      lastRunAt: Math.floor(Date.now() / 1000), lastObservedHead: cursor, lastErrorCode: null,
+    });
+    const object = new AlertState(state, baseEnv({ ALERTS_DAO_ENABLED: "true" }));
+    const status = async () => (await object.fetch(new Request("https://alerts.internal/status?domain=dao"))).json();
+    expect(await status()).toMatchObject({ stale: false, caughtUp: true });
+    vi.advanceTimersByTime(301_000);
+    expect(await status()).toMatchObject({ stale: true, caughtUp: false, cursorBlock: cursor });
+  });
+
+  it("detects a frozen confirmed head despite successful scheduled requests", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { state, storage } = durableState();
+    const cursor = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
+    vi.stubGlobal("fetch", rpcFetch({ latest: cursor + 6 }));
+    const object = new AlertState(state, baseEnv({
+      ALERTS_STYFI_ENABLED: "true", RPC_FALLBACK_URL: "https://backup.invalid",
+    }));
+    const run = () => object.fetch(new Request("https://alerts.internal/run?domain=styfi", { method: "POST" }));
+    expect((await run()).status).toBe(200);
+    vi.advanceTimersByTime(301_000);
+    expect((await run()).status).toBe(500);
+    expect(storage.values.get("state:v1")).toMatchObject({
+      lastErrorCode: "rpc_head_stalled", rpcFallbackUntil: expect.any(Number), cursorBlock: cursor,
+    });
+    vi.stubGlobal("fetch", rpcFetch({ latest: cursor + 5 }));
+    expect((await run()).status).toBe(500);
+    expect(storage.values.get("state:v1")).toMatchObject({
+      lastErrorCode: "rpc_head_behind_cursor", rpcFallbackUntil: null, cursorBlock: cursor,
+    });
+  });
+
+  it.each(["healthy", "mismatch", "unconfigured", "insecure", "protocol"])(
+    "recovers only at a verified cursor on the next run (%s)", async mode => {
+      vi.useFakeTimers();
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { state, storage } = durableState();
+      const cursor = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
+      const fallback = "https://backup.invalid/private";
+      const env = baseEnv({
+        ALERTS_STYFI_ENABLED: "true",
+        RPC_FALLBACK_URL: mode === "unconfigured" ? undefined : mode === "insecure" ? "http://backup.invalid" : fallback,
+      });
+      const run = () => new AlertState(state, env).fetch(
+        new Request("https://alerts.internal/run?domain=styfi", { method: "POST" }),
+      );
+      const status = async () => (await new AlertState(state, env).fetch(
+        new Request("https://alerts.internal/status?domain=styfi"),
+      )).json();
+      vi.stubGlobal("fetch", rpcFetch({ latest: cursor + 6 }));
+      expect((await run()).status).toBe(200);
+      storage.values.set("sent:prior", true);
+      const fetched: string[] = [];
+      const next = rpcFetch({ latest: cursor + 11, blockHash: n => hashOf(mode === "mismatch" ? n + 1 : n) });
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit) => {
+        fetched.push(String(input));
+        if (fetched.length === 1) return mode === "protocol" ? Response.json({}) : new Response("sensitive", { status: 429 });
+        return next(input, init);
+      });
+      expect((await run()).status).toBe(500);
+      expect(fetched).toEqual([env.RPC_URL]);
+      const failed = await status();
+      expect(failed).toMatchObject({
+        caughtUp: false, cursorBlock: cursor, rpcSource: "primary",
+        lastFailure: { stage: "head", failureKind: "rpc", httpStatus: mode === "protocol" ? null : 429 },
+      });
+      expect(JSON.stringify(failed)).not.toMatch(/sensitive|invalid|private/);
+      const response = await run();
+      const useBackup = mode === "healthy" || mode === "mismatch";
+      expect(new Set(fetched.slice(1))).toEqual(new Set([useBackup ? fallback : env.RPC_URL]));
+      expect(storage.values.get("sent:prior")).toBe(true);
+      if (mode === "mismatch") {
+        expect(response.status).toBe(500);
+        expect(await status()).toMatchObject({ cursorBlock: cursor, lastErrorCode: "cursor_reorg_detected", rpcFallbackUntil: null });
+        return;
+      }
+      expect(await status()).toMatchObject({
+        caughtUp: true, lastFailure: null, cursorBlock: cursor + 5, rpcSource: useBackup ? "fallback" : "primary",
+      });
+      vi.advanceTimersByTime(601_000);
+      const refreshed = rpcFetch({ latest: cursor + 21 });
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit) => {
+        fetched.push(String(input));
+        return refreshed(input, init);
+      });
+      expect((await run()).status).toBe(200);
+      expect(fetched.at(-1)).toBe(env.RPC_URL);
+    },
+  );
+
   it("advances an empty range without loading every block header", async () => {
     const { state, storage } = durableState();
     const genesis = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
@@ -486,7 +582,7 @@ describe("minimal durable runtime", () => {
       stage: "head",
       failureKind: "rpc",
       rpcMethod: "eth_blockNumber",
-      rpcKind: "local",
+      rpcKind: "network",
       errorStateRecorded: true,
     });
     expect(JSON.stringify(log)).not.toContain(secretMarker);
@@ -808,9 +904,9 @@ describe("worker routing and Telegram backoff", () => {
       await pending;
     };
 
-    await runScheduled();
+    await expect(runScheduled()).rejects.toThrow("alert_dispatch_failed");
     failingDomain = "ybc";
-    await runScheduled();
+    await expect(runScheduled()).rejects.toThrow("alert_dispatch_failed");
     failingDomain = null;
     await runScheduled();
 
@@ -827,6 +923,25 @@ describe("worker routing and Telegram backoff", () => {
       event: "alert_dispatch_failed",
       domain: "ybc",
     }));
+  });
+
+  it("signals an all-stream outage without exposing errors or treating a busy stream as a failure", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const stub = vi.fn().mockRejectedValue(new Error("sensitive endpoint"));
+    const env = baseEnv({
+      ALERTS_DAO_ENABLED: "true", ALERTS_YETH_ENABLED: "true",
+      ALERT_STATE: { idFromName: (name: string) => name, get: () => ({ fetch: stub }) } as unknown as DurableObjectNamespace,
+    });
+    const dispatch = () => {
+      let pending: Promise<unknown> | undefined;
+      worker.scheduled({} as ScheduledController, env, { waitUntil(task) { pending = task; } });
+      return pending;
+    };
+    await expect(dispatch()).rejects.toThrow(/^alert_dispatch_failed$/);
+    expect(stub).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(errors.mock.calls)).not.toContain("sensitive");
+    stub.mockImplementation(async () => Response.json({ outcome: "busy" }, { status: 202 }));
+    await expect(dispatch()).resolves.toBeUndefined();
   });
 
   it("requires the bearer token before reading status objects", async () => {
@@ -846,7 +961,7 @@ describe("worker routing and Telegram backoff", () => {
         const store = new MemoryStorage();
         const cursor = ALERT_DOMAIN_GENESIS_BLOCKS[domain as keyof typeof ALERT_DOMAIN_GENESIS_BLOCKS] + 100;
         store.values.set("state:v1", { version: 1, domainId: domain, cursorBlock: cursor,
-          cursorHash: null, lastObservedHead: cursor, lastErrorCode: null });
+          cursorHash: null, lastObservedHead: cursor, lastErrorCode: null, lastRunAt: Math.floor(Date.now() / 1000) });
         store.values.set("sent:previous-event", true);
         if (domain === "dao") store.values.set("dao-content:previous-proposal", { title: "Previous title" });
         stores.set(previousName, store);
@@ -863,7 +978,11 @@ describe("worker routing and Telegram backoff", () => {
     } as unknown as DurableObjectNamespace;
     const response = await worker.fetch(new Request("https://alerts.example/status", {
       headers: { Authorization: "Bearer admin-token" },
-    }), baseEnv({ ALERT_STATE: namespace }));
+    }), baseEnv({
+      ALERT_STATE: namespace, ALERTS_DAO_ENABLED: "true", ALERTS_STYFI_ENABLED: "true",
+      ALERTS_VEYFI_ENABLED: "true", ALERTS_YETH_ENABLED: "true", ALERTS_TEAMS_ENABLED: "true",
+      ALERTS_YBC_ENABLED: "true",
+    }));
     const result = await response.json() as { domains: { domain: keyof typeof ALERT_DOMAIN_GENESIS_BLOCKS; objectName: string; cursorBlock: number; caughtUp: boolean }[] };
     expect(result.domains.find(d => d.domain === "dao")).toMatchObject({
       objectName: "alerts:dao:v3", cursorBlock: 25_883_943, caughtUp: false,

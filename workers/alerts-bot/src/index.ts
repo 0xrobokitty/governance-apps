@@ -1,13 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import {
+  domainConfigs,
   isAuthorizedStatusRequest,
   type AlertsEnv,
 } from "./config";
-import {
-  ACTIVE_ALERT_DOMAIN_REGISTRATIONS,
-  ALERT_DOMAIN_OBJECT_NAMES,
-} from "./domain-registry";
+import { ALERT_DOMAIN_OBJECT_NAMES } from "./domain-registry";
 import { activeDomainConfigs, AlertState } from "./runtime";
 
 interface AlertsExecutionContext {
@@ -24,24 +22,30 @@ async function runEnabledDomains(env: AlertsEnv): Promise<void> {
         `https://alerts.internal/run?domain=${domainId}`,
         { method: "POST" },
       );
-      if (!response.ok && response.status !== 202) {
+      await response.body?.cancel();
+      if (!response.ok) {
         throw new Error(`alert_domain_run_failed:${domainId}`);
       }
     }),
   );
+  let failed = false;
   outcomes.forEach((outcome, index) => {
     if (outcome.status === "rejected") {
+      failed = true;
       console.error(JSON.stringify({
         event: "alert_dispatch_failed",
         domain: enabled[index]?.domainId ?? "unknown",
       }));
     }
   });
+  // Report a failed Cron Trigger only after every independent stream settles.
+  // Never propagate a rejection that could contain a credential-bearing URL.
+  if (failed) throw new Error("alert_dispatch_failed");
 }
 
 async function readStatuses(env: AlertsEnv): Promise<Response> {
   const statuses = await Promise.all(
-    ACTIVE_ALERT_DOMAIN_REGISTRATIONS.map(async ({ id }) => {
+    domainConfigs(env).map(async ({ domainId: id, enabled }) => {
       const objectName = ALERT_DOMAIN_OBJECT_NAMES[id];
       try {
         const stub = env.ALERT_STATE.get(
@@ -50,15 +54,18 @@ async function readStatuses(env: AlertsEnv): Promise<Response> {
         const response = await stub.fetch(
           `https://alerts.internal/status?domain=${id}`,
         );
-        if (!response.ok) return { domain: id, objectName, status: "unavailable" };
+        if (!response.ok) {
+          await response.body?.cancel();
+          return { domain: id, objectName, enabled, status: "unavailable" };
+        }
         const status = await response.json<Record<string, unknown>>();
-        return { ...status, objectName };
+        return { ...status, objectName, enabled, caughtUp: enabled && status.caughtUp === true };
       } catch {
-        return { domain: id, objectName, status: "unavailable" };
+        return { domain: id, objectName, enabled, status: "unavailable" };
       }
     }),
   );
-  return Response.json({ domains: statuses });
+  return Response.json({ domains: statuses }, { headers: { "cache-control": "no-store" } });
 }
 
 const worker = {

@@ -9,6 +9,7 @@ export interface AlertsEnv {
   ALERT_STATE: DurableObjectNamespace;
   DAO_APP?: Pick<Fetcher, "fetch">;
   RPC_URL?: string;
+  RPC_FALLBACK_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   STYFI_TELEGRAM_CHAT_ID?: string;
   VEYFI_TELEGRAM_CHAT_ID?: string;

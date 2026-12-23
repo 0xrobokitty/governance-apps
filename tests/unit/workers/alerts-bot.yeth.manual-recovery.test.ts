@@ -255,6 +255,8 @@ describe("consistent yETH checkpoints", () => {
       cursorBlock: splitCursor,
       yethCheckpointMetrics: test.baseline,
       yethDailyFlow: beforeFailure.yethDailyFlow,
+      lastFailure: { stage: "telegram_send", failureKind: "telegram", httpStatus: 500, telegramErrorCode: 500 },
+      rpcFallbackUntil: null,
     });
     test.control.failTelegram = false;
     expect(await (await test.run()).json()).toMatchObject({ outcome: "caught_up", cursorBlock: after.blockNumber });

@@ -1,5 +1,7 @@
 # DAO Telegram alerts
 
+For a production delivery gap, use the [six-stream recovery procedure](../../alerts-bot.md#recover-an-existing-six-stream-deployment). Preserve the existing cursor and delivery receipts.
+
 The DAO stream extends the existing `governance-alerts-bot-v2` Worker.
 It uses one chat and the independent Durable Object `alerts:dao:v3`.
 Its cursor starts at Ethereum block `25883944`.
