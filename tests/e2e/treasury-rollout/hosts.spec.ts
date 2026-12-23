@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { governanceShellCopy } from "../../../app/messages";
+import { resolveGovernanceAppPathHref } from "../../../lib/governance-links";
+import fundExample from "../../../docs/apps/treasury/discretionary-fund-v1/discretionary-fund.example.json";
 import example from "../../../docs/apps/treasury/examples/treasury.example.json";
 
 const rollout = process.env.E2E_TREASURY_ROLLOUT;
@@ -25,6 +28,10 @@ for (const { host, path } of [
     // application traffic terminates at the isolated local HTTP test server.
     await page.route(origin + "/**", async route => {
       const target = new URL(route.request().url());
+      if (enabled && target.pathname === "/api/treasury-discretionary") {
+        await route.fulfill({ json: { ...fundExample, mode: "live", generatedAt: feed.generatedAt } });
+        return;
+      }
       if (target.pathname === "/api/treasury-data") {
         feedRequests++;
         if (enabled) {
@@ -52,6 +59,21 @@ for (const { host, path } of [
       await page.reload();
       await expect(page.getByTestId("treasury-portfolio-value")).toHaveText("$8,974,236");
       expect(feedRequests).toBeGreaterThan(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+      await page.getByRole("tab", { name: "Discretionary fund" }).click();
+      await expect(page.getByRole("progressbar", { name: "Unspent budget" })).toBeVisible();
+      const footer = page.getByTestId("governance-app-footer");
+      const directory = governanceShellCopy.directory;
+      for (const group of directory.groups) {
+        await expect(footer.getByRole("heading", { name: group.title, exact: true })).toBeVisible();
+        for (const link of group.links) {
+          const destination = footer.getByRole("link").filter({ hasText: link.label });
+          await expect(destination).toHaveAttribute("href", resolveGovernanceAppPathHref(link.app, link.path, host));
+          if (link.app === "treasury") await expect(destination).toHaveAttribute("aria-current", "location");
+        }
+      }
+      await expect(footer.getByRole("link", { name: directory.sourceLabel })).toHaveAttribute("href", directory.sourceHref);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } else {
       expect(response?.status()).toBe(404);

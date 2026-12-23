@@ -32,10 +32,13 @@ const env = {
   NODE_ENV: "production",
   NEXT_PUBLIC_RUNTIME_MODE: "production",
   NEXT_PUBLIC_ENABLE_TREASURY: String(!disabled),
-  NEXT_PUBLIC_ENABLE_DAO: "false",
-  NEXT_PUBLIC_ENABLE_TEAMS: "false",
-  NEXT_PUBLIC_ENABLE_YETH: "false",
-  NEXT_PUBLIC_ENABLE_YBC: "false",
+  NEXT_PUBLIC_ENABLE_DISCRETIONARY_FUND: String(!disabled),
+  // The shared footer filters links by the app flags embedded at build time.
+  NEXT_PUBLIC_ENABLE_GOVERNANCE_DISCOVERY: "true",
+  NEXT_PUBLIC_ENABLE_DAO: "true",
+  NEXT_PUBLIC_ENABLE_TEAMS: "true",
+  NEXT_PUBLIC_ENABLE_YETH: "true",
+  NEXT_PUBLIC_ENABLE_YBC: "true",
   NEXT_PUBLIC_ENABLE_DAO_REVIEW_CONTROLS: "false",
   NEXT_PUBLIC_ENABLE_DEBUG_UI: "false",
   NEXT_PUBLIC_ENABLE_SIMULATION_TRANSPORT_FALLBACK: "false",
@@ -45,6 +48,7 @@ const env = {
   NEXT_PUBLIC_RPC_URLS: "http://127.0.0.1:8546",
   NEXT_PUBLIC_WC_PROJECT_ID: "treasury-rollout-fixture",
   TREASURY_DATA_URL: "",
+  DISCRETIONARY_FUND_DATA_URL: "",
 };
 
 function run(args) {
