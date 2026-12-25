@@ -1,6 +1,6 @@
 "use client";
 
-import { useConnectModal } from "@/web3/wallet-ui";
+import { useChainModal, useConnectModal } from "@/web3/wallet-ui";
 import { useAccount } from "wagmi";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { TxStatus } from "@/lib/tx/types";
@@ -60,6 +60,11 @@ function LegacyFeedNotice() {
 }
 
 export function YethPageClient() {
+  const { address, chainId } = useAccount();
+  return <ClaimSession key={(address ?? "disconnected") + ":" + chainId} />;
+}
+
+function ClaimSession() {
   const {
     isConnected: wagmiConnected,
     address: wagmiAddress,
@@ -72,8 +77,11 @@ export function YethPageClient() {
     !!wagmiConnected && wagmiChainId !== undefined && wagmiChainId !== MAINNET_CHAIN_ID;
   const { yethUsesMockBackend } = useProtocol();
   const { openConnectModal } = useConnectModal();
-  const { data: global } = useYethGlobalState();
-  const { data: account, isLoading: isAccountLoading } = useYethAccountState();
+  const globalQuery = useYethGlobalState();
+  const accountQuery = useYethAccountState();
+  const { data: global } = globalQuery;
+  const { data: account, isLoading: isAccountLoading } = accountQuery;
+  const readFailed = accountQuery.isError || globalQuery.isError;
   const claimExit = useYethClaimAndExit();
   const claimStay = useYethClaimAndStay();
   const redeem = useYethRedeemToEth();
@@ -232,6 +240,7 @@ export function YethPageClient() {
 
   const handleOpenRiskModal = () => {
     if (claimWindowClosed) return;
+    setRiskAccepted(false);
     setIsRiskModalOpen(true);
   };
 
@@ -259,7 +268,7 @@ export function YethPageClient() {
     return formatCountdown(effectiveClaimDeadline, now);
   }, [effectiveClaimDeadline, global, now]);
 
-  if (claimWindowClosed && isRiskModalOpen) {
+  if (isRiskModalOpen && (claimWindowClosed || readFailed || !account?.claimableNowEth)) {
     setIsRiskModalOpen(false);
     setRiskAccepted(false);
   }
@@ -274,12 +283,20 @@ export function YethPageClient() {
           hasClaimDeadline={effectiveClaimDeadline !== null}
         />
 
-        <main className="container mx-auto px-4 md:px-6 pt-8 pb-24 space-y-6">
+        <div className="container mx-auto max-w-5xl px-4 md:px-6 pt-6 pb-16 space-y-6 [overflow-wrap:anywhere]">
           {!yethUsesMockBackend && <LegacyFeedNotice />}
           {!isConnected ? (
             <ConnectCard onConnect={() => openConnectModal?.()} />
           ) : isWrongNetwork ? (
             <WrongNetworkCard />
+          ) : readFailed ? (
+            <Card className="space-y-3">
+              <p role="alert">{copy.page.positionUnavailable}</p>
+              <Button variant="secondary" disabled={globalQuery.isFetching || accountQuery.isFetching}
+                onClick={() => { void globalQuery.refetch(); void accountQuery.refetch(); }}>
+                {copy.page.retry}
+              </Button>
+            </Card>
           ) : isAccountLoading || !account || !global ? (
             <LoadingCard />
           ) : account.claimableNowEth > 0n ? (
@@ -321,9 +338,11 @@ export function YethPageClient() {
           )}
 
           {global && <TrustFooter global={global} />}
-        </main>
+        </div>
 
         <Modal
+          fitVisualViewport
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto [overflow-wrap:anywhere]"
           isOpen={isRiskModalOpen}
           onClose={() => setIsRiskModalOpen(false)}
           title={copy.riskModal.title}
@@ -340,13 +359,13 @@ export function YethPageClient() {
                 id="yeth-risk-acceptance"
                 name="yeth-risk-acceptance"
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-border"
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-border"
                 checked={riskAccepted}
                 onChange={(event) => setRiskAccepted(event.target.checked)}
               />
               <span>{copy.riskModal.checkbox}</span>
             </label>
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <Button
                 variant="secondary"
                 size="sm"
@@ -385,8 +404,9 @@ function RecoveryBanner({
   hasClaimDeadline: boolean;
 }) {
   return (
-    <section className="sticky top-16 z-30 border-b border-border bg-surface-secondary">
-      <div className="container mx-auto px-4 md:px-6 py-4 space-y-2">
+    <section className="border-b border-border bg-surface-secondary">
+      <div className="container mx-auto max-w-5xl px-4 md:px-6 pt-6 pb-4 space-y-2 [overflow-wrap:anywhere]">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">{copy.page.title}</h1>
         <p className="text-sm font-medium text-text-primary">
           {copy.page.retiredBanner}
         </p>
@@ -425,7 +445,6 @@ function RecoveryBanner({
 function ConnectCard({ onConnect }: { onConnect: () => void }) {
   return (
     <Card className="space-y-4">
-      <h2 className="text-xl font-bold">{copy.page.title}</h2>
       <p className="text-sm text-text-secondary">{copy.page.connectPrompt}</p>
       <Button size="sm" onClick={onConnect} className="w-fit">
         {copy.page.connectCta}
@@ -435,10 +454,12 @@ function ConnectCard({ onConnect }: { onConnect: () => void }) {
 }
 
 function WrongNetworkCard() {
+  const { openChainModal } = useChainModal();
   return (
     <Card className="space-y-3">
       <h2 className="text-xl font-bold">{copy.page.wrongNetworkTitle}</h2>
       <p className="text-sm text-text-secondary">{copy.page.wrongNetworkBody}</p>
+      {openChainModal && <Button variant="secondary" onClick={openChainModal}>{copy.page.switchNetwork}</Button>}
     </Card>
   );
 }
@@ -446,9 +467,10 @@ function WrongNetworkCard() {
 function LoadingCard() {
   return (
     <Card className="space-y-3">
-      <div className="h-6 w-44 animate-pulse rounded-md bg-surface-tertiary" />
-      <div className="h-4 w-64 animate-pulse rounded-md bg-surface-tertiary" />
-      <div className="h-4 w-56 animate-pulse rounded-md bg-surface-tertiary" />
+      <p role="status" className="sr-only">{copy.page.loading}</p>
+      <div className="h-6 max-w-full w-44 animate-pulse rounded-md bg-surface-tertiary" />
+      <div className="h-4 max-w-full w-64 animate-pulse rounded-md bg-surface-tertiary" />
+      <div className="h-4 max-w-full w-56 animate-pulse rounded-md bg-surface-tertiary" />
     </Card>
   );
 }
@@ -620,7 +642,7 @@ function PostClaimStayingCard({
           {copy.postClaim.stayingTitle}
         </h2>
         <p className="text-sm text-text-secondary">
-          You are currently exposed to Recovery Vault smart contract risk.
+          {copy.postClaim.stayingRisk}
         </p>
       </header>
 
@@ -629,19 +651,19 @@ function PostClaimStayingCard({
           <span className="text-xs font-bold uppercase tracking-widest text-text-tertiary mb-2">
             {copy.postClaim.valueLabel}
           </span>
-          <span className="text-5xl font-number font-bold text-text-primary tracking-tight">
+          <span className="max-w-full text-[clamp(1.75rem,9vw,2.5rem)] font-number font-bold text-text-primary tracking-tight">
             {cashOutAmount} <span className="text-2xl text-text-tertiary">ETH</span>
           </span>
         </div>
 
         <div className="bg-surface-secondary/50 p-4 space-y-3 text-sm">
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-text-secondary">Vault Shares</span>
             <span className="font-number text-text-primary">
               {formatTokenAmount(account.recoveryVaultShares, 18, 2)}
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-text-secondary">Current PPS</span>
             <span className="font-number text-text-primary">
               {formatTokenAmount(global.recoveryVault.pps, 18, 4)} ETH/share
@@ -654,7 +676,7 @@ function PostClaimStayingCard({
         <Button
           variant="yeth"
           size="lg"
-          className="w-full h-16 text-lg shadow-md"
+          className="w-full h-auto min-h-14 py-3"
           onClick={onRedeem}
           isLoading={redeemPending}
         >
@@ -669,7 +691,7 @@ function PostClaimStayingCard({
 }
 
 function isTxPending(status: TxStatus) {
-  return status === "signing" || status === "submitted" || status === "mining";
+  return status === "simulating" || status === "signing" || status === "submitted" || status === "mining";
 }
 
 function formatRecoveryPercent(recovered: bigint, original: bigint) {

@@ -1,4 +1,5 @@
-import { formatEther, type Hash } from "viem";
+import type { Hash } from "viem";
+import { amount } from "./recovery-amount";
 import { formatRecoveryPercent } from "@/lib/clients/yeth/recovery/format";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -9,7 +10,6 @@ import type { RecoverySnapshot } from "@/lib/clients/yeth/recovery/types";
 import { recoveryJourneyCopy as copy, recoveryDecisionCopy as words, recoveryPolishCopy as text, recoveryLiveCopy as live, recoveryProductionCopy as production, recoveryExitCopy as exitCopy } from "../messages";
 
 const pct = formatRecoveryPercent;
-const amount = (value: bigint, digits = 2) => value > 0n && Number(formatEther(value)) < .01 ? "<0.01" : Number(formatEther(value)).toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 const dateParts = (at: number) => ({
   month: new Date(at * 1000).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
   year: new Date(at * 1000).getUTCFullYear(),
@@ -23,16 +23,16 @@ export function RecoveryHeadline({ snapshot: s, exitSummary }: {
   const headline = s.live && !s.connected ? s.live.publicReferenceRecovery : !choice.fresh ? null : s.connected ? choice.accountRecovery : choice.recovery;
   const exited = !!exitSummary && s.connected && s.shares <= 2n;
   const showExitValue = !!s.live && s.connected && choice.fresh && headline === null && choice.hasUsablePosition;
-  return <section aria-labelledby="recovery-title" className="mb-6 rounded-box border border-border bg-surface p-5 md:p-7">
-    <h1 id="recovery-title" className="text-2xl font-bold tracking-tight md:text-3xl">{text.title}</h1>
-    <div className="mt-5 grid items-end gap-5 md:grid-cols-[1.2fr_1fr]">
+  return <section aria-labelledby="recovery-title" className="mb-6 min-w-0 [overflow-wrap:anywhere]">
+    <h1 id="recovery-title" className="text-2xl font-semibold tracking-tight md:text-3xl">{text.title}</h1>
+    <div className="mt-4 grid items-end gap-4 rounded-box border border-border bg-surface p-4 md:grid-cols-[1fr_2fr] md:p-5">
       <div>
         <h2 className="text-sm text-text-secondary">{exited ? exitSummary.title : showExitValue ? production.exitValue : s.connected ? words.headline : words.publicHeadline}</h2>
-        <p data-testid="recovery-headline" className={"mt-2 break-words font-number font-bold leading-none tracking-[-0.06em] " + (showExitValue || exited ? "text-[clamp(2rem,10vw,4rem)]" : "text-[clamp(2.25rem,18vw,5.5rem)]")}>{exited ? <>{amount(exitSummary.receivedWeth, 3)}<span className="ml-2 text-xl tracking-normal">WETH</span></> : showExitValue ? <>{amount(choice.directValue, 3)}<span className="ml-2 text-xl tracking-normal">WETH</span></> : headline === null ? "—" : pct(headline)}</p>
+        <p data-testid="recovery-headline" className={"mt-2 break-words font-number font-bold leading-none tracking-[-0.06em] " + (showExitValue || exited ? "text-[clamp(1.5rem,9vw,2.25rem)]" : "text-[clamp(1.75rem,10vw,2.75rem)]")}>{exited ? <>{amount(exitSummary.receivedWeth, 3)}<span className="ml-2 text-xl tracking-normal">WETH</span></> : showExitValue ? <>{amount(choice.directValue, 3)}<span className="ml-2 text-xl tracking-normal">WETH</span></> : headline === null ? "—" : pct(headline)}</p>
         {!s.live && s.walletWeth > 0n && <p className="mt-3 text-xs text-text-secondary">{words.includesPaid}</p>}
       </div>
-      {!exited && <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-5 gap-y-4">
-        {[{ label: s.live ? production.original : words.original, value: s.connected && s.originalClaimEth > 0n ? amount(s.originalClaimEth) + " ETH" : "—" },
+      {s.connected && !exited && <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-5 gap-y-4">
+        {[{ label: s.live ? production.original : words.original, value: s.connected && s.originalClaimEth > 0n ? amount(s.originalClaimEth, 2) + " ETH" : "—" },
           { label: s.live && s.live.maxRedeem !== null && s.live.maxRedeem < s.shares ? production.positionValue : words.available, value: s.connected && choice.fresh ? amount(choice.directValue, 3) + " WETH" : "—" },
           ...(!s.live && s.walletWeth > 0n ? [{ label: words.paid, value: amount(s.walletWeth, 3) + " WETH" }] : [])].map(item =>
           <div key={item.label} className="min-w-0"><dt className="text-xs text-text-secondary">{item.label}</dt><dd className="mt-2 break-words font-number text-lg font-bold">{item.value}</dd></div>)}
@@ -43,7 +43,6 @@ export function RecoveryHeadline({ snapshot: s, exitSummary }: {
       {exitSummary.hash && <TransactionLink hash={exitSummary.hash} />}
     </div>}
     {s.live && !s.live.feedFresh && <p className="mt-4 text-xs text-text-secondary">{production.staleFeed}</p>}
-    <RecoveryProgress snapshot={s} />
   </section>;
 }
 
@@ -51,9 +50,10 @@ export function RecoveryProgress({ snapshot }: { snapshot: RecoverySnapshot }) {
   if (snapshot.live && !snapshot.live.baselineKnown) return <p className="mt-6 text-sm text-text-secondary">{production.baselineUnavailable}</p>;
   const progress = poolProgress(snapshot);
   const start = dateParts(snapshot.recoveryStart.at);
-  return <section aria-labelledby="progress-heading" className="mt-6 border-t border-border pt-5">
+  return <section aria-labelledby="progress-heading" className="mt-8 border-t border-border pt-5">
     <div className="mb-4 space-y-3">
-      <h2 id="progress-heading" className="text-sm font-bold">{snapshot.live ? production.reference : copy.progressTitle}</h2>
+      <h2 id="progress-heading" className="text-lg font-semibold">{snapshot.live ? production.reference : copy.progressTitle}</h2>
+      <p className="text-sm text-text-secondary">{text.protocolBasis}</p>
       <p className="text-xs text-text-secondary">{text.baseline(pct(progress.baseline), start.month + " " + start.year)}</p>
     </div>
     <div className="relative" data-testid="recovery-timeline">
@@ -105,7 +105,7 @@ export function RecoveryHolders({ snapshot }: { snapshot: RecoverySnapshot }) {
           <thead className="border-y border-border bg-surface-secondary"><tr><th className="w-3/5 p-3 font-medium">{copy.holderAccount}</th><th className="p-3 text-right font-medium">{data.representedClaim === null ? production.holderShares : copy.holderBalance}</th></tr></thead>
           <tbody>{data.positions.map(p => <tr key={p.id} className="border-b border-border last:border-0">
             <td className="p-3"><AddressLink address={p.address} variant="compact" className="max-w-full" />{p.id === "example-account" && snapshot.connected && <span className="block text-[0.65rem] text-text-secondary">{text.yourAccount}</span>}</td>
-            <td className="p-3 text-right font-number">{p.claim === null ? amount(p.shares) : amount(p.claim) + " ETH"}</td>
+            <td className="p-3 text-right font-number">{p.claim === null ? amount(p.shares, 2) : amount(p.claim, 2) + " ETH"}</td>
           </tr>)}</tbody>
         </table>
       </div>

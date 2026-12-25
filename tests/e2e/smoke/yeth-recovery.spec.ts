@@ -9,7 +9,7 @@ test("full auction is the only exit offer and preserves the original claim", asy
   await expect(page.getByTestId("recovery-headline")).toHaveText("48.5%");
   await expect(page.getByTestId("recovery-timeline").getByRole("slider")).toHaveCount(0);
   await expect(page.getByText(/watching ·/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Exit position" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review vault exit" })).toHaveCount(0);
   await page.getByRole("button", { name: "Review full exit" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox").check();
@@ -20,7 +20,7 @@ test("full auction is the only exit offer and preserves the original claim", asy
   await expect(page.getByText("10.00 ETH", { exact: true })).toBeVisible();
   await expect(page.getByTestId("recovery-headline")).toHaveText("69.0%");
   await expect(page.getByRole("button", { name: "Review full exit" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Exit position" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review vault exit" })).toHaveCount(0);
 });
 
 test("partial auction can resume the second exit after close and failure", { tag: "@enabled-apps" }, async ({ page }) => {
@@ -30,7 +30,7 @@ test("partial auction can resume the second exit after close and failure", { tag
   await expect(page.getByTestId("exit-scope")).toHaveText("Exit your whole remaining position");
   await expect(page.getByTestId("exit-payout")).toHaveText("5.068 WETH");
   await expect(page.getByTestId("exit-rate")).toHaveText("50.7%");
-  await page.getByRole("radio", { name: "Take auction only", exact: true }).check();
+  await page.getByRole("radio", { name: "Sell part at auction", exact: true }).check();
   await expect(page.getByTestId("exit-payout")).toHaveText("0.750 WETH");
   await expect(page.getByTestId("exit-rate")).toHaveText("69.0%");
   await page.getByRole("radio", { name: "Exit fully", exact: true }).check();
@@ -60,19 +60,19 @@ test("inactive auctions allow direct exits and unavailable positions fail closed
   for (const state of ["waiting", "empty", "ended", "no-position", "stale", "disconnected"]) {
     await page.getByLabel("Preview state").selectOption(state);
     await expect(page.getByRole("button", { name: "Review full exit" })).toHaveCount(0);
-    if (["no-position", "stale", "disconnected"].includes(state)) await expect(page.getByRole("button", { name: "Exit position" })).toHaveCount(0);
-    else await expect(page.getByRole("button", { name: "Exit position" })).toBeEnabled();
+    if (["no-position", "stale", "disconnected"].includes(state)) await expect(page.getByRole("button", { name: "Review vault exit" })).toHaveCount(0);
+    else await expect(page.getByRole("button", { name: "Review vault exit" })).toBeEnabled();
   }
   await page.getByLabel("Preview state").selectOption("error");
   await expect(page.getByRole("heading", { name: "Recovery data unavailable" })).toBeVisible();
   await page.getByRole("button", { name: "Retry preview" }).click();
   await expect(page.getByRole("button", { name: "Review full exit" })).toBeEnabled();
   await page.getByLabel("Preview state").selectOption("waiting");
-  await page.getByRole("button", { name: "Exit position" }).click();
+  await page.getByRole("button", { name: "Review vault exit" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Redeem shares · simulation" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("recovery-headline")).toHaveText("48.5%");
-  await expect(page.getByRole("button", { name: "Exit position" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review vault exit" })).toHaveCount(0);
 });

@@ -24,7 +24,7 @@ The page leads with recovery for a fixed example claim.
 It separates received proceeds from the amount still available to withdraw.
 The original 10 ETH claim does not shrink after simulated exits.
 
-One headline card contains the larger page title, current recovery, claim amounts, and recovery path.
+The headline shows current recovery and claim amounts. Show the recommended full exit, payout scope, cost of giving up future recovery and the alternative of retaining shares before the recovery path. For a limited auction, compare a complete exit with selling only the covered portion. Review identifies the actions required to finish.
 The bar starts at the post-claim baseline: 36% in this example, not zero.
 The current marker and future milestones use this same scale.
 Milestones at 50%, 75%, and 100% show estimated UTC calendar months.
@@ -36,9 +36,11 @@ Flat, missing, stale, or negative growth produces no estimate.
 A beneficial auction replaces the lower-value direct exit.
 If the auction covers the position, the page offers one complete exit.
 If liquidity covers only part, two large option cards state the exit scope.
-“Exit fully” is selected by default. It takes the auction, then redeems all remaining shares.
-“Take auction only” is optional and states the percentages sold and kept.
-The primary figure is the selected recovery percentage; the WETH payout appears beneath it.
+“Exit fully” comes first, carries the recommendation and is selected by default. It takes the auction, then redeems all remaining shares.
+“Sell part at auction” is optional and states the percentages sold and kept.
+The WETH estimate leads. The recovery percentage explicitly names the shares being valued.
+The amounts for both choices are visible before selection. Holding requires no action.
+The vault timeline follows this decision so personal and pool estimates stay separate.
 The review repeats the choice and its consequence before approval.
 The combined amount adds auction proceeds and the vault value of remaining shares.
 The combined rate divides that amount by the claim represented by all remaining shares.
@@ -50,7 +52,7 @@ The example full auction offers 69.0%, equivalent to about 2.8 years of holding.
 The limited combined exit offers 50.7%, equivalent to about 3.7 months.
 Neither estimate promises future yield or a guaranteed saving.
 
-Inactive or inferior auctions leave “Exit position” as the primary exit.
+Inactive or inferior auctions leave “Review vault exit” as the primary exit.
 Disconnected, stale, and empty accounts have no executable exit offer.
 A maximum auction exit can leave one or two wei of shares.
 The preview preserves and labels this rounding remainder.

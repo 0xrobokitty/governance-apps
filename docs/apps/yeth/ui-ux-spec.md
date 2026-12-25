@@ -5,7 +5,7 @@
 **Theme:** Tokyo Party (`#5814FB`)  
 **Core Principle:** Action-first hierarchy (de-boxed layout)
 
-This specification defines the yETH recovery interface behavior for `/yeth`.
+This specification describes the legacy claim surface on `/yeth`. See [live recovery](recovery-live.md) and [auction preview](recovery-auctions.md) for the other release modes.
 
 ## 1. Visual Identity and Principles
 
@@ -23,9 +23,9 @@ This specification defines the yETH recovery interface behavior for `/yeth`.
 - Standard Yearn shell header.
 - Wallet connect/account control in the right cluster.
 
-### 2.2 Recovery Banner (Persistent)
+### 2.2 Recovery Banner
 
-Always visible on yETH route, pinned below the header.
+The page title, retirement notice and deadline appear below shared navigation and scroll with the page.
 
 - **Background:** `surface-secondary` (neutral), not brand colored.
 - **Content:**
@@ -38,20 +38,19 @@ Always visible on yETH route, pinned below the header.
 Replaces the old primary recovery card.
 
 - **Centering:** Vertically and horizontally centered top section.
-- **Headline metric:** `ETH Claimable Now` amount rendered in `text-6xl` or `text-7xl` using `font-number`.
-  - Color: `text-tokyo-600` (`#5814FB`).
+- **Headline metric:** `ETH Claimable Now` amount scales to the viewport.
 - **Secondary metric:** `Recovered so far: XX.X%` in a pill directly below the amount.
 
 ### 2.4 Action Deck (The Decision)
 
 A two-column grid directly below the hero metrics.
 
-#### Option A: Claim and Exit (Most Secure)
+#### Option A: Claim and Exit (Recommended)
 
-- **Visual:** Solid card with stronger elevation.
+- **Visual:** Accent outline and a recommendation badge.
 - **Button:** Primary button (`bg-tokyo-600 text-white`).
 - **Copy:** dynamic amount (`Claim X.XXXX ETH & Exit`).
-- **Body:** Bullet points emphasizing immediacy (`Receive ETH immediately`, `Recovery complete`).
+- **Body:** Show the available ETH and the loss of future recovery before claiming.
 
 #### Option B: Active Recovery (Risk Exposed)
 
@@ -59,7 +58,7 @@ A two-column grid directly below the hero metrics.
 - **Button:** Ghost style (`border-2 border-tokyo-600 text-tokyo-600`).
 - **Copy:** `Deposit claim into Recovery Vault`.
 - **Body:** Bullet points emphasizing risk (`Receive Recovery Vault shares`, `Ongoing risk`).
-- **Interaction:** Opens risk acknowledgement modal.
+- **Interaction:** Opens a risk acknowledgement modal. Reopening or switching wallets clears consent.
 
 Action deck layout constraints:
 
@@ -114,7 +113,7 @@ Requirements:
 
 - **Visual:** Active position dashboard.
 - **Framing:** Settlement-first ("checkout ticket"), not progress tracking.
-- **Primary metric:** `Liquidation Value` shown as the amount available to withdraw now.
+- **Primary metric:** `Estimated exit value` is the ETH value of all remaining shares.
 - **Detail rows:**
   - Original Snapshot
   - Recovered vs Original
@@ -137,7 +136,7 @@ Requirements:
 
 ### 5.1 Mobile
 
-- Hero text scales down (`text-5xl`).
+- Hero text scales down on narrow viewports.
 - Action deck stacks vertically with Claim and Exit first.
 - Stats grid wraps to 2x2.
 

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseEther } from "viem";
-import { RecoveryHeadline } from "@/app/yeth/components/RecoveryProgress";
+import { RecoveryHeadline, RecoveryProgress } from "@/app/yeth/components/RecoveryProgress";
 import { MockRecoveryPreviewClient } from "@/lib/clients/yeth/recovery/mock";
 import type { RecoverySnapshot } from "@/lib/clients/yeth/recovery/types";
 
@@ -42,7 +42,7 @@ describe("live recovery headline", () => {
   it("does not invent a recovery start when the producer has no baseline", () => {
     const s = position(false);
     s.live!.baselineKnown = false;
-    render(<RecoveryHeadline snapshot={s} />);
+    render(<RecoveryProgress snapshot={s} />);
     expect(screen.queryByTestId("recovery-timeline")).not.toBeInTheDocument();
     expect(screen.getByText("The recovery baseline is not available yet.")).toBeVisible();
   });

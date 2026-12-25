@@ -9,8 +9,8 @@ import {
   concatHex, padHex, zeroAddress, keccak256,
 } from "viem";
 
-const EXIT_BUTTON_PATTERN = /^Exit via auction/;
-const EXIT_ACTION_PATTERN = /^(Exit via auction|Exit position|Take auction offer)/;
+const EXIT_BUTTON_PATTERN = /^Review full exit/;
+const EXIT_ACTION_PATTERN = /^(Review full exit|Review vault exit|Review partial exit)/;
 
 const baseURL = process.env.YETH_UAT_URL ?? "http://127.0.0.1:3311";
 const rpcURL = process.env.YETH_FORK_RPC_URL ?? "http://127.0.0.1:18546";

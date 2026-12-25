@@ -50,7 +50,7 @@ describe("pending recovery execution", () => {
     const c = controller();
     render(<RecoveryDashboard controller={c} mode="live" />);
     expect(screen.getByTestId("recovery-safe-pending")).toBeVisible();
-    expect(screen.getByRole("button", { name: /Exit via auction/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Review full exit/ })).toBeDisabled();
     expect(document.querySelector('a[href*="' + proposal + '"]')).toBeNull();
     expect(screen.queryByText("Transaction confirmed on Ethereum.")).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check Safe execution" })); });
@@ -79,9 +79,9 @@ describe("pending recovery execution", () => {
     fireEvent.click(screen.getByRole("button", { name: "Troubleshoot transaction" }));
     fireEvent.click(screen.getByRole("button", { name: "Review uncertain submission" }));
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Finish queue reconciliation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Clear local record" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Finish queue reconciliation" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Clear local record" })).toBeEnabled();
     c.pendingExecution = { ...c.pendingExecution, maxShares: "101" };
     view.rerender(<RecoveryDashboard controller={c} mode="live" />);
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("pending recovery execution", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review uncertain submission" }));
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     fireEvent.click(screen.getByRole("checkbox"));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Finish queue reconciliation" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Clear local record" })));
     expect(c.reconcilePending).toHaveBeenCalledExactlyOnceWith(c.pendingExecution, undefined, true);
     expect(c.refreshPending).not.toHaveBeenCalled();
     expect(c.take).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe("pending recovery execution", () => {
     expect(c.refreshPending).toHaveBeenCalledWith(proposal);
     expect(screen.getByText(/A matching execution was verified/)).toBeVisible();
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Finish queue reconciliation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Clear local record" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(input, { target: { value: execution } });
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();

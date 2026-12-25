@@ -10,7 +10,7 @@ test("milestones, live countdown, keyboard tabs and holder distribution", async 
   await expect(page.getByRole("tooltip").filter({ hasText: "About 7.1 years from today" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip").filter({ hasText: "About 7.1 years from today" })).toBeHidden();
-  await expect(page.getByTestId("hold-comparison")).toHaveText("Wait about 2.8 years to reach 69.0%");
+  await expect(page.getByTestId("hold-comparison")).toHaveText("About 2.8 years to reach 69.0% at the current pace");
   const timer = await page.getByTestId("auction-timer").textContent();
   await expect(page.getByTestId("auction-timer")).not.toHaveText(timer!);
   await page.getByRole("tab", { name: "Auction", exact: true }).focus();
@@ -38,8 +38,8 @@ test("auction-only keeps the remaining shares without scheduling a second exit",
   await page.goto("/yeth");
   await page.getByLabel("Preview state").selectOption("limited");
   await expect(page.getByRole("radio", { name: "Exit fully", exact: true })).toBeChecked();
-  await page.getByRole("radio", { name: "Take auction only", exact: true }).check();
-  await expect(page.getByTestId("hold-comparison")).toHaveText("Wait about 2.8 years to reach 69.0%");
+  await page.getByRole("radio", { name: "Sell part at auction", exact: true }).check();
+  await expect(page.getByTestId("hold-comparison")).toHaveText("About 2.8 years to reach 69.0% at the current pace");
   await page.getByRole("button", { name: "Review partial exit" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("checkbox").check();
@@ -47,7 +47,7 @@ test("auction-only keeps the remaining shares without scheduling a second exit",
   await dialog.getByRole("button", { name: "Take offer · simulation", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Continue remaining redemption" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Exit position" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Review vault exit" })).toBeEnabled();
   await expect(page.getByTestId("exit-payout")).toHaveText("4.318 WETH");
   await page.getByRole("tab", { name: "Holders", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Your position" })).toContainText("8.91 ETH");

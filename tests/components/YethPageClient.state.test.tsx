@@ -23,6 +23,8 @@ const redeemWrite = vi.fn();
 let currentGlobalState: YethGlobalState | undefined;
 let currentAccountState: YethAccountState | null;
 let currentAccountLoading = false;
+let currentAccountError = false;
+const refetchAccount = vi.fn();
 let currentYethUsesMockBackend = false;
 
 vi.mock("@/web3/wallet-ui", () => ({
@@ -37,10 +39,12 @@ vi.mock("@/lib/hooks/useYeth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/hooks/useYeth")>();
   return {
     ...actual,
-    useYethGlobalState: () => ({ data: currentGlobalState }),
+    useYethGlobalState: () => ({ data: currentGlobalState, refetch: vi.fn() }),
     useYethAccountState: () => ({
       data: currentAccountState,
       isLoading: currentAccountLoading,
+      isError: currentAccountError,
+      refetch: refetchAccount,
     }),
     useYethClaimAndExit: () => ({
       write: claimExitWrite,
@@ -109,6 +113,7 @@ describe("YethPageClient wallet state gating", () => {
     currentGlobalState = buildGlobalState();
     currentAccountState = buildAccountState();
     currentAccountLoading = false;
+    currentAccountError = false;
     currentYethUsesMockBackend = false;
     setFixedNow(CLOSES_AT - 120);
   });
@@ -128,6 +133,29 @@ describe("YethPageClient wallet state gating", () => {
     feed.isError = false;
     rerender(<YethPageClient />);
     expect(screen.queryByText(yethCopy.page.staleBody)).not.toBeInTheDocument();
+  });
+
+  it("rechecks consent on every deposit review", async () => {
+    currentAccountState = buildAccountState();
+    render(<YethPageClient />);
+    const stay = screen.getByRole("button", { name: yethCopy.actions.stay.cta });
+    fireEvent.click(stay);
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: yethCopy.riskModal.cancel }));
+    fireEvent.click(stay);
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: yethCopy.riskModal.continue })).toBeDisabled();
+    expect(claimStayWrite).not.toHaveBeenCalled();
+  });
+
+  it("offers a retry instead of stale claim controls when the account read fails", () => {
+    currentAccountState = buildAccountState();
+    currentAccountError = true;
+    render(<YethPageClient />);
+    expect(screen.getByRole("alert")).toHaveTextContent(yethCopy.page.positionUnavailable);
+    expect(screen.queryByRole("button", { name: /Claim .* ETH & Exit/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: yethCopy.page.retry }));
+    expect(refetchAccount).toHaveBeenCalledOnce();
   });
 
   it("renders claim flow when claimableNowEth is positive", () => {

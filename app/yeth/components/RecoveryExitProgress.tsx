@@ -1,12 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { formatEther } from "viem";
+import { amount } from "./recovery-amount";
 import { Button } from "@/components/ui/Button";
 import type { RecoveryExitState } from "@/lib/hooks/useYethRecoveryExit";
 import { recoveryExitCopy as copy } from "../messages";
-
-const amount = (value: bigint) => Number(formatEther(value)).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 export function RecoveryExitProgress({ state, walletPromptActive, pending, onContinue, onClose, auction = false, redeem = true }: {
   state: RecoveryExitState;
@@ -27,9 +25,10 @@ export function RecoveryExitProgress({ state, walletPromptActive, pending, onCon
   const index = steps.findIndex(step => step.id === current);
   return <div className="space-y-5" data-testid="exit-sequence">
     <div className="rounded-box bg-surface-secondary p-5">
-      <p data-testid="exit-phase" role="status" className="font-bold">{complete ? copy.complete : paused ? copy.paused : walletPromptActive ? copy.confirmWallet : state.phase === "awaiting" ? copy.awaiting : copy.inProgress}</p>
+      <p data-testid="exit-phase" role="status" className="font-bold">{complete ? state.mode === "auction" ? copy.auctionComplete : copy.complete : paused ? copy.paused : walletPromptActive ? copy.confirmWallet : state.phase === "awaiting" ? copy.awaiting : copy.inProgress}</p>
       {state.receivedWeth > 0n && <p className="mt-3 font-number text-3xl font-bold">{amount(state.receivedWeth)} <span className="text-xl">WETH</span></p>}
       {state.receivedWeth > 0n && <p className="mt-1 text-sm text-text-secondary">{copy.receivedSuffix}</p>}
+      {complete && state.mode === "auction" && state.remainingShares > 2n && <p className="mt-2 text-sm">{copy.partialComplete}</p>}
     </div>
     <ol className="space-y-3" aria-label={copy.steps}>
       {steps.map((step, i) => {

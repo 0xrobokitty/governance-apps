@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { useTx } from "@/lib/tx/useTx";
 import { TransactionLink } from "@/components/ui/ExplorerLink";
 import { formatEther } from "viem";
+import { amount } from "./components/recovery-amount";
+import { RecoveryExitOffer } from "./components/RecoveryExitOffer";
 import { isRecoveryHash, recoveryPendingIdentity, type RecoveryPending } from "@/lib/clients/yeth/recovery/pending";
 import type { RecoveryActionReceipt } from "@/lib/clients/yeth/recovery/onchain";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +14,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Tabs } from "@/components/ui/Tabs";
 import { useYethRecoveryPreview } from "@/lib/hooks/useYethRecoveryPreview";
 import { formatRecoveryPercent } from "@/lib/clients/yeth/recovery/format";
-import { countdown, recoveryChoices, recoveryTarget } from "@/lib/clients/yeth/recovery/decisions";
+import { recoveryChoices } from "@/lib/clients/yeth/recovery/decisions";
 import { exitOffer, exitPlan, reviewedAuctionQuote, type ExitMode } from "@/lib/clients/yeth/recovery/journey";
 import type { AuctionScenario, RecoverySnapshot } from "@/lib/clients/yeth/recovery/types";
 import { recoveryCopy as copy, recoveryDecisionCopy as words, recoveryJourneyCopy as text, recoveryPolishCopy as polish, recoveryProductionCopy as liveCopy, recoveryExitCopy as exitCopy } from "./messages";
@@ -20,10 +22,9 @@ import { RecoveryAuctionChart } from "./components/RecoveryAuctionChart";
 import type { RecoveryExitState } from "@/lib/hooks/useYethRecoveryExit";
 import { RecoveryExitProgress } from "./components/RecoveryExitProgress";
 import { RecoveryCapital, RecoveryOverview } from "./components/RecoveryDetails";
-import { RecoveryHolders, RecoveryHeadline } from "./components/RecoveryProgress";
+import { RecoveryHolders, RecoveryHeadline, RecoveryProgress } from "./components/RecoveryProgress";
 import { RecoveryAuctionHistory, RecoveryContracts, RecoveryFaq } from "./components/RecoveryRecords";
 
-const amount = (value: bigint, digits = 3) => Number(formatEther(value)).toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 const pct = formatRecoveryPercent;
 type Review = { weth: bigint; shares: bigint; round: number; mode: ExitMode; originalShares: bigint };
 export type RecoveryExitReview = { weth?: bigint; maxShares?: bigint; round?: number; mode: ExitMode; originalShares: bigint };
@@ -141,8 +142,6 @@ export function RecoveryDashboard({ controller: preview, mode: runtime = "mock",
     } else { setReview(null); setModal("redeem"); }
   };
   const resume = () => { tx.reset(); setAccepted(false); setRedeemShares(s.shares); setActionError(null); setModal("redeem"); };
-  const auctionAction = offer.partial ? exitCopy.takeAuction : exitCopy.exitAuction;
-  const actionLabel = offer.beneficial ? auctionAction : words.exitAction;
   const reviewRate = modal === "auction" ? reviewPlan?.rate ?? null : fresh && (!s.live || s.live.principalKnown) ? recovery : null;
   const reviewAmount = modal === "auction" ? reviewPlan?.payout ?? 0n : directValue;
   const close = () => {
@@ -163,11 +162,11 @@ export function RecoveryDashboard({ controller: preview, mode: runtime = "mock",
         : undefined
     : undefined;
 
-  return <div className="container mx-auto max-w-5xl px-4 pb-16 pt-4 md:px-6">
+  return <div className="container mx-auto max-w-5xl px-4 pb-16 pt-6 md:px-6">
     {!isLive && <div className="mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border pb-3 text-xs text-text-secondary">
       <span>{words.preview}</span>
       <label className="flex flex-wrap items-center gap-2">{words.previewState}
-        <select aria-label={words.previewState} value={preview.scenario} disabled={busy} onChange={e => changeScenario(e.target.value as AuctionScenario)} className="min-h-10 rounded border border-border bg-surface px-2 text-text-primary">
+        <select aria-label={words.previewState} value={preview.scenario} disabled={busy} onChange={e => changeScenario(e.target.value as AuctionScenario)} className="min-h-10 max-w-full rounded border border-border bg-surface px-2 text-text-primary">
           {Object.entries(words.states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
@@ -198,47 +197,18 @@ export function RecoveryDashboard({ controller: preview, mode: runtime = "mock",
       <p role="status" className="my-3 text-sm text-text-secondary">{text.pendingBody(amount(pending.received), fresh ? amount(directValue) : "—")}</p>
       {pending.hash && runtime === "live" && <div className="mb-4"><TransactionLink hash={pending.hash} /></div>}
       <Button variant="yeth" disabled={!canRedeem} onClick={resume}>{text.resume}</Button>
-    </section> : showOffer && <section aria-labelledby="exit-heading" className="overflow-hidden rounded-box border border-border bg-surface">
-      {offer.beneficial && !offer.coversPosition && <fieldset className="border-b border-border p-4 md:p-5">
-        <legend className="float-left mb-3 w-full text-sm font-bold">{polish.chooseExit}</legend>
-        <div className="clear-both grid gap-3 md:grid-cols-2">
-          {(["auction", "complete"] as const).map(value => <label key={value} className={"relative flex cursor-pointer items-start gap-3 rounded-box border-2 p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-tokyo-600 has-[:focus-visible]:ring-offset-2 " + (mode === value ? "border-tokyo-600 bg-tokyo-600/5" : "border-border hover:border-text-tertiary")}>
-            <input type="radio" name="exit-mode" value={value} checked={mode === value} disabled={busy || !!execution} onChange={() => setMode(value)} aria-labelledby={"choice-" + value} aria-describedby={"choice-note-" + value} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-            <span aria-hidden="true" className={"mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 text-sm " + (mode === value ? "border-tokyo-600 bg-tokyo-600 text-white" : "border-text-tertiary")}>{mode === value ? "✓" : ""}</span>
-            <span className="min-w-0"><span id={"choice-" + value} className="block font-bold">{value === "complete" ? polish.exitFully : polish.auctionOnly}</span>
-              <span id={"choice-note-" + value} className="mt-1 block text-xs leading-relaxed text-text-secondary">{value === "complete" ? polish.fullChoice : polish.partialChoice(pct(offer.positionFraction), pct(1 - offer.positionFraction))}</span>
-            </span>
-          </label>)}
-        </div>
-      </fieldset>}
-      <div className="grid md:grid-cols-[1.6fr_1fr]">
-        <div className={offer.beneficial ? "bg-tokyo-900 p-5 text-white md:p-7" : "bg-surface-secondary p-5 md:p-7"}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="exit-heading" className="text-base font-medium">{offer.rate === null ? liveCopy.exitAmount : offer.partial ? polish.receivePartial : polish.receiveToday}</h2>
-            {offer.beneficial && <span className="rounded-full border border-white/30 px-2 py-1 text-[0.65rem]">{words.open}</span>}
-          </div>
-          <p data-testid="exit-rate" hidden={offer.rate === null} className="font-number text-[clamp(2.25rem,18vw,5.5rem)] font-bold leading-none tracking-[-0.05em]">{offer.rate === null ? "—" : pct(offer.rate)}</p>
-          <p data-testid="exit-scope" className={"mt-3 text-sm " + (offer.beneficial ? "text-white/85" : "text-text-secondary")}>{offer.partial ? polish.portion(pct(offer.soldFraction)) : polish.entireClaim}</p>
-          <p data-testid="exit-payout" className={"break-words font-number font-bold " + (offer.rate === null ? "mt-3 text-4xl" : "mt-5 text-xl")}>{amount(offer.payout)} WETH</p>
-          {offer.beneficial && !offer.coversPosition && <p className="mt-2 text-xs leading-relaxed text-white/80">{offer.partial ? polish.keepValue(amount(offer.remainingValue)) : polish.fullValue(amount(offer.quote!.weth), amount(offer.remainingValue))}</p>}
-          <Button variant={offer.beneficial ? "secondary" : "yeth"} className={"mt-5 h-auto min-h-12 w-full py-3 " + (offer.beneficial ? "border-white bg-white text-tokyo-900 hover:bg-tokyo-100" : "")} disabled={busy || !!execution || preview.canTransact === false || (!offer.beneficial && preview.canRedeem === false)} isLoading={reviewLoading} aria-label={isLive ? actionLabel + (offer.rate === null ? "" : " at " + pct(offer.rate) + " recovery") : undefined} onClick={openExit}>
-            {isLive ? <>{actionLabel}{offer.rate !== null && <span className="ml-2 font-number">{" · "}{pct(offer.rate)}</span>}</> : offer.beneficial ? offer.partial ? polish.reviewPartial : polish.reviewFull : words.exitAction}
-          </Button>
-          {offer.beneficial && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/80" aria-live="off">
-            <span>{words.sharedAvailable}: {amount(s.auction.remainingWeth, 2)} WETH</span>
-            <span>{offer.nextEvent === "end" ? words.ends : words.nextStep} <time data-testid="auction-timer" className="font-number tabular-nums">{countdown(offer.nextEventIn)}</time></span>
-          </div>}
-        </div>
-        <div className="flex flex-col justify-center p-5 md:p-7">
-          <h3 className="text-lg font-bold">{polish.hold}</h3>
-          <p data-testid="hold-comparison" className="mt-3 text-xl font-bold leading-snug">{offer.holdYears !== null && offer.holdTarget !== null ? polish.holdFor(words.time(offer.holdYears), pct(offer.holdTarget)) : s.live && recoveryTarget(s, 100).status === "outside-claim" ? liveCopy.targetBelowClaim : polish.holdUnknown}</p>
-          {offer.partial && <p className="mt-3 text-xs text-text-secondary">{polish.holdScope}</p>}
-          <p className="mt-4 text-sm leading-relaxed text-text-secondary">{polish.holdRisk}</p>
-          {!active && <p className="mt-4 text-xs text-text-secondary">{auctionState}</p>}
-        </div>
-      </div>
-    </section>}
+    </section> : showOffer && <RecoveryExitOffer
+      snapshot={s}
+      offer={offer}
+      mode={mode}
+      onMode={setMode}
+      reviewing={reviewLoading}
+      busy={busy || !!execution}
+      disabled={preview.canTransact === false || (!offer.beneficial && preview.canRedeem === false)}
+      onReview={openExit}
+    />}
 
+    <RecoveryProgress snapshot={s} />
     <section aria-label={words.detailsLabel} className="mt-10 min-w-0">
       <Tabs className="[&>span]:shrink-0" variant="line" tabs={Object.entries(text.tabs).map(([id, label]) => ({ id, label }))} activeTab={tab} onChange={setTab} aria-label={words.detailsLabel} getTabId={id => "recovery-tab-" + id} getPanelId={id => "recovery-panel-" + id} />
       {Object.keys(text.tabs).map(id => <div key={id} id={"recovery-panel-" + id} role="tabpanel" aria-labelledby={"recovery-tab-" + id} tabIndex={0} hidden={tab !== id} className="pt-6">
@@ -253,19 +223,21 @@ export function RecoveryDashboard({ controller: preview, mode: runtime = "mock",
       </div>)}
     </section>
 
-    <Modal className="max-h-[calc(100dvh-2rem)] overflow-y-auto" isOpen={modal !== null} onClose={preview.exit ? close : () => { if (!busy) setModal(null); }} title={preview.exit ? modal === "auction" ? review?.mode === "auction" ? exitCopy.takeAuction : exitCopy.exitAuction : words.exitAction : pending ? text.secondStep : review?.mode === "auction" && modal === "auction" ? polish.reviewPartial : polish.reviewFull}>
+    <Modal fitVisualViewport className="max-h-[calc(100dvh-2rem)] overflow-y-auto [overflow-wrap:anywhere]" isOpen={modal !== null} onClose={preview.exit ? close : () => { if (!busy) setModal(null); }} title={preview.exit ? modal === "auction" ? review?.mode === "auction" ? exitCopy.takeAuction : exitCopy.exitAuction : words.exitAction : pending ? text.secondStep : review?.mode === "auction" && modal === "auction" ? polish.reviewPartial : polish.reviewFull}>
       {preview.exit ? flowActive && flow ? <RecoveryExitProgress auction={!!review || flow.receivedWeth > 0n && flow.step === "redeem"} redeem={!review || review.mode === "complete" && review.originalShares > review.shares + 2n} state={flow} walletPromptActive={preview.walletPromptActive ?? false} pending={execution && (execution.kind === "safe" || execution.status === "attention" || flow.phase === "awaiting") ? <PendingExecution key={recoveryPendingIdentity(execution)} pending={execution} refresh={preview.refreshPending} reconcile={preview.reconcilePending} runtime={runtime} walletPromptActive={preview.walletPromptActive} /> : undefined} onContinue={() => void preview.exit!.continue()} onClose={close} /> : <div className="space-y-5">
-        <div className="rounded-box bg-surface-secondary p-5">
+        {modal === "auction" && !quote ? <p role="alert">{words.offerUnavailable}</p> : <div className="rounded-box bg-surface-secondary p-5 [overflow-wrap:anywhere]">
           <p className="text-sm text-text-secondary">{exitCopy.estimatedRecovery}</p>
-          {reviewRate !== null && <p className="mt-2 font-number text-5xl font-bold tracking-tight">{pct(reviewRate)}</p>}
+          {reviewRate !== null && <p className="mt-2 font-number text-3xl font-bold tracking-tight">{pct(reviewRate)}</p>}
           <p className="mt-3 font-number text-2xl font-bold">{amount(reviewAmount)} WETH</p>
           <p className="mt-2 text-sm text-text-secondary">{modal === "auction" && review?.mode === "auction" ? polish.portion(pct(reviewPlan?.soldFraction ?? 0)) : polish.entireClaim}</p>
-        </div>
-        {modal === "auction" && review && <div className="space-y-3 text-sm">
-          <Row label={exitCopy.fromAuction} value={amount(quote?.weth ?? 0n) + " WETH"} />
-          <Row label={liveCopy.maximumShares} value={amount(review.shares, 4) + words.shares} />
+        </div>}
+        {modal === "auction" && review && quote && <div className="space-y-3 text-sm">
+          <Row label={exitCopy.fromAuction} value={amount(quote.weth) + " WETH"} />
+          <Row label={liveCopy.maximumShares} value={formatEther(review.shares) + words.shares} />
           {review.mode === "complete" && reviewPlan && reviewPlan.remainingShares > 2n && <Row label={exitCopy.fromVault} value={amount(reviewPlan.remainingValue) + " WETH"} />}
-          <p className="text-text-secondary">{review.mode === "complete" && reviewPlan && reviewPlan.remainingShares > 2n ? exitCopy.sequence : exitCopy.auctionSequence}</p>
+          <p className="text-text-secondary">{review.mode === "complete" ? exitCopy.sequence : exitCopy.auctionSequence}</p>
+          {review.mode === "auction" && reviewPlan && <p>{polish.partialReview(pct(reviewPlan.keptFraction))}</p>}
+          {review.mode === "complete" && reviewPlan && s.live?.maxRedeem != null && s.live.maxRedeem < reviewPlan.remainingShares && <p role="status">{polish.vaultLimit}</p>}
         </div>}
         <p className="text-xs leading-relaxed text-text-secondary">{modal === "auction" ? liveCopy.auctionLimit + " " + exitCopy.allowanceNote : exitCopy.directNote}</p>
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1 size-4 shrink-0 accent-tokyo-600" /><span>{modal === "auction" ? liveCopy.auctionAcknowledgement : copy.confirm.irreversible}</span></label>
@@ -292,7 +264,7 @@ export function RecoveryDashboard({ controller: preview, mode: runtime = "mock",
         <div className="space-y-3 rounded-box bg-surface-secondary p-4 text-sm">
           <Row label={modal === "auction" ? words.receiveUpTo : words.receive} value={(modal === "auction" ? amount(quote?.weth ?? 0n) : amount(fresh ? directValue : 0n)) + " WETH"} />
           {modal === "auction" && reviewPlan && review?.mode === "complete" && reviewPlan.remainingShares > 2n && <><Row label={polish.vaultNext} value={amount(reviewPlan.remainingValue) + " WETH"} /><Row label={polish.totalExit} value={amount(reviewPlan.payout) + " WETH"} /></>}
-          <Row label={isLive && modal === "auction" ? liveCopy.maximumShares : words.spend} value={amount(modal === "auction" ? review?.shares ?? 0n : s.shares, 4) + words.shares} />
+          <Row label={isLive && modal === "auction" ? liveCopy.maximumShares : words.spend} value={formatEther(modal === "auction" ? review?.shares ?? 0n : s.shares) + words.shares} />
           <Row label={words.sharesSoldRecovery} value={fresh && (!s.live || s.live.principalKnown) ? pct(modal === "auction" ? quote?.recovery ?? 0 : recovery) : "—"} />
         </div>
         {modal === "auction" && !quote && <p className="text-sm text-text-secondary">{words.offerUnavailable}</p>}

@@ -105,7 +105,7 @@ try {
   console.log("CONNECTED",scenario);
   const dialog=page.getByRole("dialog");
   const exitButton = page.getByRole("button", {
-    name: scenario === "empty" ? /^Exit position/ : /^(Exit via auction|Take auction offer)/,
+    name: scenario === "empty" ? /^Review vault exit/ : /^(Review full exit|Review partial exit)/,
   });
   await expect(exitButton).toBeEnabled({ timeout: 60000 });
   await exitButton.click();

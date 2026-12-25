@@ -12,6 +12,6 @@ describe("yethCopy", () => {
 
   it("uses settlement framing for staying state", () => {
     expect(yethCopy.postClaim.stayingTitle).toBe("Recovery Position");
-    expect(yethCopy.postClaim.valueLabel).toBe("Liquidation Value");
+    expect(yethCopy.postClaim.valueLabel).toBe("Estimated exit value");
   });
 });

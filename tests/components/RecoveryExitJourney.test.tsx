@@ -20,12 +20,12 @@ function controller(scenario: "limited" | "waiting" = "limited"): RecoveryContro
   };
 }
 describe("production exit journey", () => {
-  it("names the auction and percentage, then uses one consent for the whole exit", async () => {
+  it("shows the scope, then uses one consent for the whole exit", async () => {
     const c=controller();
     const view=render(<RecoveryDashboard controller={c} mode="fork" />);
     expect(screen.queryByText("Test network")).not.toBeInTheDocument();
     expect(screen.queryByRole("button",{name:"Refresh"})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:/Exit via auction.*50.7%/}));
+    fireEvent.click(screen.getByRole("button",{name:/Review full exit/}));
     const dialog=await screen.findByRole("dialog");
     expect(within(dialog).getByText("50.7%")).toBeVisible();
     expect(within(dialog).getByText("5.068 WETH")).toBeVisible();
@@ -46,6 +46,47 @@ describe("production exit journey", () => {
     expect(c.redeem).not.toHaveBeenCalled(); // the sequencer, not presentation, owns writes
   });
 
+  it("shows both payouts before review and preserves a deliberate partial exit", async () => {
+    const c = controller();
+    const view = render(<RecoveryDashboard controller={c} mode="fork" />);
+    const [full, part] = screen.getAllByRole("radio");
+    expect(full).toHaveAccessibleName("Exit fully");
+    expect(full).toBeChecked();
+    expect(full).toHaveAccessibleDescription(/5.068 WETH/);
+    expect(part).toHaveAccessibleDescription(/0.750 WETH.*keep 89.1%/);
+    expect(screen.getByText("Recommended")).toBeVisible();
+    expect(screen.getByText("Keep all shares")).toBeVisible();
+    expect(screen.getByTestId("exit-rate")).toHaveTextContent("50.7%");
+    fireEvent.click(part);
+    expect(screen.getByTestId("exit-payout")).toHaveTextContent("0.750 WETH");
+    expect(screen.getByTestId("exit-scope")).toHaveTextContent("Sell 10.9% of your shares");
+    fireEvent.click(screen.getByRole("button", { name: "Review partial exit" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/You keep 89.1%/)).toBeVisible();
+    expect(c.exit!.start).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("checkbox"));
+    await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Confirm exit" })));
+    expect(c.exit!.start).toHaveBeenCalledWith(expect.objectContaining({ mode: "auction" }));
+    c.exit!.state = { ...initial(), phase: "complete", mode: "auction", receivedWeth: parseEther(".75"), remainingShares: parseEther("8") };
+    view.rerender(<RecoveryDashboard controller={c} mode="fork" />);
+    expect(dialog.getByText("Auction sale complete")).toBeVisible();
+    expect(dialog.getByText(/remaining shares stay in the vault/)).toBeVisible();
+    expect(dialog.queryByText("Redeem remaining shares")).not.toBeInTheDocument();
+    expect(c.redeem).not.toHaveBeenCalled();
+  });
+
+  it("reports an expired reviewed quote without inventing a zero payout", async () => {
+    const c = controller();
+    const view = render(<RecoveryDashboard controller={c} mode="fork" />);
+    fireEvent.click(screen.getByRole("button", { name: "Review full exit" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    c.snapshot = { ...c.snapshot!, auction: { ...c.snapshot!.auction, remainingWeth: 0n } };
+    view.rerender(<RecoveryDashboard controller={c} mode="fork" />);
+    expect(dialog.getByRole("alert")).toHaveTextContent("no longer available");
+    expect(dialog.queryByText("0.000 WETH")).not.toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Confirm exit" })).toBeDisabled();
+  });
+
   it("resumes a paused exit without another risk checkbox or a repeated auction", async () => {
     const c=controller();
     c.exit!.state={...initial(),phase:"paused",step:"redeem",receivedWeth:parseEther(".75"),canContinue:true};
@@ -63,7 +104,7 @@ describe("production exit journey", () => {
     c.exit!.state={...initial(),phase:"complete",receivedWeth:parseEther("2")};
     c.exit!.start=vi.fn().mockRejectedValue(new Error("Your wallet changed."));
     render(<RecoveryDashboard controller={c} mode="fork" />);
-    fireEvent.click(screen.getByRole("button",{name:/Exit via auction/}));
+    fireEvent.click(screen.getByRole("button",{name:/Review full exit/}));
     const dialog=await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox"));
     await act(async()=>fireEvent.click(within(dialog).getByRole("button",{name:"Confirm exit"})));
@@ -75,7 +116,7 @@ describe("production exit journey", () => {
   it("normal direct redemption asks for confirmation, never a transaction hash", async () => {
     const c=controller("waiting");
     const view=render(<RecoveryDashboard controller={c} mode="fork" />);
-    fireEvent.click(screen.getByRole("button",{name:/Exit position/}));
+    fireEvent.click(screen.getByRole("button",{name:/Review vault exit/}));
     const dialog=await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox"));
     await act(async()=>fireEvent.click(within(dialog).getByRole("button",{name:"Confirm exit"})));
@@ -105,7 +146,7 @@ describe("production exit journey", () => {
     c.exit!.state={...initial(),phase:"paused",step:"take",error:"The auction offer changed.",canContinue:false};
     render(<RecoveryDashboard controller={c} mode="fork" />);
     expect(screen.queryByRole("button",{name:"Continue exit"})).not.toBeInTheDocument();
-    expect(screen.getByRole("button",{name:/Exit via auction/})).toBeEnabled();
+    expect(screen.getByRole("button",{name:/Review full exit/})).toBeEnabled();
   });
   it("keeps the completed exit in the headline across tabs, with its own receipt link", () => {
     const c=controller();

@@ -80,6 +80,18 @@ Future auctions and donations are excluded from the forecast.
 Recovery-held Yield Vault assets are not added again to total invested capital.
 Auction kicks and recycled proceeds are not new external funding.
 
+## Choosing an exit
+
+The account summary shows the claim and current vault value before any auction.
+The decision shows estimated WETH first, then the recovery percentage for the shares sold or redeemed.
+The percentage is omitted if principal is unverified.
+The vault timeline and public estimates follow the personal decision.
+
+Full exit is the recommended default. When an auction covers only part, both choices show the WETH payout up front.
+The auction-only choice states how much stays invested and does not schedule a redemption.
+If redemption is limited the review warns that the user may need to finish later.
+Keeping every share takes no action and remains exposed to vault and strategy risk.
+
 ## Transaction behavior
 
 The review records the account, chain, round, requested WETH, and maximum shares.
