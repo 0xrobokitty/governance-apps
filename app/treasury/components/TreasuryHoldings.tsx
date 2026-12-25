@@ -16,11 +16,11 @@ export function TreasuryAccountHoldings({ feed, group, excludeYfi }: {
   const label = group.kind === "robo" ? copy.robo : group.accounts[0].label;
   return (
     <section aria-labelledby={"treasury-account-" + group.id} className="min-w-0 space-y-2" data-testid={"treasury-account-group-" + group.id}>
-      <div className="flex min-w-0 items-baseline justify-between gap-4 py-1">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1">
         <h2 id={"treasury-account-" + group.id} className="min-w-0 text-base font-bold">{label}</h2>
-        <span className="shrink-0 text-right font-number text-sm tabular-nums">
+        <span className="min-w-0 max-w-full text-right font-number text-sm tabular-nums">
           <span className="sr-only">{copy.pricedSubtotal}: </span><UsdValue value={group.pricedUsdValue} />
-          {group.unpricedCount ? <span className="mt-0.5 block font-sans text-[10px] text-text-secondary">{copy.partialValuation}<span className="sr-only"> · {group.unpricedCount} {copy.unpriced}</span></span> : null}
+          {group.unpricedCount ? <span className="mt-0.5 block font-sans text-xs text-text-secondary">{group.unpricedCount} {copy.unpriced}</span> : null}
         </span>
       </div>
       <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
@@ -54,15 +54,15 @@ export function TreasuryHoldings({ feed, holdings, excludeYfi, label }: {
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
-    <Table className="table-fixed" aria-label={label}>
-      <TableHeader>
+    <Table className="table-fixed max-sm:block" aria-label={label}>
+      <TableHeader className="max-sm:sr-only">
         <TableRow className="bg-surface-secondary/30">
           <TableHead scope="col" className="h-9 w-[40%] px-3 text-xs sm:w-[44%] sm:px-4">{copy.holding}</TableHead>
           <TableHead scope="col" className="h-9 w-[27%] px-1.5 text-right text-xs sm:w-[29%] sm:px-2">{copy.quantity}</TableHead>
           <TableHead scope="col" className="h-9 w-[33%] px-2 text-right text-xs sm:w-[27%] sm:px-4">{copy.value}</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="max-sm:block">
         {holdings.map((holding) => {
           const open = expanded === holding.id;
           const account = feed.accounts.find((entry) => entry.id === holding.accountId);
@@ -72,30 +72,30 @@ export function TreasuryHoldings({ feed, holdings, excludeYfi, label }: {
           const purpose = holding.purpose === "strategic" ? copy.strategic : holding.purpose === "product-seed" ? copy.seed : null;
           return (
             <Fragment key={holding.id}>
-              <TableRow>
-                <TableCell className="px-3 py-1.5 sm:px-4">
-                  <button type="button" onClick={() => setExpanded(open ? null : holding.id)} aria-expanded={open} aria-controls={"treasury-holding-" + holding.id} aria-label={copy.details + " — " + holding.asset.symbol + " at " + account?.label} className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary">
+              <TableRow className="max-sm:grid max-sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] max-sm:items-center">
+                <TableCell className="min-w-0 px-3 pt-1.5 sm:px-4 sm:pb-1.5">
+                  <button type="button" onClick={() => setExpanded(open ? null : holding.id)} aria-expanded={open} aria-controls={open ? "treasury-holding-" + holding.id : undefined} aria-label={copy.details + " — " + holding.asset.symbol + " at " + account?.label} className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary">
                     <TreasuryAssetIcon asset={holding.underlying?.asset ?? holding.asset} />
                     <span className="min-w-0">
-                      <span className="block break-words text-xs font-bold sm:text-sm">{holding.asset.symbol}</span>
-                      {purpose ? <span className="mt-0.5 inline-block whitespace-nowrap rounded bg-surface-secondary px-1.5 py-0.5 text-[10px] text-text-secondary">{purpose}</span> : null}
+                      <span className="block break-words text-sm font-semibold">{holding.asset.symbol}</span>
+                      {purpose ? <span className="mt-0.5 inline-block max-w-full rounded bg-surface-secondary px-1.5 py-0.5 text-xs text-text-secondary">{purpose}</span> : null}
                     </span>
                     <span className={"ml-auto text-text-secondary" + (purpose ? " self-start mt-0.5" : "")}><Chevron open={open} /></span>
                   </button>
                 </TableCell>
-                <TableCell className="whitespace-nowrap px-1.5 py-2 text-right font-sans text-xs tabular-nums sm:px-2 sm:font-number sm:text-sm" title={fullBalance}>
-                  <span className="block truncate sm:hidden">{compactBalance}</span><span className="hidden truncate sm:block">{fullBalance}</span>
+                <TableCell className="min-w-0 px-3 pt-0 pb-2 text-left text-xs tabular-nums text-text-secondary sm:px-2 sm:pt-2 sm:text-right sm:font-number sm:text-sm sm:text-text-primary" title={fullBalance}>
+                  <span className="block sm:hidden">{compactBalance} <span>{holding.asset.symbol}</span></span><span className="hidden sm:block">{fullBalance}</span>
                 </TableCell>
-                <TableCell className="whitespace-nowrap px-2 py-2 text-right font-sans text-xs tabular-nums sm:px-4 sm:font-number sm:text-sm">
-                  <UsdValue value={value} />
-                  {holding.valuation.redemption && !excludeYfi ? <span className="mt-0.5 block whitespace-normal font-sans text-[10px] leading-tight text-text-secondary">{copy.redemptionReference}</span> : null}
-                  {holding.valuation.redemption?.fundingStatus === "awaiting-yfi" ? <span className="mt-0.5 block whitespace-normal font-sans text-[10px] leading-tight text-text-secondary">{copy.awaitingYfiFunding}</span> : null}
-                  {holding.valuation.status === "stale" ? <span className="mt-0.5 block font-sans text-[10px] text-text-secondary">{copy.priceStale}</span> : null}
+                <TableCell className="min-w-0 px-3 py-2 text-right text-sm tabular-nums max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 sm:px-4 sm:font-number">
+                  <span className="font-medium"><UsdValue value={value} /></span>
+                  {holding.valuation.redemption && !excludeYfi ? <span className="mt-0.5 block whitespace-normal font-sans text-xs leading-tight text-text-secondary">{copy.redemptionReference}</span> : null}
+                  {holding.valuation.redemption?.fundingStatus === "awaiting-yfi" ? <span className="mt-0.5 block whitespace-normal font-sans text-xs leading-tight text-text-secondary">{copy.awaitingYfiFunding}</span> : null}
+                  {holding.valuation.status === "stale" ? <span className="mt-0.5 block font-sans text-xs text-text-secondary">{copy.priceStale}</span> : null}
                 </TableCell>
               </TableRow>
               {open ? (
-                <TableRow id={"treasury-holding-" + holding.id} className="bg-surface-secondary/40">
-                  <TableCell colSpan={3} className="px-4 py-3">
+                <TableRow id={"treasury-holding-" + holding.id} className="bg-surface-secondary/40 max-sm:block">
+                  <TableCell colSpan={3} className="px-4 py-3 max-sm:block">
                     <HoldingDetails feed={feed} holding={holding} />
                   </TableCell>
                 </TableRow>
@@ -113,7 +113,7 @@ function HoldingDetails({ feed, holding }: { feed: TreasuryFeed; holding: Treasu
   const team = feed.teams.find((entry) => entry.id === holding.accountableTeamId);
   const lookalike = treasuryLookalike(holding.asset);
   return (
-    <dl className="grid min-w-0 gap-x-6 gap-y-3 text-xs leading-5 [overflow-wrap:anywhere] sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="grid min-w-0 gap-x-6 gap-y-3 text-sm leading-5 [overflow-wrap:anywhere] sm:grid-cols-2 lg:grid-cols-3">
       <div><dt className="text-text-secondary">{copy.assetName}</dt><dd>{holding.asset.name}</dd></div>
       {lookalike ? <div><dt className="text-text-secondary">{copy.identity}</dt><dd>{copy.lookalikeNote} <a className={treasuryLinkClass} href={lookalike.source} target="_blank" rel="noopener noreferrer">{lookalike.symbol} {copy.issuerReference} ↗</a><span className="block">{lookalike.address}</span></dd></div> : null}
       <div><dt className="text-text-secondary">{copy.quantity}</dt><dd className="font-number tabular-nums">{formatTreasuryAmount(holding.balanceRaw, holding.asset.decimals)} {holding.asset.symbol}</dd></div>

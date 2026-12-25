@@ -16,7 +16,8 @@ test("treasury tabs and compact disclosures support keyboard navigation", async 
   await expect(page.getByRole("columnheader", { name: "Funded", exact: true })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Current", exact: true })).toBeVisible();
   const aerodrome = page.getByTestId("treasury-allocation-aerodrome-liquidity-loan");
-  await expect(aerodrome.getByRole("img", { name: "Not available" })).toHaveText("—");
+  await expect(aerodrome.getByText("Unknown")).toBeVisible();
+  await expect(page.getByTestId("treasury-portfolio-value")).toHaveCount(0);
   const position = aerodrome.getByRole("button");
   await position.focus();
   await page.keyboard.press("Enter");
@@ -64,7 +65,7 @@ test("treasury stays readable on mobile with enlarged text and dark theme", asyn
           const style = getComputedStyle(element);
           const range = document.createRange();
           range.selectNodeContents(element);
-          return style.whiteSpace === "nowrap" && range.getBoundingClientRect().width <= element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
+          return element.scrollWidth <= element.clientWidth + 1 && range.getBoundingClientRect().width <= element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
         })).toBe(true);
       }
     }
@@ -84,7 +85,7 @@ test("treasury stays readable on mobile with enlarged text and dark theme", asyn
         expect(await values.nth(i).evaluate((element) => {
           const cell = element.closest("td")!;
           const style = getComputedStyle(cell);
-          return getComputedStyle(element).whiteSpace === "nowrap" && element.getBoundingClientRect().width <= cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
+          return element.getClientRects().length === 1 && element.getBoundingClientRect().width <= cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
         })).toBe(true);
       }
     }
@@ -124,4 +125,17 @@ test("treasury wraps maximum-length metadata and sources at 320 pixels", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.addStyleTag({ content: "html { font-size: 125%; }" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("shared portfolio filters survive reload and preserve the global valuation", async ({ page }) => {
+  await page.goto("/treasury?ref=review#holdings");
+  await page.getByRole("combobox", { name: "Accountable team" }).selectOption("vaults");
+  await page.getByRole("button", { name: "Include YFI" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Include YFI" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("combobox", { name: "Accountable team" })).toHaveValue("vaults");
+  await expect(page.getByText("Filtered subtotal").locator("..")).toContainText("$2,046,236");
+  await expect(page.getByTestId("treasury-portfolio-value")).toHaveText("$2,974,236");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/treasury\?ref=review&withoutYfi=1#holdings$/);
 });

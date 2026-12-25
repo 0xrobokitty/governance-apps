@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTreasuryView } from "@/lib/hooks/useTreasury";
 import { useTeamsData } from "@/lib/hooks/useTeamsData";
 import { useDocumentVisibility } from "@/lib/hooks/usePollingGate";
 import type { FundFeed } from "@/lib/schemas/discretionary-fund";
 import { fundSnapshot, readFund } from "@/lib/clients/treasury/fund/onchain";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { AddressLink, TransactionLink } from "@/components/ui/ExplorerLink";
@@ -23,21 +24,21 @@ import { Chevron, MissingValue, TreasurySelect, treasuryLinkClass } from "./Trea
 
 const signalBase = "https://snapshot.box/#/s:ybc.styfi.eth/proposal/";
 const numeric = "font-number tabular-nums";
-const secondary = "text-xs text-text-secondary";
+const secondary = "text-sm text-text-secondary";
 
 function Reference({ href, children }: { href: string; children: React.ReactNode }) {
   return <a className={treasuryLinkClass} href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
 }
 
 function FundSummary({ snapshot, update }: { snapshot: ReturnType<typeof summarizeFund>; update?: React.ReactNode }) {
-  const { paid, remaining, percentRemaining } = snapshot;
+  const { paid, remaining, percentRemaining, held } = snapshot;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div className="space-y-1.5">
           <h2 className={secondary}>{copy.remaining}</h2>
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <span className={numeric + " text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl"}>
+            <span className={numeric + " text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"}>
               {fundDollars(remaining)}
             </span>
             <span className="text-sm font-medium text-text-secondary">{percentRemaining}% {copy.left}</span>
@@ -55,11 +56,15 @@ function FundSummary({ snapshot, update }: { snapshot: ReturnType<typeof summari
           </div>
         ))}
       </dl>
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        <span className="text-text-secondary">{copy.balance}</span>
+        <span className={numeric}>{held === null ? copy.missingPrice : usdcBalance(held) + " USDC"}</span>
+      </p>
     </div>
   );
 }
 
-function FundingDetails({ data, held }: { data: FundSnapshot; held: bigint | null }) {
+function FundingDetails({ data }: { data: FundSnapshot }) {
   return (
     <section className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -68,7 +73,6 @@ function FundingDetails({ data, held }: { data: FundSnapshot; held: bigint | nul
       </div>
       <dl className="space-y-2 text-xs">
         {([
-          [copy.balance, held === null ? <MissingValue key="missing" /> : usdcBalance(held) + " USDC"],
           [copy.shares, formatTreasuryAmount(String(data.shares), 6) + " yvUSDC-1"],
           [copy.idle, formatTreasuryAmount(String(data.idleUsdc), 6) + " USDC"],
         ] as const).map(([label, amount]) => (
@@ -78,7 +82,6 @@ function FundingDetails({ data, held }: { data: FundSnapshot; held: bigint | nul
           </div>
         ))}
       </dl>
-      {held === null ? <p className={secondary}>{copy.missingPrice}</p> : null}
       {data.funding?.length ? (
         <ul className="divide-y divide-border border-t border-border text-xs">
           {data.funding.map((t, i) => (
@@ -175,8 +178,14 @@ function ExpenseDetails({ expense }: { expense: Expense }) {
   );
 }
 
-function Expenses({ rows, title, earlier = false, showTotals }: { rows: Expense[]; title: string; earlier?: boolean; showTotals: boolean }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+function Expenses({ rows, title, earlier = false, filtered }: { rows: Expense[]; title: string; earlier?: boolean; filtered: boolean }) {
+  const { params, updateView } = useTreasuryView();
+  const expanded = rows.find((row) => row.id === params.get("expense"))?.id;
+  const [showHistory, setShowHistory] = useState(false);
+  const visible = !earlier || filtered || showHistory || !!expanded;
+  useEffect(() => {
+    if (expanded) document.getElementById("expense-" + expanded)?.scrollIntoView?.({ block: "nearest" });
+  }, [expanded]);
   const totals = expenseTotals(rows);
   return (
     <section className="space-y-2">
@@ -185,15 +194,24 @@ function Expenses({ rows, title, earlier = false, showTotals }: { rows: Expense[
           <h3 className="text-sm font-bold">{title} <span className={secondary + " ml-1"}>({rows.length})</span></h3>
           <Reference href={decision}>{earlier ? copy.reportDate : copy.authorization}</Reference>
         </div>
-        {showTotals ? (
+        {earlier || filtered ? (
           <div className={secondary + " flex flex-wrap gap-x-4 gap-y-1"}>
             <span>{earlier ? copy.settled : copy.paid} <strong className={numeric + " text-text-primary"}>{fundDollars(totals.paid)}</strong></span>
             {totals.committed > 0n ? <span>{copy.committed} <strong className={numeric + " text-text-primary"}>{fundDollars(totals.committed)}</strong></span> : null}
           </div>
         ) : null}
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-        <Table aria-label={title} className="table-fixed">
+      {earlier && !filtered ? (
+        <button type="button" className={treasuryLinkClass + " font-medium"} aria-expanded={visible}
+          aria-controls="previous-expenses" onClick={() => {
+            if (expanded) updateView({ expense: "" });
+            setShowHistory(!visible);
+          }}>
+          <Chevron open={visible} />{visible ? copy.hideHistory : copy.viewHistory(rows.length)}
+        </button>
+      ) : null}
+      <div id={earlier ? "previous-expenses" : undefined} hidden={!visible} className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+        {visible ? <Table aria-label={title} className="table-fixed">
           <TableHeader>
             <TableRow className="bg-surface-secondary/30 [&_th]:text-text-secondary">
               <TableHead scope="col" className="h-9 w-[59%] px-3 text-xs md:w-[35%]">{copy.activity}</TableHead>
@@ -214,14 +232,14 @@ function Expenses({ rows, title, earlier = false, showTotals }: { rows: Expense[
                 ? tokenAmount(expense.record, expense.unclaimed) : fundDollars(expense.paid + expense.committed);
               return (
                 <Fragment key={expense.id}>
-                  <TableRow>
+                  <TableRow id={"expense-" + expense.id} className="scroll-mt-24">
                     <TableCell className="px-3 py-1.5">
-                      <button type="button" className="flex min-h-10 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
-                        onClick={() => setExpanded(open ? null : expense.id)} aria-expanded={open} aria-controls={open ? "details-" + expense.id : undefined}>
+                      <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+                        onClick={() => { if (earlier && !filtered) setShowHistory(true); updateView({ expense: open ? "" : expense.id }); }} aria-expanded={open} aria-controls={open ? "details-" + expense.id : undefined}>
                         <span className="text-text-secondary"><Chevron open={open} /></span>
                         <span className="min-w-0">
                           <span className="block text-xs font-bold sm:text-sm">{expense.source === "manual" ? expense.record.title : expense.title ?? copy.approvals + " #" + expense.record.index}</span>
-                          <span className="mt-1 block text-[11px] text-text-secondary md:hidden">{expense.team} · {method}{expense.timestamp ? <> · {date}</> : null}</span>
+                          <span className="mt-1 block text-xs text-text-secondary md:hidden">{expense.team} · {method}{expense.timestamp ? <> · {date}</> : null}</span>
                         </span>
                       </button>
                     </TableCell>
@@ -231,7 +249,7 @@ function Expenses({ rows, title, earlier = false, showTotals }: { rows: Expense[
                     <TableCell className="hidden px-2 py-2 text-xs md:table-cell">{status}</TableCell>
                     <TableCell className="px-1.5 py-2 text-right sm:px-3">
                       <span data-testid="fund-amount" className={numeric + " text-xs font-medium sm:text-sm"}>{amount}</span>
-                      <span className="mt-1 block text-[11px] text-text-secondary md:hidden">{status}</span>
+                      <span className="mt-1 block text-xs text-text-secondary md:hidden">{status}</span>
                     </TableCell>
                   </TableRow>
                   {open ? (
@@ -243,7 +261,7 @@ function Expenses({ rows, title, earlier = false, showTotals }: { rows: Expense[
               );
             })}
           </TableBody>
-        </Table>
+        </Table> : null}
       </div>
     </section>
   );
@@ -256,8 +274,9 @@ export function DiscretionaryFund({ data = reviewFund, preview = true, update }:
   const allExpenses = [...snapshot.current, ...snapshot.history];
   const totals = spendingByTeam(allExpenses);
   const statuses = [...new Set(allExpenses.map((row) => row.status))];
-  const [team, setTeam] = useState("");
-  const [status, setStatus] = useState("");
+  const { params, updateView } = useTreasuryView();
+  const team = params.get("attribution") ?? "";
+  const status = params.get("payment");
   const selectedTeam = totals.has(team) ? team : "";
   const selectedStatus = statuses.find((value) => value === status) ?? "";
   const filtered = Boolean(selectedTeam || selectedStatus);
@@ -272,34 +291,34 @@ export function DiscretionaryFund({ data = reviewFund, preview = true, update }:
           <h2 id="fund-expenses" tabIndex={-1} className="scroll-mt-24 text-lg font-bold focus:outline-none">{copy.records}</h2>
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 max-sm:[&>span]:flex-[1_1_8rem] sm:w-auto sm:max-w-full">
             {filtered ? (
-              <Button size="sm" variant="ghost" className="order-last sm:order-first" onClick={() => { setTeam(""); setStatus(""); }}>
+              <Button size="sm" variant="ghost" className="order-last min-h-11 sm:order-first" onClick={() => { updateView({ attribution: "", payment: "", expense: "" }); }}>
                 {copy.clear}
               </Button>
             ) : null}
-            <TreasurySelect aria-label={copy.filter} value={selectedTeam} onChange={(event) => setTeam(event.target.value)}>
+            <TreasurySelect aria-label={copy.filter} value={selectedTeam} onChange={(event) => updateView({ attribution: event.target.value, expense: "" })}>
               <option value="">{copy.all}</option>
               {Array.from(totals.keys(), (name) => <option key={name}>{name}</option>)}
             </TreasurySelect>
-            <TreasurySelect aria-label={copy.status} value={selectedStatus} onChange={(event) => setStatus(event.target.value)}>
+            <TreasurySelect aria-label={copy.status} value={selectedStatus} onChange={(event) => updateView({ payment: event.target.value, expense: "" })}>
               <option value="">{copy.allStatuses}</option>
               {statuses.map((id) => <option key={id} value={id}>{copy.labels[id]}</option>)}
             </TreasurySelect>
           </div>
         </div>
-        {current.length ? <Expenses rows={current} title={copy.current} showTotals={filtered} /> : null}
+        {filtered ? <p className={secondary}>{copy.expenseScope}</p> : null}
+        {current.length ? <Expenses rows={current} title={copy.current} filtered={filtered} /> : null}
         {!filtered && !current.length ? <p className={secondary}>{copy.noActivity}</p> : null}
-        {history.length ? <Expenses rows={history} title={copy.history} earlier showTotals /> : null}
+        {history.length ? <Expenses rows={history} title={copy.history} earlier filtered={filtered} /> : null}
         {!current.length && !history.length ? <p role="status" className={secondary}>{copy.empty}</p> : null}
       </section>
       <div className="grid gap-8 border-t border-border pt-5 lg:grid-cols-2 lg:gap-14">
         <AttributionBreakdown totals={totals} selected={selectedTeam} onSelect={(name) => {
-          setTeam(name);
-          setStatus("");
+          updateView({ attribution: name, payment: "", expense: "" });
           const heading = document.getElementById("fund-expenses");
           heading?.focus({ preventScroll: true });
           heading?.scrollIntoView?.({ block: "start" });
         }} />
-        <FundingDetails data={data} held={snapshot.held} />
+        <FundingDetails data={data} />
       </div>
       {preview && !filtered ? (
         <section className="space-y-2">

@@ -57,6 +57,9 @@ for (const { host, path } of [
       await page.getByRole("tab", { name: "Loans & allocations", exact: true }).click();
       await expect(page.getByRole("columnheader", { name: "Funded", exact: true })).toBeVisible();
       await page.reload();
+      await expect(page.getByRole("tab", { name: "Loans & allocations", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("columnheader", { name: "Funded", exact: true })).toBeVisible();
+      await page.getByRole("tab", { name: "Portfolio", exact: true }).click();
       await expect(page.getByTestId("treasury-portfolio-value")).toHaveText("$8,974,236");
       expect(feedRequests).toBeGreaterThan(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -68,6 +71,10 @@ for (const { host, path } of [
       for (const group of directory.groups) {
         await expect(footer.getByRole("heading", { name: group.title, exact: true })).toBeVisible();
         for (const link of group.links) {
+          if (link.app === "pulse" && process.env.NEXT_PUBLIC_ENABLE_PULSE !== "true") {
+            await expect(footer.getByRole("link", { name: /Pulse/ })).toHaveCount(0);
+            continue;
+          }
           const destination = footer.getByRole("link").filter({ hasText: link.label });
           await expect(destination).toHaveAttribute("href", resolveGovernanceAppPathHref(link.app, link.path, host));
           if (link.app === "treasury") await expect(destination).toHaveAttribute("aria-current", "location");

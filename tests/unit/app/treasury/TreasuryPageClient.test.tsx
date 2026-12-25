@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TreasuryDashboard } from "@/app/treasury/TreasuryPageClient";
 import { createTreasuryMockFeed } from "@/lib/clients/treasury/mock";
 
@@ -13,6 +13,8 @@ function show(props: Partial<React.ComponentProps<typeof TreasuryDashboard>> = {
 function holding(symbol: string) {
   return screen.getByRole("button", { name: new RegExp("^Position details — " + symbol + " at ") });
 }
+
+beforeEach(() => { window.history.replaceState(null, "", "/treasury"); });
 
 describe("treasury dashboard", () => {
   it("keeps snapshot coverage in Portfolio and closed history in Loans", async () => {
@@ -82,7 +84,7 @@ describe("treasury dashboard", () => {
     expect(screen.queryByText("2 unpriced holdings")).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: "Treasury address" }), "treasury");
     await user.selectOptions(screen.getByRole("combobox", { name: "Accountable team" }), "vaults");
-    await user.click(screen.getByRole("button", { name: "Exclude YFI" }));
+    await user.click(screen.getByRole("button", { name: "Include YFI" }));
     expect(screen.getAllByRole("button", { name: /^Position details —/ })).toHaveLength(1);
     expect(screen.getByText("230 unpriced holdings")).toBeVisible();
   });
@@ -94,7 +96,7 @@ describe("treasury dashboard", () => {
     expect(screen.getByText("Example data")).toBeVisible();
     expect(screen.getByTestId("treasury-portfolio-value")).toHaveTextContent("$8,974,236");
     expect(screen.getAllByRole("table")).toHaveLength(3);
-    await user.click(screen.getByRole("button", { name: "Exclude YFI" }));
+    await user.click(screen.getByRole("button", { name: "Include YFI" }));
     expect(screen.getByTestId("treasury-portfolio-value")).toHaveTextContent("$2,974,236");
     expect(holding("YFI")).toBeVisible();
   });
@@ -132,7 +134,7 @@ describe("treasury dashboard", () => {
     const small = screen.getByTestId("treasury-collapsed-ychad-small");
     await user.click(within(small).getByRole("button", { name: /Small balances · below \$100/ }));
     expect(holding("SMALL")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Exclude YFI" }));
+    await user.click(screen.getByRole("button", { name: "Include YFI" }));
     expect(holding("SMALL")).toBeVisible();
   });
 
@@ -145,6 +147,10 @@ describe("treasury dashboard", () => {
     expect(screen.queryByRole("button", { name: /Position details — YFI at/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("treasury-portfolio-value")).toHaveTextContent("$8,974,236");
     expect(screen.getByText("All treasury addresses")).toBeVisible();
+    expect(screen.getByText("Filtered subtotal").parentElement).toHaveTextContent("$2,046,236");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.queryByText("Filtered subtotal")).toBeNull();
+    expect(holding("YFI")).toBeVisible();
   });
 
   it("keeps funded, current and pending amounts separate and never renders expected returns", async () => {
@@ -160,13 +166,15 @@ describe("treasury dashboard", () => {
     const aerodrome = screen.getByTestId("treasury-allocation-aerodrome-liquidity-loan");
     expect(within(aerodrome).getAllByRole("listitem", { name: "33 YFI" })).toHaveLength(1);
     expect(within(aerodrome).getAllByRole("listitem", { name: "61 WETH" })).toHaveLength(1);
-    expect(within(aerodrome).getByRole("img", { name: "Not available" })).toHaveTextContent("—");
+    expect(within(aerodrome).getByText("Unknown")).toBeVisible();
+    expect(screen.queryByTestId("treasury-portfolio-value")).toBeNull();
+    expect(screen.getByText(/pending funding/)).toBeVisible();
     await user.click(within(aerodrome).getByRole("button"));
     expect(screen.queryByText("DO NOT DISPLAY EXPECTED RETURN")).not.toBeInTheDocument();
     expect(screen.queryByText("Provisional terms")).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem", { name: "33 YFI" })).toHaveLength(1);
     const stonk = screen.getByTestId("treasury-allocation-stonk-usdg-allocation");
-    expect(within(stonk).getAllByRole("img", { name: "Not available" })).toHaveLength(2);
+    expect(within(stonk).getByText("Not funded")).toBeVisible();
     expect(screen.queryByRole("listitem", { name: "200,000 USDC" })).not.toBeInTheDocument();
     await user.click(within(stonk).getByRole("button"));
     expect(screen.getByText("Planned")).toBeVisible();

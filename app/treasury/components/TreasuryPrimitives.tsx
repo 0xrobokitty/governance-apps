@@ -11,7 +11,7 @@ export function TreasurySelect({ children, ...props }: ComponentProps<"select">)
   return (
     <span className="relative block min-w-0 max-w-full">
       <select {...props}
-        className="h-10 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-border bg-surface pl-3 pr-9 text-xs text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary">
+        className="min-h-11 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-border bg-surface pl-3 pr-9 text-base sm:text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary">
         {children}
       </select>
       <IconChevron aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
@@ -19,8 +19,8 @@ export function TreasurySelect({ children, ...props }: ComponentProps<"select">)
   );
 }
 
-export const treasuryLinkClass = "inline-flex min-h-10 min-w-10 items-center gap-1 rounded-md text-xs text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary";
-export const treasurySummaryClass = "flex min-h-10 cursor-pointer items-center gap-2 rounded-md text-xs font-medium text-text-secondary transition-[color] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary motion-reduce:transition-none";
+export const treasuryLinkClass = "inline-flex min-h-11 min-w-10 items-center gap-1 rounded-md text-sm text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary";
+export const treasurySummaryClass = "flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm font-medium text-text-secondary transition-[color] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-primary motion-reduce:transition-none";
 
 export function MissingValue({ label = copy.unavailable }: { label?: string }) {
   return <span role="img" aria-label={label}>—</span>;

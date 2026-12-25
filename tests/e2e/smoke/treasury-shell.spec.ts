@@ -19,7 +19,7 @@ test("treasury renders compact portfolio and allocation tables", async ({ page, 
 test("treasury filters holdings and keeps valuation scope explicit", async ({ page }) => {
   await page.goto("/treasury");
   await expect(page.getByTestId("treasury-portfolio-value")).toBeVisible();
-  await page.getByRole("button", { name: "Exclude YFI" }).click();
+  await page.getByRole("button", { name: "Include YFI" }).click();
   await expect(page.getByTestId("treasury-portfolio-value")).toHaveText("$2,974,236");
   await page.getByRole("combobox", { name: "Accountable team" }).selectOption("vaults");
   await expect(page.getByRole("button", { name: /Position details — yvUSD at/ })).toBeVisible();

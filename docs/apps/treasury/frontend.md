@@ -12,15 +12,17 @@ Rows with known values below $100 stay in a collapsed group. The threshold uses 
 
 Each group subtotal includes its collapsed priced balances. Subtotals add producer values with exact decimal arithmetic. The headline remains the producer summary.
 
-Rows show token icons, balances, values, and small purpose pills. Expanded details show custody, withdrawal conditions, valuation sources, and accountable teams. Icons use reviewed Yearn files and token-list image references, keyed by chain and token address. Unlisted assets use the fixed Yearn token service. Vaults can use the supplied underlying asset icon. Image failures show a neutral fallback. Mobile rows use compact balance precision; expanded rows retain the usual six-decimal display.
+Rows show token icons, balances, values, and small purpose pills. Expanded details show custody, withdrawal conditions, valuation sources, and accountable teams. Icons use reviewed Yearn files and token-list image references, keyed by chain and token address. Unlisted assets use the fixed Yearn token service. Vaults can use the supplied underlying asset icon. Image failures show a neutral fallback. At phone widths the asset and dollar amount share the first line. A second line gives quantity in token units. Expand the row for six-decimal balance precision.
 
-The value summary covers all addresses. Address and team filters change the list only. The YFI control changes valuations, but retains asset balances.
+The portfolio headline covers all addresses. Scope, missing prices and any redemption reference appear next to it. Snapshot details open there. Address and team filters add a separate subtotal of the matching priced holdings, including collapsed amounts. No prices means no subtotal. **Clear filters** restores the whole list without changing the valuation basis. **Include YFI** starts on. Switching it off changes the valuations and preserves balances.
+
+The address bar stores selected filters in `address` (group ID), `team` (team ID) and `withoutYfi=1`. The selection must match the validated report. The team filter applies to both the portfolio and the loans list. Closed history remains complete. Filters replace the current URL and tabs create history entries.
 
 Purpose and withdrawal conditions are separate. Strategic capital is part of the portfolio, but the app does not describe portfolio value as spendable capital.
 
-Loans & allocations uses a table with position, funding, current amount, team, and reference columns. Pending allocations show planned funding. Unknown amounts show a dash. Expected-return fields remain in the feed contract but do not appear in this view. Additional evidence and notes stay in row disclosures. OTC inventory distinguishes unreconciled funding from unsold st-yCRV shares and liquid yCRV. The UI does not add these token quantities together.
+Loans & allocations uses a table with position, funding, current amount, team, and reference columns. The headline counts positions and calls out those awaiting funding. It never aggregates unlike assets. Pending rows identify the unfunded state, with planned amounts on expansion. Unknown amounts say **Unknown**. On phones each position has a full-width name followed by labelled amounts. Expected-return fields remain in the feed contract but do not appear in this view. Additional evidence and notes stay in row disclosures. OTC inventory distinguishes unreconciled funding from unsold st-yCRV shares and liquid yCRV. The UI does not add these token quantities together.
 
-Closed positions appear only in Loans & allocations, in a collapsed list. Snapshot details and the unpriced-holdings count appear only in Portfolio. The count covers the complete snapshot, including collapsed rows, and does not change with account or team filters. The shared headline retains its partial-value label on both tabs. Each item has a disposition, a short note, and an evidence link.
+Closed positions appear only in Loans & allocations, in a collapsed list. Snapshot details and the unpriced-holdings count appear only in Portfolio. The count covers the complete snapshot, including collapsed rows, and does not change with account or team filters. Portfolio totals stay in Portfolio. Each item has a disposition, a short note, and an evidence link.
 
 ## Data boundary
 
@@ -119,7 +121,7 @@ The deployment workflows run typecheck, lint, unit tests, production environment
 
 ## Shared app discovery
 
-The shared footer groups links to staking, governance, and contributor apps.
+The shared footer groups positions, DAO proposals, contributors and reports.
 It includes the public governance-apps GitHub repository.
 Links stay within the current local, preview, or production environment.
 Destination links respect each app's release flag.
@@ -142,7 +144,7 @@ In mock mode the tab uses a fixed replay, including illustrative standalone vote
 
 [Executed proposal 1](https://dao.yearn.fi/proposals/1?chain=1&voting=0x543e8871562a8c53e8b6a26835aeecb3a5a13070) separates the September 30 reconciliation from the new $250,000 authorization. Preserve the earlier 14 payments and two commitments as reported. The unspent budget and blue bar start at $250,000 and decrease with net distributor costs and confirmed manual payments in the renewal round. Costs and refunds use 18 decimal places. Only recorded claims consume approval usage. No additional accountant total is added. Direct USDC and yvUSDC-1 converted to USDC measure assets at the distributor, without promising withdrawal capacity. Review subsequent renewals, cross-allocation settlements and new custody assets explicitly before changing these accounting boundaries.
 
-Open `/treasury?tab=fund` to share the fund view. The Portfolio tab remains the default when the feature is disabled. Browser navigation restores the tab. Expenses are grouped by approval round. The method identifies manual and distributor entries within each round. Neither funding transfers nor contract period changes start a new round. Select a team under **Spending by attribution** to return to its expenses across both rounds. Filters leave the budget, funding details and team totals unchanged.
+Open `/treasury?tab=fund` to share the fund view. The Portfolio tab remains the default when the feature is disabled. Browser navigation restores the tab. Expenses are grouped by approval round. The previous round opens on request, for a matching filter, or for a linked record. Its count, paid amount and commitments remain visible when collapsed. Expand a payment to share its exact view. For example, `?tab=fund&expense=history-12` opens reconciliation item 12. The `attribution` and `payment` filters refer only to expenses. Changing them clears the selected expense. The distributor balance appears alongside the budget so readers can compare the two. The method identifies manual and distributor entries within each round. Neither funding transfers nor contract period changes start a new round. Select a team under **Spending by attribution** to return to its expenses across both rounds. Filters leave the budget, funding details and team totals unchanged.
 
 The fund uses the shared app directory. For a production-style review, keep `NEXT_PUBLIC_ENABLE_GOVERNANCE_DISCOVERY=true` and the existing app flags for DAO, Treasury, yETH, Teams and YBC enabled at build time. Omitting an app flag hides its footer link. The enabled Treasury rollout test checks the full directory and current app marker on the shared, preprod and production hosts.
 

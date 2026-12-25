@@ -12,6 +12,27 @@ import { resolveHostPrefix } from "@/lib/runtime/host-routing";
 
 const tabChange = "treasury:tab-change";
 
+type ViewKey = "address" | "team" | "withoutYfi" | "attribution" | "payment" | "expense";
+type Changes = Partial<Record<ViewKey, string>>;
+
+// Keep Back for tab changes. Within a tab, share exactly the selected report.
+function updateView(changes: Changes) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href === window.location.href) return;
+  window.history.replaceState(null, "", url);
+  window.dispatchEvent(new Event(tabChange));
+}
+
+export function useTreasuryView() {
+  const search = useSyncExternalStore(subscribeLocation, getSearch, getServerSearch);
+  const params = new URLSearchParams(search);
+  return { params, updateView };
+}
+
 function selectTab(next: TreasuryTab) {
   const url = new URL(window.location.href);
   if (next === "portfolio") url.searchParams.delete("tab");
@@ -34,8 +55,7 @@ const getSearch = () => window.location.search;
 const getServerSearch = () => "";
 
 export function useTreasury() {
-  const search = useSyncExternalStore(subscribeLocation, getSearch, getServerSearch);
-  const params = new URLSearchParams(search);
+  const { params } = useTreasuryView();
   const view = params.get("tab");
   const tab: TreasuryTab = view === "fund" || view === "allocations" ? view : "portfolio";
   const mocks = isTreasuryMockRuntimeEnabled();

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TreasuryDashboard } from "@/app/treasury/TreasuryPageClient";
 import { createTreasuryMockFeed } from "@/lib/clients/treasury/mock";
 
@@ -12,6 +12,8 @@ function show(scenario: "redemption" | "redemption-funded" = "redemption") {
   const button = screen.getByRole("button", { name: "Position details — dYFI at ychad.eth" });
   return { button, row: button.closest("tr")! };
 }
+
+beforeEach(() => { window.history.replaceState(null, "", "/treasury"); });
 
 describe("dYFI redemption reference", () => {
   it("qualifies the included value and shows exact funding details without treating inventory as proceeds", async () => {
@@ -32,7 +34,7 @@ describe("dYFI redemption reference", () => {
   it("removes the reference qualifier when excluding YFI while preserving the holding and funding state", async () => {
     const user = userEvent.setup();
     const { button, row } = show();
-    await user.click(screen.getByRole("button", { name: "Exclude YFI" }));
+    await user.click(screen.getByRole("button", { name: "Include YFI" }));
     expect(screen.getByTestId("treasury-portfolio-value")).toHaveTextContent("$2,974,236");
     expect(screen.queryByText("Includes redemption reference")).not.toBeInTheDocument();
     expect(screen.queryByText("Redemption reference", { exact: true })).not.toBeInTheDocument();

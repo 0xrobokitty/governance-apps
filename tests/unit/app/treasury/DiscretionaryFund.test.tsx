@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TreasuryDashboard } from "@/app/treasury/TreasuryPageClient";
 import { createTreasuryMockFeed } from "@/lib/clients/treasury/mock";
 import type { ManualPayment } from "@/lib/clients/treasury/fund/history";
@@ -12,6 +12,8 @@ function show(live = false) {
   if (live) feed.mode = "live";
   render(<TreasuryDashboard feed={feed} now={feed.generatedAt} onRefresh={vi.fn()} />);
 }
+
+beforeEach(() => { window.history.replaceState(null, "", "/treasury"); });
 
 describe("discretionary fund", () => {
   it("keeps the replay out of live Treasury", () => {
@@ -110,7 +112,7 @@ describe("discretionary fund", () => {
     show();
     await user.click(screen.getByRole("tab", { name: "Discretionary fund" }));
     expect(screen.queryByText("Portfolio value")).toBeNull();
-    expect(screen.queryByText("Exclude YFI")).toBeNull();
+    expect(screen.queryByText("Include YFI")).toBeNull();
     const bar = screen.getByRole("progressbar", { name: "Unspent budget" });
     expect(bar).toHaveAttribute("aria-valuenow", "96");
     expect(bar.firstElementChild).toHaveStyle({ width: "96%" });

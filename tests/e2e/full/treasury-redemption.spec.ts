@@ -17,7 +17,7 @@ test("dYFI reference remains qualified and readable on mobile", async ({ page },
   await expect(page.getByRole("link", { name: "Redemption contract: 0x4707c855323545223fa2ba4150a83950f6f53b6e", exact: true })).toHaveAttribute("href", "https://etherscan.io/address/0x4707c855323545223fa2ba4150a83950f6f53b6e");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("treasury-dyfi-reference-mobile.png"), fullPage: true });
-  await page.getByRole("button", { name: "Exclude YFI", exact: true }).click();
+  await page.getByRole("button", { name: "Include YFI", exact: true }).click();
   await expect(page.getByTestId("treasury-portfolio-value")).toHaveText("$2,974,236");
   await expect(page.getByText("Includes redemption reference", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Redemption reference", { exact: true })).toHaveCount(0);

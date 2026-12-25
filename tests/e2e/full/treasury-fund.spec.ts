@@ -10,6 +10,8 @@ test("discretionary fund traces payments by approval round and method", { tag: "
   await expect(fund).toContainText("$240,000");
   await expect(fund.getByRole("progressbar", { name: "Unspent budget" })).toHaveAttribute("aria-valuenow", "96");
   await expect(fund.getByRole("table", { name: "Current round" }).getByRole("cell", { name: "Distributor", exact: true })).toBeVisible();
+  await expect(fund.getByRole("table", { name: "Previous round" })).toHaveCount(0);
+  await fund.getByRole("button", { name: "View 16 expenses" }).click();
   await expect(fund.getByRole("table", { name: "Previous round" }).getByRole("cell", { name: "Manual", exact: true })).toHaveCount(16);
   await expect(page.getByTestId("governance-app-footer").getByRole("link", { name: /Treasury/ })).toHaveAttribute("href", "/treasury");
   await expect(fund).toContainText("124,420.742053 yvUSDC-1");
@@ -60,4 +62,15 @@ test("fund links survive reload and browser navigation while preserving other pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await fund.getByRole("button", { name: "Clear filters" }).click();
   await expect(fund.getByRole("table", { name: "Current round" })).toBeVisible();
+});
+
+test("a link to an earlier expense opens the correct evidence without filtering the budget", async ({ page }) => {
+  await page.goto("/treasury?tab=fund&expense=history-12");
+  const history = page.getByRole("table", { name: "Previous round" });
+  await expect(history.getByRole("button", { name: /Proposal & Vote boost/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(history.getByRole("link", { name: /Reconciliation · #12/ })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Unspent budget" })).toHaveAttribute("aria-valuenow", "96");
+  await page.getByRole("button", { name: "Hide expenses" }).click();
+  await expect(history).toHaveCount(0);
+  await expect(page).toHaveURL(/treasury\?tab=fund$/);
 });

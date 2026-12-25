@@ -97,7 +97,7 @@ export type TreasuryAccountGroup = {
 };
 
 /** Sum already-valued rows exactly; this is a display subtotal, never protocol valuation. */
-function subtotal(holdings: TreasuryHolding[], excludeYfi: boolean): string | null {
+export function treasurySubtotal(holdings: TreasuryHolding[], excludeYfi: boolean): string | null {
   const values = holdings.map((holding) => excludeYfi ? holding.valuation.usdValueExcludingYfi : holding.valuation.usdValue).filter((value): value is string => value !== null);
   if (!values.length) return null;
   const sum = values.reduce((total, value) => total + usdUnits(value), 0n);
@@ -121,7 +121,7 @@ export function groupTreasuryAccounts(feed: TreasuryFeed, holdings: TreasuryHold
   return Array.from(result, ([id, group]) => ({
     id, kind: group.kind, accounts: group.accounts,
     ...groupTreasuryHoldings(group.holdings, excludeYfi),
-    pricedUsdValue: subtotal(group.holdings, excludeYfi),
+    pricedUsdValue: treasurySubtotal(group.holdings, excludeYfi),
     unpricedCount: group.holdings.filter((holding) => (excludeYfi ? holding.valuation.usdValueExcludingYfi : holding.valuation.usdValue) === null).length,
   }));
 }
