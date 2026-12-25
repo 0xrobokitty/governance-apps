@@ -2,7 +2,9 @@
 import { createContext, useContext, useId, useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import {SourceDetails} from "./SourceDetails";
+import { SourceDetails } from "./SourceDetails";
+import { ChartValues } from "./ChartValues";
+import { chartAnchor, ChartDirectory, useChartRange } from "./ChartDirectory";
 import { useLivePulse } from "@/lib/hooks/useLivePulse";
 import {MARKET_METRIC_IDS,marketMetrics} from "@/lib/clients/pulse/market-history";
 import {flexMetrics} from "@/lib/clients/pulse/flex";
@@ -19,26 +21,40 @@ const BLUE = "#3478f6", PURPLE = "#9a78e8", ORANGE = "#cc7451";
 const COLORS = [BLUE, PURPLE, "#42a68c", ORANGE, "#c8a444", "#7489a3", "#cb79a8"];
 const numeric = (v: number) => new Intl.NumberFormat("en", { maximumFractionDigits: 2, notation: Math.abs(v) >= 10000 ? "compact" : "standard" }).format(v);
 const percent = (v: number) => numeric(v) + "%";
-const usd = (v: number) => "$" + numeric(v);
+const usd = (v: number) => (v < 0 ? "−$" : "$") + numeric(Math.abs(v));
 const eth = (v:number) => new Intl.NumberFormat("en",{maximumFractionDigits:4}).format(v)+" ETH";
 const PlotHeight = createContext(140);
 type Chart = { axisLabel?:string;rightAxis?:{label:string;format:(value:number)=>string};integerAxis?:boolean; domain?:[number,number]; dates: string[]; series: TrendSeries[]; format?: (value: number) => string; zero?: boolean; reference?: { value: number; label: string }; markers?: {date: string; label: string}[]; provisional?: boolean[] };
 export function Plot({ title, dates, series, format = numeric, zero, reference, markers, domain, integerAxis, axisLabel, rightAxis }: Chart & { title: string }) {
   const height = useContext(PlotHeight);
-  const any = series.some(s => s.values.some(v => v !== null));
-  return <div className={styles.plot}>
-    {any ? <TrendChart label={title} dates={dates} series={series} format={format} zero={zero} reference={reference} markers={markers} height={height} domain={domain} integerAxis={integerAxis} axisLabel={axisLabel} rightAxis={rightAxis} groupBars detailsHint={c.chartHint} /> : <div style={{height}} className="flex items-center justify-center text-center text-sm text-text-secondary">{c.noData}</div>}
-    <div className={styles.legend}>{series.filter(s=>!s.tooltipOnly).map(s => <span key={s.label} className="inline-flex items-center gap-1.5 text-text-secondary"><span className="h-0.5 w-3" style={{ background: s.color }} />{s.label}</span>)}</div>
-
-  </div>;
+  const any = series.some(s => !s.tooltipOnly && s.values.some(v => v !== null));
+  if (!any) return <p className={styles.noData}>{c.noData}</p>;
+  return (
+    <div className={styles.plot}>
+      <TrendChart label={title} dates={dates} series={series} format={format} zero={zero} reference={reference} markers={markers}
+        height={height} domain={domain} integerAxis={integerAxis} axisLabel={axisLabel} rightAxis={rightAxis} groupBars detailsHint={c.chartHint} />
+      <div className={styles.legend}>
+        {series.filter(s => !s.tooltipOnly).map(s => (
+          <span key={s.label} className="inline-flex items-center gap-1.5 text-text-secondary">
+            <span aria-hidden="true" className="w-3 border-t-2" style={{ borderColor: s.color, borderStyle: s.dash ? "dashed" : "solid" }} />
+            {s.label}
+          </span>
+        ))}
+        <ChartValues title={title} dates={dates} series={series} format={format} />
+      </div>
+    </div>
+  );
 }
 export function Tile({ title, status = c.partial, children, note, href, hrefLabel = c.methodLink, details, detailsId,notice,embedded=false }: { title: string; status?: string; children: React.ReactNode; note: string; href?: string; hrefLabel?: string; details?:React.ReactNode; detailsId?:string;notice?:string;embedded?:boolean }) {
   const explanation=<><p>{note}</p>{details}{href&&<p><a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-2">{hrefLabel} ↗</a></p>}</>;
   if(embedded)return <div><p className="mb-2 text-xs text-text-secondary" data-testid="pulse-embedded-status">{status}</p>{children}<div className="mt-4 space-y-3 text-sm text-text-secondary">{explanation}</div></div>;
   return <Card className={styles.tile} data-testid="pulse-live-card">
-    <div className={styles.tileTop}><h2 className="text-sm font-bold">{title}</h2><span className="text-[10px] text-text-secondary">{status}</span></div>
+    <div className={styles.tileTop}><h2 id={chartAnchor(title)} tabIndex={-1} className="scroll-mt-24 text-base font-semibold">{title}</h2>
+      <span className={styles.status}>{status}</span></div>
     {children}
-    <SourceDetails title={title} testId={detailsId} notice={notice}>{explanation}</SourceDetails>
+    <div className={styles.sources}>
+      <SourceDetails title={title} testId={detailsId} notice={notice}>{explanation}</SourceDetails>
+    </div>
   </Card>;
 }
 function stackSeries(series:TrendSeries[]):TrendSeries[] {
@@ -71,16 +87,16 @@ export function MetricCard({ feed, period, title, options, note, href, scopeLabe
   const format = option.format ?? numeric;
   const series:TrendSeries[] = trends.map((t, i) => ({ axis:option.rightAxis?.index===i?"right":"left",format:option.rightAxis?.index===i?option.rightAxis.format:format,label: option.labels?.[i] ?? t.metric?.label ?? option.label, color: COLORS[i % COLORS.length], connectGaps:option.connectGaps,values: t.values.map(v => v === null ? null : v / (option.divisor ?? 1)) }));
   const headline = option.headlineId ? metricTrend(source, period, option.headlineId,option.closed) : trends[0];
-  const latest = headline?.metric?.latest;
+  const latestDay = headline?.dates[headline.values.findLastIndex(value => value !== null)];
   const secondaryValue=option.rightAxis?trends[option.rightAxis.index]?.values.findLast(v=>v!==null):undefined;
   const selectedValues = (headline?.values ?? []).map(v => v === null ? null : v / (option.divisor ?? 1)).filter((v): v is number => v !== null) ?? [];
   const sourceStatus = metricStatus([...trends.map(t => t.metric), headline?.metric]);
   const status = scopeLabel && sourceStatus !== "stale" && sourceStatus !== "unavailable" ? scopeLabel : statusLabel(sourceStatus);
-  const observed = trends[0]?.values.filter((v,i) => v !== null && (!option.stacked || trends.every(t=>t.values[i]!==null))).length ?? 0;
+  const observed = headline?.values.filter(value => value !== null).length ?? 0;
   return <Tile title={title} status={status} note={note} href={option.href??href} embedded={embedded} details={<>{methodDetails}{trends.map(t => t.metric && <p key={t.metric.id}>{t.metric.label}: {t.metric.basis}{t.metric.reason ? " · " + t.metric.reason : ""}</p>)}</>}>
     <div className="mt-2"><MetricTabs id={tabsId} label={title} value={option.value} options={options} onChange={setTab} /></div>
     <div id={tabsId+"-panel"} role="tabpanel" aria-labelledby={tabsId+"-"+option.value}>
-      <div className={styles.metric}>{option.headlineLabel&&<span className="w-full text-[10px] text-text-secondary">{option.headlineLabel}</span>}<strong className="font-number text-2xl">{selectedValues.length ? format(selectedValues.at(-1)!) : "—"}</strong>{option.rightAxis&&<strong className="font-number text-base">{secondaryValue===undefined||secondaryValue===null?"—":option.rightAxis.format(secondaryValue)}</strong>}<span className="text-[10px] text-text-secondary">{latest ? dayAt(latest.observedAt) + " · " + (option.divisor ? "%" : trends[0]?.metric?.unit ?? "") : c.pending} · {observed}/{period} {c.observedDays}</span></div>
+      <div className={styles.metric}>{option.headlineLabel&&<span className="w-full text-xs text-text-secondary">{option.headlineLabel}</span>}<strong className="font-number text-2xl">{selectedValues.length ? format(selectedValues.at(-1)!) : "—"}</strong>{option.rightAxis&&<strong className="font-number text-base">{secondaryValue===undefined||secondaryValue===null?"—":option.rightAxis.format(secondaryValue)}</strong>}<span className="text-xs text-text-secondary">{latestDay ? [latestDay, option.divisor ? "%" : headline.metric?.unit].filter(Boolean).join(" · ") : c.pending} · {observed}/{period} {c.observedDays}</span></div>
       <Plot title={title + ": " + option.label} dates={trends[0]?.dates ?? []} series={option.stacked ? stackSeries(series) : series} format={format} integerAxis={trends[0]?.metric?.unit==="accounts"} axisLabel={option.axisLabel} rightAxis={option.rightAxis} zero />
     </div>
   </Tile>;
@@ -88,7 +104,7 @@ export function MetricCard({ feed, period, title, options, note, href, scopeLabe
 export function TvlCard({ feed, period }: { feed: PulseFeed; period: Period }) {
   const data = feed.tvlHistory;
   const trend = useMemo(() => tvlTrend(feed, period), [feed, period]);
-  const latest = data?.latest;
+  const latest = trend.points.findLast(point => !!point);
   const observed = trend.values.filter(v => v !== null).length;
   const status = !data || data.status === "unavailable" ? c.pending : data.status === "stale" ? c.staleMetric : c.tvlEstimated;
   const breakdown = trend.chains.some(chain => chain.values.some(v=>v!==null));
@@ -96,9 +112,9 @@ export function TvlCard({ feed, period }: { feed: PulseFeed; period: Period }) {
   const series:TrendSeries[] = [...(breakdown ? chainSeries : []),{label:c.total,color:"#6b7280",values:trend.values,dash:breakdown}];
   return <Tile title={c.tvl} status={status} note={c.tvlDataNote} href="https://defillama.com/protocol/yearn-finance" hrefLabel={c.tvlSource} notice={trend.annotations.length?c.tvlMethod+" · "+c.tvlMethodNote:undefined}
     details={<>{data && <><p>{data.source.label}. {data.source.scope}.</p>{trend.annotations.length>0&&<><p><a href="https://github.com/DefiLlama/DefiLlama-Adapters/commit/23854d551c781d936c4f3afcb730949a3e22ba72" target="_blank" rel="noreferrer" className="underline">15 Oct: overlap deductions</a> · <a href="https://github.com/DefiLlama/DefiLlama-Adapters/commit/7720cad1d37278a7acae2212bc977414b29a1df0" target="_blank" rel="noreferrer" className="underline">16 Oct: strategy coverage</a></p></>}<p>{data.source.chains.map(chain => chain.name).join(" · ")}</p>{data.annotations.map(a => <p key={a.at}>{dayAt(a.at)}: {a.detail}</p>)}<p>{data.coverage.observedClosedDays}/{data.coverage.requestedClosedDays} {c.observedDays}.</p></>}<p>{breakdown ? c.chainBreakdownNote : c.chainBreakdownMissing}</p></>}>
-    <div className={styles.metric}><strong className="font-number text-2xl">{latest ? usd(Number(latest.value)) : "—"}</strong><span className="text-[10px] text-text-secondary">{latest ? dayAt(latest.observedAt) + " · " + (latest.provisional ? c.tvlProvisional : c.tvlDaily) : c.pending} · {observed}/{period} {c.observedDays}</span></div>
+    <div className={styles.metric}><strong className="font-number text-2xl">{latest ? usd(Number(latest.value)) : "—"}</strong><span className="text-xs text-text-secondary">{latest ? dayAt(latest.observedAt) + " · " + (latest.provisional ? c.tvlProvisional : c.tvlDaily) : c.pending} · {observed}/{period} {c.observedDays}</span></div>
     <Plot title={c.tvl} dates={trend.dates} series={series} format={usd} zero markers={trend.annotations.map(a => ({date:dayAt(a.at),label:a.label}))} />
-    {!latest && <p className="mt-2 text-xs text-text-secondary">{c.tvlUnavailable}</p>}
+    {!data?.latest && <p className="mt-2 text-xs text-text-secondary">{c.tvlUnavailable}</p>}
   </Tile>;
 }
 
@@ -156,7 +172,7 @@ export function XAudience({ feed, period }: { feed: PulseFeed; period: Period })
       </>}>
     <div className="mt-2"><MetricTabs id="live-x" label={c.x} value={tab} options={options} onChange={value => setTab(value as XTab)} /></div>
     <div id="live-x-panel" role="tabpanel" aria-labelledby={"live-x-" + tab}>
-      <div className={styles.metric}><strong className="font-number text-2xl" data-testid="pulse-x-headline">{headline === null ? "—" : numeric(headline)}</strong><span className="text-[10px] text-text-secondary">{last ? dayAt(last.observedAt) + " · " + (tab === "followers" ? c.xFollowerCount : c.xInterval) : c.pending}</span></div>
+      <div className={styles.metric}><strong className="font-number text-2xl" data-testid="pulse-x-headline">{headline === null ? "—" : numeric(headline)}</strong><span className="text-xs text-text-secondary">{last ? dayAt(last.observedAt) + " · " + (tab === "followers" ? c.xFollowerCount : c.xInterval) : c.pending}</span></div>
       {tab === "linkClicks" && last && <div className="mb-2 space-y-1 text-xs text-text-secondary" data-testid="pulse-x-click-coverage">
         <p>{last.intervalStart === null ? c.xClickBaseline : <><span className="font-number">{last.measuredLinkPosts}</span> {c.xClickContributors}</>}</p>
       </div>}
@@ -172,7 +188,8 @@ function GlobalFlows({feed,period,trend}:{feed:PulseFeed;period:Period;trend:Ret
   const data=feed.globalCapital;
   const usdValues=trend.net.filter((v):v is number=>v!==null);
   const headline=tab==="usd" ? usdValues.length ? usd(usdValues.reduce((n,v)=>n+v,0)) : "—" : trend.periodBalance === null ? "—" : percent(trend.periodBalance);
-  const status=!data||!trend.observed?c.pending:data.status==="stale"?c.staleMetric:trend.partial?c.pricedSubtotal:c.estimated;
+  const lastDay = trend.dates[trend.net.findLastIndex(value => value !== null)];
+  const status=!data||!usdValues.length?c.pending:data.status==="stale"?c.staleMetric:trend.partial?c.pricedSubtotal:c.estimated;
   const unpriced=[...new Map(trend.rows.flatMap(p=>p?.priceCoverage.unpricedAssets??[]).map(a=>[a.chainId+":"+a.address,a])).values()];
   return <Tile title={c.flows} status={status} note={c.flowsNote} details={<>
     <p>{c.deposits}: {usdValues.length?usd(trend.depositsUsd):"—"} · {c.withdrawals}: {usdValues.length?usd(trend.withdrawalsUsd):"—"}.</p><p>{c.flowBalanceNote}</p><p>{c.runningNote}</p><p>{data?.source.valuation??c.valuationPending}</p>
@@ -182,9 +199,15 @@ function GlobalFlows({feed,period,trend}:{feed:PulseFeed;period:Period;trend:Ret
   </>}>
     <MetricTabs id="live-flows" label={c.flows} value={tab} options={[{value:"usd",label:"USD"},{value:"balance",label:c.flowBalance}]} onChange={setTab}/>
     <div id="live-flows-panel" role="tabpanel" aria-labelledby={"live-flows-"+tab}>
-      <div className={styles.metric}><strong className="font-number text-2xl">{headline}</strong><span className="text-[10px] text-text-secondary">{tab==="usd"?c.periodNet:c.periodBalance} · {trend.observed}/{period} {c.observedDays}</span></div>
+      <div className={styles.metric}><strong className="font-number text-2xl">{headline}</strong><span className="text-xs text-text-secondary">{tab==="usd"?c.periodNet:c.periodBalance}</span></div>
+      <div className="mb-1 flex flex-wrap gap-x-2 text-xs text-text-secondary">
+        {usdValues.length > 0 && usdValues.length < period && <span className="font-semibold text-text-primary">{c.partialPeriod}</span>}
+        <span>{usdValues.length}/{period} {c.observedDays}</span>
+        {lastDay && <span>{c.lastObserved} {lastDay}</span>}
+        {tab === "balance" && trend.periodBalance === null && usdValues.length > 0 && <span>{c.noRate}</span>}
+      </div>
       <Plot title={c.flows+": "+(tab==="usd"?"USD":c.flowBalance)} dates={trend.dates} series={[{label:tab==="usd"?c.daily:c.dailyBalance,color:BLUE,values:tab==="usd"?trend.net:trend.balance,kind:"bar"},{label:tab==="usd"?c.runningNet:c.runningBalance,color:PURPLE,values:tab==="usd"?trend.cumulativeNet:trend.runningBalance},{label:c.deposits,color:BLUE,values:trend.deposits,format:usd,tooltipOnly:true},{label:c.withdrawals,color:ORANGE,values:trend.withdrawals,format:usd,tooltipOnly:true}]} format={tab==="usd"?usd:percent} domain={tab==="balance"?[-100,100]:undefined} zero/>
-      {trend.partial&&<p className="text-[10px] text-text-secondary">{c.pricedSubtotal} · {trend.pricedActions}/{trend.actions} {c.pricedActions}</p>}
+      {trend.partial&&<p className="text-xs text-text-secondary">{c.pricedSubtotal} · {trend.pricedActions}/{trend.actions} {c.pricedActions}</p>}
     </div>
   </Tile>;
 }
@@ -199,16 +222,16 @@ function Movers({feed,period,activity,priced}:{feed:PulseFeed;period:Period;acti
     details={<><p>{activity.observedChainDays}/{activity.expectedChainDays} {c.chainDays}.</p><p>{c.scope}</p>{view==="flows"&&<p>{c.priceCoverageNote}</p>}</>}>
     <MetricTabs id="live-movers" label={c.movers} value={view} options={[{value:"activity",label:c.activity},...(hasUsd?[{value:"flows",label:c.moverFlows}]:[])]} onChange={setTab}/>
     <div id="live-movers-panel" role="tabpanel" aria-labelledby={"live-movers-"+view}>
-      <div className={styles.metric}><span className="text-[10px] text-text-secondary">{c.allCapitalChains} · {period}D</span></div>
+      <div className={styles.metric}><span className="text-xs text-text-secondary">{c.allCapitalChains} · {period}D</span></div>
       <div className={styles.movers}><table className="w-full text-left text-xs"><caption className="sr-only">{c.movers}</caption><thead><tr><th className="pb-2">{c.product}</th><th className="pb-2 text-right">{view==="flows"?c.netAmount:c.actions}</th><th className="pb-2 pl-2 text-right">{c.movement}</th></tr></thead><tbody>
-        {rows.map(p=><tr key={p.id}><td className="max-w-40 truncate py-1" title={p.name}><span className={styles.productIdentity}><span className="truncate">{p.name}</span><span className="text-[10px] text-text-secondary">{CHAIN_NAMES[p.chainId]??p.chainId}</span></span></td><td className="pl-2 text-right font-number">{"net" in p?usd(p.net)+(p.partial?" *":""):numeric(p.actions)}</td><td className="pl-2"><div className="flex justify-end"><MiniTrend values={p.values} label={p.name+": "+(view==="flows"?c.net:c.actions)}/></div></td></tr>)}
+        {rows.map(p=><tr key={p.id}><td className="max-w-40 truncate py-1" title={p.name}><span className={styles.productIdentity}><span className="truncate">{p.name}</span><span className="text-xs text-text-secondary">{CHAIN_NAMES[p.chainId]??p.chainId}</span></span></td><td className="pl-2 text-right font-number">{"net" in p?usd(p.net)+(p.partial?" *":""):numeric(p.actions)}</td><td className="pl-2"><div className="flex justify-end"><MiniTrend values={p.values} label={p.name+": "+(view==="flows"?c.net:c.actions)}/></div></td></tr>)}
       </tbody></table>{!rows.length&&<p className="py-8 text-center text-sm text-text-secondary">{observed?c.noActivity:c.noData}</p>}</div>
     </div>
   </Tile>;
 }
 export function LivePulsePage() {
   const query = useLivePulse();
-  const [period, setPeriod] = useState<Period>(30);
+  const [period, setPeriod] = useChartRange();
   const [wall, setWall] = useState(false);
   const feed = query.data;
   const hasMarketHistory=(feed?.marketHistory?.history.length??0)>0;
@@ -224,32 +247,75 @@ export function LivePulsePage() {
     ...feed.metrics.filter(metric => !MARKET_METRIC_IDS.some(id => id === metric.id)),
     ...marketMetrics(feed.marketHistory),
   ] : [], [feed]);
-  return <PlotHeight.Provider value={wall?108:140}><section aria-label="Pulse dashboard" className={styles.page+(wall?" "+styles.wall:"")}><div className={styles.overview}>
-    <div className={styles.liveHeader+" flex flex-wrap items-center justify-between gap-3"}>
-      <div><h1 className="text-2xl font-bold">{c.title}</h1><p className="mt-1 text-sm text-text-secondary">{c.subtitle}</p></div>
-      <div className="flex flex-wrap items-center gap-2"><div role="group" aria-label={c.ranges} className="flex rounded-box bg-surface-secondary p-1">{([7,30,90,365] as const).map(p=><button type="button" key={p} aria-pressed={period===p} onClick={()=>setPeriod(p)} className={"min-h-8 rounded px-3 text-xs "+(period===p?"bg-surface font-bold":"text-text-secondary")}>{p}D</button>)}</div><Button variant="secondary" onClick={()=>setWall(!wall)}>{wall?c.exitWall:c.wall}</Button><Button variant="secondary" disabled={query.isFetching} onClick={()=>void query.refetch()}>{!feed && query.isError ? c.tryAgain : c.retry}</Button></div>
+  return <PlotHeight.Provider value={wall?108:140}><section aria-label="Pulse dashboard" className={styles.page+" "+styles.livePage+(wall?" "+styles.wall:"")}><div className={styles.overview}>
+    <div className={styles.liveHeader}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">{c.title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label={c.ranges} className="flex max-w-full flex-wrap rounded-box bg-surface-secondary p-1">
+            {([7, 30, 90, 365] as const).map(days => (
+              <button type="button" key={days} aria-pressed={period === days} onClick={() => setPeriod(days)}
+                className="min-h-11 min-w-11 rounded px-2 text-sm text-text-secondary aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue sm:min-h-10 sm:px-3">
+                {days}D
+              </button>
+            ))}
+          </div>
+          <Button size="sm" variant="secondary" className="min-h-11 sm:min-h-10" onClick={() => setWall(!wall)}>
+            {wall ? c.exitWall : c.wall}
+          </Button>
+          <Button size="sm" variant="ghost" className="min-h-11 sm:min-h-10" disabled={query.isFetching} onClick={() => void query.refetch()}>
+            {!feed && query.isError ? c.tryAgain : c.retry}
+          </Button>
+        </div>
+      </div>
+      {feed && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-text-secondary">
+          <div className="mr-auto flex flex-wrap gap-x-3">
+            <span>{c.updated + " " + new Date(feed.generatedAt * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC"}</span>
+            <span data-testid={windowExceedsPublication ? "pulse-capital-horizon" : undefined}>
+              {windowExceedsPublication ? publicationNote : c.live}
+            </span>
+          </div>
+          <SourceDetails title={c.coverage} label={c.coverage}>
+            <p>{c.liveHistory}</p>
+            {publicationNote && <p>{publicationNote} {c.capitalWindowNote}</p>}
+            <p>{c.coverageNote}</p>
+            <p>{c.rangeCoverage} · {accounts?.chainDays ?? 0}/{period * chains.length}</p>
+            <ul className="divide-y divide-border">
+              {feed.reviewedCapital.sources.chains.map(source => (
+                <li key={source.chainId} className="flex flex-wrap justify-between gap-x-2 py-2">
+                  <span>{CHAIN_NAMES[source.chainId]} · {source.status}</span>
+                  <span>{source.coveredThrough ? c.closedDaysThrough + " " + dayAt(source.coveredThrough - 1) : c.chainPending}</span>
+                </li>
+              ))}
+            </ul>
+            <p>{c.scope}</p>
+            {feed.reviewedCapital.coverage.gaps.map((gap, i) => <p key={i}>{gap}</p>)}
+          </SourceDetails>
+          {!wall && <ChartDirectory />}
+        </div>
+      )}
     </div>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary"><span data-testid={windowExceedsPublication?"pulse-capital-horizon":undefined}>{windowExceedsPublication?publicationNote:c.live}</span>{feed && <span>{c.updated+" "+new Date(feed.generatedAt*1000).toISOString().replace("T"," ").slice(0,19)+" UTC"}</span>}</div>
     {feed && (query.stale||query.isError)&&<p role="status" className="mb-3 rounded-box border border-border p-2 text-sm text-text-secondary">{query.isError ? c.failed : c.stale}</p>}
     {!feed?<Card><p role="status">{query.isPending?c.loading:c.unavailable}</p></Card>:<>
-      <div className="mb-3"><SourceDetails title={c.coverage} label={c.coverage}><p>{c.coverageNote}</p>{publicationNote&&<p>{publicationNote} {c.capitalWindowNote}</p>}<p>{c.rangeCoverage}: {accounts?.chainDays ?? 0}/{period*chains.length}.</p><p>{c.scope}</p><p>{c.liveHistory}</p>{feed.reviewedCapital.coverage.gaps.map((gap,i)=><p key={i}>{gap}</p>)}{feed.reviewedCapital.sources.chains.map(s=><p key={s.chainId}>{CHAIN_NAMES[s.chainId]}: {s.status} · {s.coveredThrough?c.closedDaysThrough+" "+dayAt(s.coveredThrough-1):c.chainPending}</p>)}</SourceDetails></div>
       <div className={styles.grid} data-testid="pulse-main-grid">
         <TvlCard feed={feed} period={period}/>
         {capital && <GlobalFlows feed={feed} period={period} trend={capital}/>}
         <Tile title={c.accounts} status={!accounts?.completeDays?c.pending:feed.reviewedCapital.sources.chains.some(s=>s.status==="stale")?c.staleMetric:c.reviewed} note={c.accountsNote}
           details={<><p>{accounts?.chainDays}/{accounts?.expected} {c.chainDays}.</p><p>{c.scope}</p></>}>
-          <div className={styles.metric}><span className="text-xs text-text-secondary">{c.chainQualified} · {accounts?.completeDays}/{period} {c.observedDays}</span></div>
+          <div className={styles.metric}><span className="text-xs text-text-secondary">{c.chainQualified} · {accounts?.completeDays}/{period} {c.observedDays}
+            {accounts?.completeDays ? <span className="block">{c.lastObserved} {accounts.dates[accounts.deposits.findLastIndex(value => value !== null)]}</span> : null}</span></div>
           {accounts&&<Plot title={c.accounts} dates={accounts.dates} series={[{label:c.depositing,color:BLUE,values:accounts.deposits},{label:c.withdrawing,color:ORANGE,values:accounts.withdrawals}]} format={v=>numeric(Math.round(v))} integerAxis zero/>}
         </Tile>
         <Lockers feed={feed} period={period}/>
-        <MetricCard feed={feed} period={period} title="Flex" metricSource={flex} note={c.flexSeparate} href="https://flexmeow.com/info"
+        <MetricCard feed={feed} period={period} title={c.flexTitle} metricSource={flex} note={c.flexSeparate} href="https://flexmeow.com/info"
           methodDetails={<><p>{feed.flex?.scope}</p>{feed.flex?.limitations.map((limit,i)=><p key={i}>{limit}</p>)}{feed.flex?.participation.activeTroves!==null&&feed.flex?.participation.activeTroves!==undefined&&<p>{feed.flex.participation.activeTroves} {c.flexTroves} · {feed.flex.participation.marketCount??"—"} {c.flexMarkets}</p>}</>}
           options={[{value:"capital",label:c.flexCapital,ids:["flex.value_usd","flex.debt_usd","flex.deposits_usd"],labels:[c.flexValue,c.flexDebt,c.flexDeposits],format:usd},
           {value:"accounts",label:c.flexAccounts,ids:["flex.borrower_accounts"]},
           {value:"fees",label:c.flexFees,ids:["flex.claimable_fees_usd"],format:usd}]}/>
 
         {activity && capital && <Movers feed={feed} period={period} activity={activity} priced={capital}/>}
-        <XAudience feed={feed} period={period}/>
+        {wall && <XAudience key="audience" feed={feed} period={period}/>}
         <MetricCard feed={feed} period={period} title={c.governance} metricSource={governance} methodDetails={hasMarketHistory&&feed.marketHistory&&<><p>{c.marketNote}</p><p>{c.priceAxesNote}</p>{feed.marketHistory.history.at(-1)&&<p>{c.marketSamples(new Date(feed.marketHistory.history.at(-1)!.yfiQuoteAt*1000).toISOString(),new Date(feed.marketHistory.history.at(-1)!.wethQuoteAt*1000).toISOString())}</p>}</>} note={c.governanceNote} href="https://styfi.yearn.fi" options={[
           {value:"stake",label:c.stake,ids:["yfi.veyfi_migrated","yfi.liquid_lockers_backing","yfi.styfix","yfi.styfi_direct"],labels:["Migrated veYFI","Liquid lockers","stYFIx","Direct stYFI"],headlineId:"yfi.participating",stacked:true},
           {value:"rate",label:c.rate,ids:["yfi.participation_rate_bps"],divisor:100,format:percent},
@@ -261,10 +327,11 @@ export function LivePulsePage() {
           {value:"operating",label:c.operating,ids:["treasury.available_operating_ex_yfi_usd"],format:usd,connectGaps:true},
           {value:"holdings",label:c.holdings,ids:["treasury.priced_ex_yfi_usd"],format:usd,connectGaps:true},
         ]}/>
+        {!wall && <XAudience key="audience" feed={feed} period={period}/>}
       </div>
     </>}
     </div>
-    {feed&&<div className={styles.grid+" mt-4"} data-testid="pulse-recovery-section"><RecoveryCard feed={feed} period={period}/></div>}
+    {feed&&<div className={styles.grid+" "+styles.recovery} data-testid="pulse-recovery-section"><RecoveryCard feed={feed} period={period}/></div>}
   </section></PlotHeight.Provider>;
 }
 

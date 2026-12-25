@@ -35,7 +35,7 @@
   gap: 4px 14px;
   min-height: 28px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
 }
 .controls {
   display: flex;
@@ -55,16 +55,17 @@
   max-width: none;
   padding: 16px 24px;
 }
-:global(body):has(.wall) :global(header) {
+:global(body):has(.wall) :global(header),
+:global(body):has(.wall) :global([data-testid="governance-app-footer"]) {
   display: none;
 }
 @media (max-width: 1199px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .page { padding: 18px 16px; }
+  .page { padding: 24px 16px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
-  .tile { padding: 16px; }
+  .tile { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page * { transition: none !important; }
@@ -84,6 +85,8 @@
   font-size: 10px;
   color: var(--color-text-secondary);
 }
+.wall:not(.livePage) { padding-block: 10px; }
+.wall:not(.livePage) > div:nth-child(-n + 2) { margin-bottom: 8px; }
 .wall .tile { padding: 10px 14px; }
 .wall .foot { display: none; }
 .wall .metric { min-height: 32px; }
@@ -124,4 +127,61 @@
 @media (min-width: 1200px) and (min-height: 850px) {
   .wall .overview { height: calc(100dvh - 24px); display: flex; flex-direction: column; }
   .wall .overview .grid { flex: 1; min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); height: auto; }
+}
+
+/* In regular view the four financial and audience cards form two pairs.
+   The wall keeps its fixed 3 x 3 overview and separate recovery section. */
+.livePage:not(.wall) {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+.livePage:not(.wall) :is(.overview, .grid) { display: contents; }
+.livePage:not(.wall) .overview > * { grid-column: 1 / -1; margin: 0; min-width: 0; }
+.livePage:not(.wall) .grid > .tile { grid-column: span 2; }
+.livePage:not(.wall) .grid > .tile:nth-child(n + 7),
+.livePage:not(.wall) .recovery > .tile { grid-column: span 3; }
+.livePage .tile {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.livePage .tileTop { margin-bottom: 6px; }
+.livePage .metric { gap: 3px 12px; }
+.livePage .metric > span { line-height: 1.45; }
+.status { color: var(--color-text-secondary); font-size: .8125rem; font-weight: 500; }
+.sources { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: auto; }
+.sources > button:last-child { margin-left: auto; text-align: right; }
+.noData {
+  margin: 12px 0;
+  padding: 12px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-secondary);
+  border-radius: 6px;
+  font-size: .875rem;
+}
+.livePage .legend { min-height: 44px; column-gap: 12px; }
+.livePage .legend > button { color: var(--color-text-secondary); }
+.livePage:not(.wall) .sources { border-top: 1px solid var(--color-border); }
+.livePage:not(.wall) .productIdentity { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.livePage:not(.wall) .productIdentity > span { white-space: normal; }
+.livePage:not(.wall) .movers table { table-layout: fixed; }
+.livePage:not(.wall) .movers th:first-child { width: 43%; }
+.livePage .movers svg { max-width: 100%; }
+.wall .recovery { margin-top: 16px; }
+.livePage.wall .legend { min-height: 22px; }
+.wall .legend > button { display: none; }
+.wall .noData { min-height: 62px; }
+.wall .liveHeader { margin-bottom: 8px; }
+.wall .tileTop { margin-bottom: 0; }
+.wall .tileTop h2 { font-size: .875rem; }
+.wall .movers { min-height: 0; }
+@media (max-width: 1199px) {
+  .livePage:not(.wall) .grid > .tile { grid-column: span 3; }
+}
+@media (max-width: 760px) {
+  .livePage:not(.wall) { grid-template-columns: minmax(0, 1fr); }
+  .livePage:not(.wall) :is(.grid, .recovery) > .tile:nth-child(n) { grid-column: 1 / -1; }
+  .page :is(select, button, label:has(input)) { min-height: 44px; min-width: 44px; }
+  .page select { font-size: 1rem; }
 }

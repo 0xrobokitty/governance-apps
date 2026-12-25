@@ -60,7 +60,13 @@ Product movers ranks all supported products by action count or priced net USD.
 A priced subtotal can exclude assets without prices. Its coverage counts actions,
 not the fraction of capital priced.
 
-Each card has one Details drawer for source, scope and calculation notes.
+The regular dashboard starts with vault TVL, net flows and accounts, followed by lockers, Flex and product activity. Governance and reserves sit together, followed by audience and recovery. The wall keeps the nine-card comparison in its existing order with recovery below. The wall hides the global navigation and leaves the exit control visible.
+
+**Jump to a chart** links to all ten metrics. For example, `/pulse?days=90#flows` selects 90 days and scrolls to the flow chart after the first snapshot arrives. Choosing a range preserves the chart and unrelated query parameters. The default is 30 days.
+
+The collection timestamp belongs to the feed. A metric date belongs to the last observed value in the window. An incomplete net flow total shows **Partial period**, the number of days with a USD observation, and the last of those dates. Action price coverage is a separate measure. **Data sources and coverage** explains coverage gaps and capital sources by chain.
+
+Each card has one Details dialog for source, scope and calculation notes. **View data** opens a table from the active chart, with dates in UTC and newest first. Component values are shown separately in stacked charts. Missing values say **No observation**. Charts without values omit the plot and legend. Arrow keys move between dates. Home and End inspect the first and last date. Escape closes an open dialog and returns focus to its control.
 Visible statuses still distinguish stale data, unavailable data and priced subtotals.
 The treasury badge describes priced holdings. It does not imply complete holdings.
 The yLockers tabs show rewards and peg. Net deposits remain in Details until their

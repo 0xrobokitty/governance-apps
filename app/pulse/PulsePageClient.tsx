@@ -15,11 +15,11 @@ import styles from "./pulse.module.css";
 const BLUE = "#3478f6", PURPLE = "#9a78e8", ORANGE = "#cc7451", TEAL = "#1c9d8f";
 const positive = "text-yearn-blue dark:text-blue-400";
 const negative = "text-orange-800 dark:text-orange-300";
-const selectClass = "h-9 max-w-full rounded-box border border-border bg-surface px-2 text-xs focus-visible:outline-2 focus-visible:outline-yearn-blue";
+const selectClass = "min-h-11 max-w-full rounded-box border border-border bg-surface px-2 text-xs focus-visible:outline-2 focus-visible:outline-yearn-blue";
 type Detail = { title: string; note: string; dates: string[]; series: TrendSeries[]; format: (value: number) => string };
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
   return <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap rounded bg-surface-secondary p-0.5">
-    {options.map(option => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={"min-h-8 rounded px-2.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-yearn-blue " + (value === option.value ? "bg-surface font-bold text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary")}>{option.label}</button>)}
+    {options.map(option => <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={"min-h-10 min-w-10 rounded px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-yearn-blue " + (value === option.value ? "bg-surface font-bold text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary")}>{option.label}</button>)}
   </div>;
 }
 function Legend({ series }: { series: TrendSeries[] }) {
@@ -27,9 +27,6 @@ function Legend({ series }: { series: TrendSeries[] }) {
 }
 function Change({ value, suffix }: { value: number; suffix: string }) {
   return <span className={"text-xs " + (value >= 0 ? positive : negative)}>{percent(value, true, 1)} <span className="text-text-secondary">{suffix}</span></span>;
-}
-function AppLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <a href={href} target="_blank" rel="noreferrer" className="rounded text-xs text-text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-yearn-blue">{children} <span aria-hidden="true">↗</span><span className="sr-only">{ui.newTab}</span></a>;
 }
 
 export function PulsePageClient() {
@@ -48,7 +45,7 @@ export function PulsePageClient() {
   const [wall, setWall] = useState(false);
   const [method, setMethod] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const chartHeight = wall ? 128 : 168;
+  const chartHeight = wall ? 108 : 168;
   const data = usePulse(period, asset, scenario);
   const dates = data?.days.map(day => day.date) ?? [];
   const lastGovernance = data?.governance.at(-1);
@@ -86,19 +83,19 @@ export function PulsePageClient() {
   const governanceFormat = (v: number) => governanceView === "price" ? priceBasis === "usd" ? money(v) : number(v, 3) + " ETH" : percent(v, false, 1);
   const inspect = (title: string, note: string, chartDates: string[], series: TrendSeries[], format: (value: number) => string) => setDetail({ title, note, dates: chartDates, series, format });
   const detailButton = (title: string, note: string, chartDates: string[], series: TrendSeries[], format: (value: number) => string) =>
-    <button type="button" aria-label={"Details: " + title} onClick={() => inspect(title, note, chartDates, series, format)} className="min-h-7 rounded px-1 text-[11px] text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>;
+    <button type="button" aria-label={"Details: " + title} onClick={() => inspect(title, note, chartDates, series, format)} className="min-h-10 min-w-10 rounded px-1 text-xs text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>;
   const products = data?.products.filter(p => productView === "in" ? p.net > 0 : p.net < 0).sort((a, b) => productView === "in" ? b.net - a.net : a.net - b.net).slice(0, 5) ?? [];
 
   return <div className={styles.page + (wall ? " " + styles.wall : "")} data-pulse-wall={wall ? "true" : "false"}>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         <svg aria-hidden="true" viewBox="0 0 36 32" className="h-8 w-9 text-yearn-blue dark:text-blue-400"><path d="M1 17h8l4-11 7 21 5-14 3 4h7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <h1 className="text-3xl font-bold tracking-tight">{copy.title}</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">{copy.title}</h1>
         {!wall && <span className="hidden border-l border-border pl-3 text-sm text-text-secondary sm:block">{copy.subtitle}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-full border border-yearn-blue/20 bg-yearn-blue/5 px-3 py-1.5 text-[11px] text-text-secondary">{copy.sample}</span>
-        <button type="button" onClick={() => setMethod(true)} className="min-h-9 rounded text-xs text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.method}</button>
+        <span className="rounded-full border border-yearn-blue/20 bg-yearn-blue/5 px-3 py-1.5 text-xs text-text-secondary">{copy.sample}</span>
+        <button type="button" onClick={() => setMethod(true)} className="min-h-10 rounded text-xs text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.method}</button>
         <Button size="sm" variant="secondary" onClick={() => setWall(!wall)} aria-pressed={wall}>{wall ? copy.exitFocus : copy.focus}</Button>
       </div>
     </div>
@@ -126,7 +123,7 @@ export function PulsePageClient() {
         <Card className={styles.tile} data-testid="pulse-tvl">
           <div className={styles.tileTop}><h2 className="text-sm font-bold">{copy.tvl}</h2>{detailButton(copy.tvl, copy.definitions[0][1], tvlDates, tvlSeries, tvlFormat)}</div>
           <div className={styles.metric}><span className="font-number text-[28px] leading-tight">{money(data.tvl)}</span><Change value={data.tvlChange} suffix={"over " + period + "D"} /></div>
-          <div className={styles.controls}><span className="text-[11px] text-text-secondary">{ui.fixedPriceGrowth}<strong className="font-number text-text-primary">{percent(data.fixedChange, true, 1)}</strong></span><Choice label="TVL scale" value={indexed} onChange={setIndexed} options={[{ value: "usd", label: ui.uSD }, { value: "index", label: ui.start100 }]} /></div>
+          <div className={styles.controls}><span className="text-xs text-text-secondary">{ui.fixedPriceGrowth}<strong className="font-number text-text-primary">{percent(data.fixedChange, true, 1)}</strong></span><Choice label="TVL scale" value={indexed} onChange={setIndexed} options={[{ value: "usd", label: ui.uSD }, { value: "index", label: ui.start100 }]} /></div>
           <TrendChart height={chartHeight} label="TVL over time" dates={tvlDates} series={tvlSeries} format={tvlFormat} />
           <Legend series={tvlSeries} />
           <p className={styles.foot + " border-t border-border pt-2 text-text-secondary"}>{ui.changeFlows}<span className="font-number">{money(data.net, true)}</span>{ui.earned}<span className="font-number">{money(data.earned, true)}</span>{ui.repricing}<span className="font-number">{money(data.repricing, true)}</span></p>
@@ -143,8 +140,8 @@ export function PulsePageClient() {
 
         <Card className={styles.tile} data-testid="pulse-accounts">
           <div className={styles.tileTop}><h2 className="text-sm font-bold">{copy.accounts}</h2>{detailButton(copy.accounts, copy.definitions[4][1], dates, accountSeries, value => number(value, 1))}</div>
-          <div className={styles.metric}><span className="font-number text-[26px] leading-tight">{number(data.depositAverage)}<span className="mx-2 text-lg text-text-tertiary">/</span><span style={{ color: ORANGE }}>{number(data.withdrawAverage)}</span></span><span className="text-[11px] text-text-secondary">{ui.depositingWithdrawingPerDay}</span></div>
-          <div className={styles.controls}><span className="text-[11px] text-text-secondary">{ui.vsPrior}{period}{ui.d}<span className="font-number">{percent(data.depositTrend, true, 1)} / {percent(data.withdrawTrend, true, 1)}</span></span><Choice label="Account smoothing" value={accountView} onChange={setAccountView} options={[{ value: "daily", label: ui.daily }, { value: "average", label: ui.label7DAvg }]} /></div>
+          <div className={styles.metric}><span className="font-number text-[26px] leading-tight">{number(data.depositAverage)}<span className="mx-2 text-lg text-text-tertiary">/</span><span style={{ color: ORANGE }}>{number(data.withdrawAverage)}</span></span><span className="text-xs text-text-secondary">{ui.depositingWithdrawingPerDay}</span></div>
+          <div className={styles.controls}><span className="text-xs text-text-secondary">{ui.vsPrior}{period}{ui.d}<span className="font-number">{percent(data.depositTrend, true, 1)} / {percent(data.withdrawTrend, true, 1)}</span></span><Choice label="Account smoothing" value={accountView} onChange={setAccountView} options={[{ value: "daily", label: ui.daily }, { value: "average", label: ui.label7DAvg }]} /></div>
           <TrendChart height={chartHeight} label="Account activity over time" dates={dates} series={accountSeries} format={value => number(value)} />
           <Legend series={accountSeries} />
           <p className={styles.foot + " border-t border-border pt-2 text-text-secondary"}>{number(data.depositors)}{ui.depositing2}{number(data.withdrawers)}{ui.withdrawingAccountsIn}{period}{ui.dChainAddressNotPeopleDirectionsCan}</p>
@@ -153,7 +150,7 @@ export function PulsePageClient() {
         <Card className={styles.tile} data-testid="pulse-destinations">
           <div className={styles.tileTop}><h2 className="text-sm font-bold">{copy.destinations}</h2>{detailButton(copy.destinations, copy.definitions[3][1], dates, destinationSeries, destinationFormat)}</div>
           <div className={styles.metric}><span className="text-xl font-bold">{ui.cumulativeNetFlows}</span></div>
-          <div className={styles.controls}><span className="text-[11px] text-text-secondary">{ui.compareAssetGroupsOnTheSameTimeline}</span><Choice label="Destination units" value={destinationBasis} onChange={setDestinationBasis} options={[{ value: "usd", label: ui.uSD }, { value: "rate", label: ui.ownTVL }]} /></div>
+          <div className={styles.controls}><span className="text-xs text-text-secondary">{ui.compareAssetGroupsOnTheSameTimeline}</span><Choice label="Destination units" value={destinationBasis} onChange={setDestinationBasis} options={[{ value: "usd", label: ui.uSD }, { value: "rate", label: ui.ownTVL }]} /></div>
           <TrendChart height={chartHeight} label="Capital destinations over time" dates={dates} series={destinationSeries} format={destinationFormat} zero />
           <Legend series={destinationSeries} />
           <p className={styles.foot + " border-t border-border pt-2 text-text-secondary"}>{destinationBasis === "rate" ? "Each group uses its own opening TVL and fixed opening prices. Percentages are not additive." : "Cumulative dollar flows at movement prices. A larger product base can produce larger absolute flows."}</p>
@@ -185,18 +182,18 @@ export function PulsePageClient() {
       </section>
 
       {!wall && <Card className="mt-4 min-w-0 overflow-hidden p-0 shadow-none">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className="text-sm font-bold">{copy.products}</h2><p className="mt-1 text-[11px] text-text-secondary">{data.positiveProducts}{ui.of}{data.products.length}{ui.productsHaveNetInflowsInThisWindow}</p></div><Choice label="Product ranking" value={productView} onChange={setProductView} options={[{ value: "in", label: ui.largestInflows }, { value: "out", label: ui.largestOutflows }]} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className="text-sm font-bold">{copy.products}</h2><p className="mt-1 text-xs text-text-secondary">{data.positiveProducts}{ui.of}{data.products.length}{ui.productsHaveNetInflowsInThisWindow}</p></div><Choice label="Product ranking" value={productView} onChange={setProductView} options={[{ value: "in", label: ui.largestInflows }, { value: "out", label: ui.largestOutflows }]} /></div>
         <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-right text-xs"><caption className="sr-only">{ui.productTrendsOver}{period}{ui.days}</caption>
           <thead className="border-y border-border bg-surface-secondary/40 text-text-secondary"><tr><th scope="col" className="px-5 py-2 text-left font-normal">{ui.product}</th><th scope="col" className="px-3 font-normal">{ui.trend}{period}{ui.d2}</th><th scope="col" className="px-3 font-normal">{ui.netFlows}</th><th scope="col" className="px-3 font-normal">{ui.openingTVL}</th><th scope="col" className="px-3 font-normal">{ui.depositors}</th><th scope="col" className="px-5 font-normal">{ui.rankChange}</th></tr></thead>
           <tbody>{products.map((p, index) => <tr key={p.id} className="border-b border-border last:border-0"><th scope="row" className="px-5 py-3 text-left"><span className="mr-3 font-number text-text-tertiary">{index + 1}</span>{p.name}<span className="ml-2 font-normal text-text-secondary">{p.chain}</span></th><td className="px-3"><div className="flex justify-end"><Sparkline values={p.series} negative={p.net < 0} /></div></td><td className={"px-3 font-number " + (p.net >= 0 ? positive : negative)}>{money(p.net, true)}</td><td className="px-3 font-number">{percent(p.rate, true)}</td><td className="px-3 font-number">{number(p.depositors)}</td><td className="px-5 font-number text-text-secondary">{p.rankChange > 0 ? "↑ " + p.rankChange : p.rankChange < 0 ? "↓ " + Math.abs(p.rankChange) : "—"}</td></tr>)}</tbody>
         </table>{products.length === 0 && <p className="px-5 py-8 text-center text-sm text-text-secondary">{ui.noProductsHave}{productView === "in" ? "net inflows" : "net outflows"}{ui.inThisExampleWindow}</p>}</div>
-        <p className="px-5 py-3 text-[11px] text-text-tertiary">{ui.rankChangeIsAcrossAllProductsVersus}{period}{ui.dPriceNeutralFlowRatesUseEach}</p>
+        <p className="px-5 py-3 text-xs text-text-tertiary">{ui.rankChangeIsAcrossAllProductsVersus}{period}{ui.dPriceNeutralFlowRatesUseEach}</p>
       </Card>}
     </>}
 
     <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
-      <div className="flex flex-wrap items-center gap-4">{!wall && <><AppLink href="https://yearn.fi">{ui.products}</AppLink><AppLink href="https://styfi.yearn.fi">{ui.stYFI}</AppLink><AppLink href="https://dao.govern.fi">{ui.governance}</AppLink><AppLink href="https://treasury.govern.fi">{ui.treasury}</AppLink><AppLink href="https://teams.govern.fi">{ui.teamFinances}</AppLink></>}<span className="text-[11px] text-text-tertiary">{ui.mockHistoryEnds2Nov2026}</span></div>
-      <label className="flex items-center gap-2 text-[11px]">{ui.previewScenario}<select aria-label="Preview scenario" className={selectClass} value={scenario} onChange={event => setScenario(event.target.value as Scenario)}><option value="mixed">{ui.mixedSignals}</option><option value="growth">{ui.broadInflows}</option><option value="outflows">{ui.capitalLeaving}</option><option value="partial">{ui.partialCoverage}</option><option value="unavailable">{ui.unavailable}</option></select></label>
+      <div className="flex flex-wrap items-center gap-4"><span className="text-xs text-text-tertiary">{ui.mockHistoryEnds2Nov2026}</span></div>
+      <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs [&_select]:max-w-full">{ui.previewScenario}<select aria-label="Preview scenario" className={selectClass} value={scenario} onChange={event => setScenario(event.target.value as Scenario)}><option value="mixed">{ui.mixedSignals}</option><option value="growth">{ui.broadInflows}</option><option value="outflows">{ui.capitalLeaving}</option><option value="partial">{ui.partialCoverage}</option><option value="unavailable">{ui.unavailable}</option></select></label>
     </footer>
 
     <Modal isOpen={method} onClose={() => setMethod(false)} title={copy.method} className="max-h-[85dvh] max-w-2xl overflow-y-auto"><div className="space-y-5">{copy.definitions.map(([title, text]) => <section key={title}><h3 className="text-sm font-bold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-text-secondary">{text}</p></section>)}</div></Modal>

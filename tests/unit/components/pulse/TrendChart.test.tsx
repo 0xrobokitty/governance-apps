@@ -65,3 +65,15 @@ describe("Pulse currency axes",()=>{
   fireEvent.keyDown(screen.getByRole("img"),{key:"ArrowRight"});expect(screen.getByText("No observation")).toBeVisible();
  });
 });
+
+it("clears an invalid inspection when the selected range shrinks", () => {
+  vi.stubGlobal("ResizeObserver", class { observe(){} disconnect(){} });
+  const series = [{label:"Test", color:"blue", values:[1, 2, 3]}];
+  const {rerender} = render(<TrendChart label="Test" dates={["2026-11-01","2026-11-02","2026-11-03"]} series={series} format={String} />);
+  fireEvent.keyDown(screen.getByRole("img"), {key:"End"});
+  expect(screen.getByText("3 Nov 2026")).toBeVisible();
+  rerender(<TrendChart label="Test" dates={["2026-11-01"]} series={[{...series[0], values:[1]}]} format={String} />);
+  expect(screen.queryByText("3 Nov 2026")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("img"), {key:"Home"});
+  expect(screen.getByText("1 Nov 2026")).toBeVisible();
+});

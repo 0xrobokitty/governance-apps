@@ -12,7 +12,7 @@ const BLUE = "#3478f6", PURPLE = "#9a78e8";
 const eth = (value: number) => number(value, 1);
 type Props = { data: FinanceHistory; compact?: boolean; onInspect: (detail: ChartDetail) => void };
 function Details({ title, onClick }: { title: string; onClick: () => void }) {
-  return <button type="button" aria-label={"Details: " + title} onClick={onClick} className="min-h-7 rounded px-1 text-[11px] text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>;
+  return <button type="button" aria-label={"Details: " + title} onClick={onClick} className="min-h-10 min-w-10 rounded px-1 text-xs text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>;
 }
 function Legend({ series }: { series: TrendSeries[] }) {
   return <div className={styles.legend + " text-text-secondary"}>{series.map(item => <span key={item.label} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3 border-t-2" style={{ borderColor: item.color, borderStyle: item.dash ? "dashed" : "solid" }} />{item.label}</span>)}</div>;
@@ -42,7 +42,7 @@ export function RecoveryLoansCard({ data, compact = false, onInspect }: Props) {
       <div className={styles.lockerCaption + " flex-wrap justify-between gap-x-2"}>
         {isRecovery ? <span>{percent(recovery.funded, false, 1)} {finance.funded}</span> : <>
           <span>{finance.openingDollars}</span>
-          <select aria-label={finance.loanFilter} value={loan} onChange={event => setLoan(event.target.value as LoanId)} className="h-7 max-w-full rounded border border-border bg-surface px-1 text-[10px] focus-visible:outline-2 focus-visible:outline-yearn-blue">
+          <select aria-label={finance.loanFilter} value={loan} onChange={event => setLoan(event.target.value as LoanId)} className="min-h-10 max-w-full rounded border border-border bg-surface px-1 text-xs focus-visible:outline-2 focus-visible:outline-yearn-blue">
             <option value="all">{finance.allLoans}</option><option value="resupply">{finance.resupply}</option><option value="other">{finance.otherLoan}</option>
           </select>
         </>}
@@ -74,7 +74,7 @@ export function TreasuryCard({ data, compact = false, onInspect }: Props) {
     <div className={styles.metric + " " + styles.contextMetric}><span className="font-number text-[28px] leading-tight">{money(value.value)}</span><span className="text-xs text-text-secondary">{percent(value.change, true, 1)} {finance.over} {data.period}D</span></div>
     <div className={styles.controls}>
       <MetricTabs id="treasury" label={finance.treasuryMeasure} value={scope} onChange={setScope} options={[{ value: "reserves", label: finance.reserves }, { value: "total", label: finance.total }]} />
-      {scope === "total" && <label className="inline-flex min-h-8 items-center gap-1.5 text-[10px] text-text-secondary"><input type="checkbox" checked={includeYfi} onChange={event => setIncludeYfi(event.target.checked)} className="h-3.5 w-3.5 accent-yearn-blue" />{finance.includeYfi}</label>}
+      {scope === "total" && <label className="inline-flex min-h-10 items-center gap-1.5 text-xs text-text-secondary"><input type="checkbox" checked={includeYfi} onChange={event => setIncludeYfi(event.target.checked)} className="h-3.5 w-3.5 accent-yearn-blue" />{finance.includeYfi}</label>}
     </div>
     <div role="tabpanel" id="treasury-panel" aria-labelledby={"treasury-" + scope}>
       <p className={styles.lockerCaption}>{scope === "reserves" ? finance.reserveCaption : includeYfi ? finance.totalWithYfi : finance.totalWithoutYfi}</p>

@@ -22,7 +22,8 @@ interface Props {
 export function TrendChart({ label, dates, series, format, height = 168, zero = false, groupBars = false, reference, detailsHint, markers = [], domain, integerAxis=false, axisLabel, rightAxis }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(400);
-  const [active, setActive] = useState<number | null>(null);
+  const [hoverIndex, setActive] = useState<number | null>(null);
+  const active = hoverIndex !== null && hoverIndex >= 0 && hoverIndex < dates.length ? hoverIndex : null;
   const id = useId();
   useEffect(() => {
     if (!ref.current) return;
@@ -67,7 +68,7 @@ export function TrendChart({ label, dates, series, format, height = 168, zero = 
   const bars = series.filter(s => s.kind === "bar");
   const barWidth = Math.max(0.3, Math.min(11, (right - left) / dates.length * 0.66 / (groupBars ? Math.max(1, bars.length) : 1)));
   const barGap = Math.min(2, (right - left) / dates.length * 0.12);
-  const labels = [...new Set([0, Math.round((dates.length - 1) / 2), dates.length - 1])];
+  const labels = dates.length === 0 ? [] : [...new Set([0, ...(right - left >= 170 ? [Math.round((dates.length - 1) / 2)] : []), dates.length - 1])];
   const barOffset = (s: TrendSeries) => groupBars ? (bars.indexOf(s) - (bars.length - 1) / 2) * (barWidth + barGap) : 0;
   return <div className="relative" data-testid="pulse-chart">
     <svg ref={ref} role="img" tabIndex={0} aria-label={label + (rightAxis?". "+(axisLabel??"Primary")+" uses the left axis; "+rightAxis.label+" uses the right axis.":"") + ". Use left and right arrow keys to inspect dates."} aria-describedby={id}
@@ -78,7 +79,12 @@ export function TrendChart({ label, dates, series, format, height = 168, zero = 
         setActive(Math.max(0, Math.min(dates.length - 1, index)));
       }} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)}
       onKeyDown={event => {
+        if (!dates.length) return;
         if (event.key === "Escape") setActive(null);
+        if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          setActive(event.key === "Home" ? 0 : dates.length - 1);
+        }
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
           setActive(index => Math.max(0, Math.min(dates.length - 1, (index ?? dates.length - 1) + (event.key === "ArrowLeft" ? -1 : 1))));
@@ -118,7 +124,7 @@ export function TrendChart({ label, dates, series, format, height = 168, zero = 
         {series.filter(s=>!s.tooltipOnly).map(s => s.values[active] !== null && <circle key={s.label} cx={x(active)} cy={y(s.values[active]!,s.axis)} r="3" fill={s.color} stroke="var(--color-surface)" strokeWidth="1.5" />)}
       </>}
     </svg>
-    <div id={id} aria-live="polite" className={active === null ? "sr-only" : "pointer-events-none absolute left-16 top-0 z-10 max-w-[calc(100%-4rem)] rounded-box border border-border bg-surface px-3 py-2 text-[11px] shadow-lg"}>
+    <div id={id} aria-live="polite" className={active === null ? "sr-only" : "pointer-events-none absolute left-16 top-0 z-10 max-w-[calc(100%-4rem)] [overflow-wrap:anywhere] rounded-box border border-border bg-surface px-3 py-2 text-[11px] shadow-lg"}>
       {active === null ? (detailsHint ?? "Detailed values are available through the chart's Details button.") : <>
         <p className="mb-1 font-bold">{fullDate(dates[active])}</p>
         {series.map(s => <p key={s.label} className="flex justify-between gap-4"><span>{s.label}</span><span className="font-number">{s.values[active] === null ? "No observation" : seriesFormat(s)(s.values[active]! - (s.floor?.[active] ?? 0))}</span></p>)}

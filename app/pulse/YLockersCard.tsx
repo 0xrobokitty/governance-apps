@@ -39,30 +39,30 @@ export function YLockersCard({ data, period, onInspect, compact = false }: { com
     <div className={styles.tileTop}><h2 className="text-sm font-bold">{lockers.title}</h2>
       <button type="button" aria-label={"Details: yLockers " + title}
         onClick={() => onInspect({ title: lockers.title + " · " + title, note, dates, series: view === "flows" ? flowDetails : series, format: view === "rewards" ? value => amount(value) + " crvUSD" : format })}
-        className="min-h-7 rounded px-1 text-[11px] text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>
+        className="min-h-10 min-w-10 rounded px-1 text-xs text-text-tertiary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-yearn-blue">{copy.details} <span aria-hidden="true">↗</span></button>
     </div>
     <div className={styles.lockerMetrics + " " + styles.contextMetric}>{products.map(product => <div key={product.id}>
-      <div className="flex items-center gap-1.5 text-[11px] text-text-secondary"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: colors[product.id] }} />{lockers.names[product.id]}</div>
+      <div className="flex items-center gap-1.5 text-xs text-text-secondary"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: colors[product.id] }} />{lockers.names[product.id]}</div>
       <span className="font-number text-[24px] leading-tight">{value(product)}</span>
-      {view === "rewards" && <span className="ml-2 whitespace-nowrap text-[10px] text-text-secondary" title={lockers.weeklyChange}>{percent(product.rewardChange, true, 1)}</span>}
+      {view === "rewards" && <span className="ml-2 whitespace-nowrap text-xs text-text-secondary" title={lockers.weeklyChange}>{percent(product.rewardChange, true, 1)}</span>}
     </div>)}</div>
     <div className={styles.controls}><MetricTabs id="lockers" label={lockers.measure} value={view} onChange={setView} options={[{ value: "rewards", label: lockers.rewardTab }, { value: "peg", label: lockers.peg }, { value: "flows", label: lockers.flows }]} /></div>
     <div role="tabpanel" id="lockers-panel" aria-labelledby={"lockers-" + view}>
       <div className={styles.lockerCaption + " flex-wrap justify-between gap-x-2"}>
         <span>{view === "rewards" ? lockers.rewardUnits + " · " + fullDate(data.rewardDates.at(-1)!) : view === "peg" ? lockers.pegUnits : lockers.flowUnits + " · " + period + "D"}</span>
-        {view === "flows" && <div role="group" aria-label={lockers.flowSmoothing} className="inline-flex gap-2">{[true, false].map(value => <button key={String(value)} type="button" aria-pressed={daily === value} onClick={() => setDaily(value)} className={"min-h-7 rounded px-1 text-[10px] focus-visible:outline-2 focus-visible:outline-yearn-blue " + (daily === value ? "font-bold text-text-primary underline underline-offset-4" : "text-text-secondary")}>{value ? ui.daily : ui.label7DAvg}</button>)}</div>}
+        {view === "flows" && <div role="group" aria-label={lockers.flowSmoothing} className="inline-flex gap-2">{[true, false].map(value => <button key={String(value)} type="button" aria-pressed={daily === value} onClick={() => setDaily(value)} className={"min-h-10 min-w-10 rounded px-1 text-xs focus-visible:outline-2 focus-visible:outline-yearn-blue " + (daily === value ? "font-bold text-text-primary underline underline-offset-4" : "text-text-secondary")}>{value ? ui.daily : ui.label7DAvg}</button>)}</div>}
       </div>
       <TrendChart key={view} label={view === "rewards" ? lockers.rewardChart : view === "peg" ? lockers.pegChart : lockers.flowChart}
         dates={dates} series={series} format={format} height={compact ? 128 : 168} zero={view !== "peg"} groupBars={view === "rewards"}
         reference={view === "peg" ? { value: 100, label: lockers.parity } : undefined} />
     </div>
     <div className={styles.legend + " text-text-secondary"} role="group" aria-label={lockers.productFilter}>
-      {data.products.map(product => <label key={product.id} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded text-[11px]">
+      {data.products.map(product => <label key={product.id} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded text-xs">
         <input type="checkbox" checked={visible.includes(product.id)} disabled={visible.length === 1 && visible.includes(product.id)}
           onChange={() => setVisible(current => current.includes(product.id) ? current.filter(id => id !== product.id) : [...current, product.id])}
           className="h-3.5 w-3.5 rounded focus-visible:outline-2 focus-visible:outline-yearn-blue" style={{ accentColor: colors[product.id] }} />{lockers.names[product.id]}
       </label>)}
-      {view === "rewards" && <span className="ml-auto text-[10px]">{data.rewardDates.length === 1 ? lockers.averagePointHint : lockers.averageHint}</span>}
+      {view === "rewards" && <span className="ml-auto text-xs">{data.rewardDates.length === 1 ? lockers.averagePointHint : lockers.averageHint}</span>}
     </div>
     <div className={styles.foot + " border-t border-border pt-2 text-text-secondary"}>
       {view === "rewards" ? <p title={lockers.currentWeekNote}>{lockers.currentWeek}: {products.map(product => lockers.names[product.id] + " " + amount(product.currentReward)).join(" · ")} crvUSD. {lockers.provisional}</p> : <p>{view === "peg" ? lockers.pegFoot : lockers.flowFoot}</p>}

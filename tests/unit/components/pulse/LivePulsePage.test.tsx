@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {TrendSeries} from "@/app/pulse/TrendChart";
 import { LivePulsePage } from "@/app/pulse/LivePulsePage";
 import * as trends from "@/lib/clients/pulse/live";
@@ -11,13 +11,14 @@ import {packCapital} from "../../../fixtures/pulse-packed";
 const query=vi.hoisted(()=>({data:undefined as unknown,stale:false,isError:false,isPending:false,refetch:vi.fn()}));
 vi.mock("@/lib/hooks/useLivePulse",()=>({useLivePulse:()=>query}));
 vi.mock("@/app/pulse/TrendChart",()=>({TrendChart:({label,series,rightAxis}:{label:string;series:TrendSeries[];rightAxis?:{label:string}})=><div role="img" aria-label={label} data-series={JSON.stringify(series)} data-right-axis={rightAxis?.label}/>}));
+beforeEach(() => { window.history.replaceState(null, "", "/pulse"); });
 describe("Pulse overview and method dialogs",()=>{
  it("keeps the agreed nine-card hierarchy and recovery outside the grid",async()=>{
   const f=globalCapitalFixture();query.data=parsePulseFeed(packCapital(f),f.generatedAt+60);
   render(<LivePulsePage/>);
   const grid=screen.getByTestId("pulse-main-grid");
   expect(within(grid).getAllByTestId("pulse-live-card")).toHaveLength(9);
-  expect(within(grid).getAllByRole("heading").map(h=>h.textContent)).toEqual(["Vault TVL","Net vault flows","Depositing & withdrawing accounts","yLockers","Flex","Product movers","X audience","YFI governance","Treasury reserves"]);
+  expect(within(grid).getAllByRole("heading").map(h=>h.textContent)).toEqual(["Vault TVL","Net vault flows","Depositing & withdrawing accounts","yLockers","Flex","Product movers","YFI governance","Treasury reserves","X audience"]);
   expect(screen.getByTestId("pulse-recovery-section")).toBeVisible();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(screen.queryByText(/Integrations can move funds/)).not.toBeInTheDocument();
@@ -51,7 +52,7 @@ describe("Pulse overview and method dialogs",()=>{
   f.reviewedCapital!.coverage.publishedHistory={days:90,from:until-90*86400,until,durableRetentionDays:740,basis:"Last90 closedUTC days."};query.data=f;
   render(<LivePulsePage/>);fireEvent.click(screen.getByRole("button",{name:"365D"}));
   expect(screen.getByTestId("pulse-capital-horizon")).toHaveTextContent("up to 90 closed days published");
-  fireEvent.click(screen.getByRole("button",{name:"Coverage & methods"}));
+  fireEvent.click(screen.getByRole("button",{name:"Data sources and coverage"}));
   expect(await screen.findByRole("dialog")).toHaveTextContent("Earlier capital dates are outside");
  });
  it("renders source gap text literally inside the modal",async()=>{
@@ -59,7 +60,7 @@ describe("Pulse overview and method dialogs",()=>{
   const literal="<script>source text</script>";f.reviewedCapital!.coverage.gaps=[literal];query.data=f;
   render(<LivePulsePage/>);
   expect(screen.queryByText(literal)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"Coverage & methods"}));
+  fireEvent.click(screen.getByRole("button",{name:"Data sources and coverage"}));
   const dialog=await screen.findByRole("dialog");
   expect(within(dialog).getByText(literal)).toBeVisible();expect(dialog.querySelector("script")).toBeNull();
  });

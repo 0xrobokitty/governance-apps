@@ -165,3 +165,32 @@ test("Flex stays separate, paired prices share a tab, and recovery stays below t
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test("Pulse links preserve the window and expose a dated table at phone size", async ({ page }, testInfo) => {
+  const feed = globalCapitalFixture();
+  await page.route("**/api/pulse-data", route => route.fulfill({ json: packCapital(feed) }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pulse?ref=review");
+  await page.getByRole("button", { name: "90D", exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Jump to a chart" }).click();
+  await page.getByRole("link", { name: "Net vault flows", exact: true }).click();
+  await expect(page).toHaveURL(/pulse\?ref=review&days=90#flows$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "90D", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const flows = page.getByTestId("pulse-live-card").filter({ has: page.getByRole("heading", { name: "Net vault flows" }) });
+  await expect(flows).toContainText("Partial period");
+  const view = flows.getByRole("button", { name: /View data/ });
+  await view.click();
+  const values = page.getByRole("table", { name: "Chart values by date" });
+  await expect(values.locator("tbody tr")).toHaveCount(90);
+  await expect(values).toContainText("No observation");
+  await page.keyboard.press("Escape");
+  await expect(view).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.addStyleTag({ content: "html {font-size:125%}" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.locator('[aria-label="Pulse dashboard"] button:visible').evaluateAll(nodes =>
+    nodes.every(node => node.getBoundingClientRect().height >= 40 && node.getBoundingClientRect().width >= 40)
+  )).toBe(true);
+  await page.screenshot({path: testInfo.outputPath("pulse-enlarged-mobile.png"), fullPage: true});
+});

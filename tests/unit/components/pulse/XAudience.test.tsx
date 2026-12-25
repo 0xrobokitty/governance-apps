@@ -74,7 +74,7 @@ describe("X audience card", () => {
     const f=feed(); f.x!.status="stale"; f.generatedAt += 40*86400;
     render(<XAudience feed={f} period={7} />);
     expect(screen.queryByText("X history starts after collection is enabled.")).not.toBeInTheDocument();
-    expect(screen.getAllByText("No verified observations in this window.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("No verified data for these dates.").length).toBeGreaterThan(0);
   });
   it("distinguishes stale observations from a failed request", async () => {
     const f=feed(); f.x!.status="stale"; f.x!.reason="x_observation_stale";
