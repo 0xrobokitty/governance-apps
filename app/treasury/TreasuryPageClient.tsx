@@ -95,7 +95,7 @@ export function TreasuryDashboard({ feed, loading = false, failed = false, refre
                   <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1 text-sm text-text-secondary">
                     <h2>{copy.valuationLabel} · {excludeYfi ? copy.excludingYfiLabel : copy.includingYfiLabel}</h2>
                     <span className="hidden sm:inline" aria-hidden="true">·</span>
-                    <span>{copy.summaryScope}</span>
+                    <span className="max-sm:basis-full">{copy.summaryScope}</span>
                   </div>
                   <p data-testid="treasury-portfolio-value" className="break-words font-number text-4xl font-semibold leading-tight tracking-tight tabular-nums sm:text-5xl">
                     <UsdValue value={excludeYfi ? feed.summary.pricedUsdValueExcludingYfi : feed.summary.pricedUsdValue} />

@@ -6,6 +6,8 @@ import { ybcCopy } from "../messages";
 
 export function ProposalVoteResults({ proposal, compact = false }: { proposal: YbcProposalRecord; compact?: boolean }) {
   const copy = ybcCopy.proposal;
+  // The summary stays visible while details are open. Only add the exact weights below it.
+  if (!compact && proposal.phase !== "discussion") return <VoteWeights proposal={proposal} />;
   const vote = getYbcVoteSummary(proposal);
   const threshold = proposal.thresholdBps / 100;
   return (
@@ -23,12 +25,19 @@ export function ProposalVoteResults({ proposal, compact = false }: { proposal: Y
       <p className="text-xs tabular-nums text-text-secondary">
         {copy.threshold(threshold)}{vote.hasVotes ? ` · ${vote.thresholdMet ? copy.thresholdMet : copy.belowThreshold}` : ""}
       </p>
-      {!compact ? <dl className="grid grid-cols-3 gap-3 pt-3">
-        {(["yea", "nay", "total"] as const).map((key) => <div key={key} className="min-w-0 space-y-1">
-          <dt className="text-xs text-text-secondary">{copy.weights[key]}</dt>
-          <dd className="break-words font-number text-sm font-bold tabular-nums [overflow-wrap:anywhere]">{formatDecimalAmount(proposal.votes[key], 4)}</dd>
-        </div>)}
-      </dl> : null}
+      {!compact ? <VoteWeights proposal={proposal} /> : null}
     </div>
+  );
+}
+
+function VoteWeights({ proposal }: { proposal: YbcProposalRecord }) {
+  const copy = ybcCopy.proposal;
+  return (
+    <dl className="grid grid-cols-3 gap-3 [overflow-wrap:anywhere]">
+      {(["yea", "nay", "total"] as const).map((key) => <div key={key} className="min-w-0 space-y-1">
+        <dt className="text-xs text-text-secondary">{copy.weights[key]}</dt>
+        <dd className="break-words font-number text-sm font-bold tabular-nums [overflow-wrap:anywhere]">{formatDecimalAmount(proposal.votes[key], 4)}</dd>
+      </div>)}
+    </dl>
   );
 }

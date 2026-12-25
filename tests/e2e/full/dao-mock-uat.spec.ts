@@ -187,9 +187,10 @@ test("keeps the deterministic account presentation consistent across shared and 
   );
   await expect(mobileWalletIdentity).toHaveText(/0xf39f\.\.\.2266/i);
   await expect(mobileWalletIdentity).toHaveAttribute("role", "status");
-  const mobileWalletIdentityBox = await mobileWalletIdentity.boundingBox();
-  expect(mobileWalletIdentityBox).not.toBeNull();
-  expect(mobileWalletIdentityBox!.height).toBeGreaterThanOrEqual(44);
+  // The menu slides in. A box sampled mid-transition can have fractional coordinates.
+  await expect
+    .poll(async () => (await mobileWalletIdentity.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
   await expect(mobileWalletIdentity.locator("button")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Connect Wallet" })

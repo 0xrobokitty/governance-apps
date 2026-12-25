@@ -16,6 +16,7 @@ for (const width of [360, 568, 1440]) {
     await proposal.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(proposal).toHaveAttribute("open", "");
+    await expect(proposal.getByText("55% Yea", { exact: true })).toHaveCount(1);
     await expect(proposal.getByRole("region", { name: "Voting record" })).toBeVisible();
     await proposal.getByRole("radio", { name: "Nay" }).check();
     await proposal.getByRole("button", { name: "Review vote" }).click();

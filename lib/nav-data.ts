@@ -17,7 +17,6 @@ import {
 
 const HTTP_URL_PATTERN = /^https?:\/\//i;
 
-const BASE_YEARN_ASSET_URI = "https://assets.yearn.fi";
 const NEUTRAL_IMAGE_CLASS =
   "size-5 grayscale opacity-90 dark:invert dark:brightness-125";
 const NEUTRAL_ICON_CLASS = "size-5 text-neutral-700 dark:text-white";
@@ -64,11 +63,10 @@ export const PRODUCTS: NavItem[] = [
     name: "yCRV",
     href: "https://ycrv.yearn.fi",
     description: "veCRV Liquid Locker",
-    icon: createElement("img", {
-      alt: "yCRV",
-      className: "size-6",
-      src: `${BASE_YEARN_ASSET_URI}/tokens/1/0xfcc5c47be19d06bf83eb04298b026f81069ff65b/logo-128.png`,
-    }),
+    icon: createElement("span", {
+      "aria-hidden": true,
+      className: "inline-flex size-7 items-center justify-center rounded-full bg-surface-secondary text-[10px] font-bold text-text-primary",
+    }, "yCRV"),
   },
   {
     name: "yYB",

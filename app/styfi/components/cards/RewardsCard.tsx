@@ -147,7 +147,7 @@ export function RewardsCard() {
                   </Badge>
                 )}
               </div>
-              <span className="text-xs text-neutral-400 font-medium">
+              <span className="text-sm text-text-secondary font-medium">
                 {copy.rewards.token.desc}
               </span>
             </div>
@@ -169,7 +169,7 @@ export function RewardsCard() {
           <div className="flex flex-col">
             <span
               className={`font-number font-semibold tracking-tight [overflow-wrap:anywhere] ${rewardValueLabel ? "text-3xl" : "text-sm"} ${
-                claimable > 0n ? "text-neutral-900" : "text-neutral-400"
+                claimable > 0n ? "text-text-primary" : "text-text-secondary"
               }`}
             >
               {rewardValueLabel ?? copy.rewards.missingValue}
