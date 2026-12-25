@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import type { Address } from "viem";
 import { cn } from "@/lib/cn";
 import { formatAddress } from "@/lib/format";
@@ -8,6 +8,7 @@ import {
   applyMockTeamsFundingClaim,
   applyMockTeamsFundingReturn,
   formatTeamsAmount,
+  formatTeamsTokenAmount,
   formatTeamsUsd,
   getTeamsFundingReturnableRaw,
   isTeamsFundingApprovalClaimable,
@@ -31,16 +32,10 @@ import { formatInputAmount, formatTokenAmount } from "@/lib/format";
 import type { TxState } from "@/lib/tx/types";
 import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/Table";
 import { UtcTime } from "@/components/ui/UtcTime";
 import { teamsCopy } from "../messages";
+import { canVerifySpend, TeamsSpendReview, TeamsSpendStatus } from "./TeamsSpendReview";
+import { isTeamsTxPending, TeamsTransactionFeedback } from "./TeamsTransactionFeedback";
 
 type FundingApprovalsTableProps = {
   team: TeamRecord;
@@ -66,10 +61,8 @@ type FundingApprovalsTableProps = {
   txState?: TxState;
 };
 
-type FormFeedback = {
-  tone: "success" | "neutral" | "error";
-  message: string;
-} | null;
+type FundingAction = "claim" | "return";
+type FundingSelection = { id: string; action: FundingAction };
 
 type ClaimErrors = {
   recipient: string | null;
@@ -84,7 +77,223 @@ const EMPTY_CLAIM_ERRORS: ClaimErrors = {
 const ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-export function FundingApprovalsTable({
+export function FundingApprovalsTable(props: FundingApprovalsTableProps) {
+  const { team, viewer, currentPeriod, txState } = props;
+  const [selection, setSelection] = useState<FundingSelection | null>(null);
+  const [receipt, setReceipt] = useState<{ id: string; message: string } | null>(null);
+  const copy = teamsCopy.funding;
+  const approved = team.fundingApprovals;
+  const current = approved.filter((item) => item.approvedPeriod === currentPeriod);
+  const other = approved.filter((item) => item.approvedPeriod !== currentPeriod);
+  const hasClaims = current.some((item) => isTeamsFundingApprovalClaimable(item, currentPeriod));
+  const hasReturns = current.some((item) => isTeamsFundingApprovalReturnable(item, currentPeriod));
+  const untrusted = viewer?.actionStateTrusted === false && viewer.walletStatus === "mainnet";
+  const blockedReason = viewer?.walletStatus === "switch-mainnet" ? copy.network :
+    !viewer?.address ? copy.connect :
+      untrusted ? copy.untrusted : null;
+
+  if (approved.length === 0 && team.fundingReturns.length === 0) {
+    return (
+      <Card>
+        <FundingSectionHeader level={2} title={copy.emptyTitle} description={copy.emptyBody} />
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <Card className="space-y-4 p-4 shadow-none sm:px-6">
+        <FundingSectionHeader level={2} title={copy.title} description={copy.description} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <FundingMetric
+            label={copy.summary.claimableUsd}
+            value={team.financialData.status === "available" && team.fundingSummary.claimableUsd !== null
+              ? formatTeamsUsd(team.fundingSummary.claimableUsd)
+              : teamsCopy.financialData.unavailableValue}
+          />
+          <FundingMetric
+            label={copy.summary.refundableUsd}
+            value={team.financialData.status === "available" && team.fundingSummary.refundableUsd !== null
+              ? formatTeamsUsd(team.fundingSummary.refundableUsd)
+              : teamsCopy.financialData.unavailableValue}
+          />
+          <FundingMetric label={copy.summary.state} value={copy.summaryStates[team.fundingSummary.state]} />
+        </div>
+
+        {(hasClaims || hasReturns || untrusted) && (
+          <div className="grid gap-3 empty:hidden sm:grid-cols-2">
+            {(hasClaims || untrusted) && !viewer?.canClaimFunding && (
+              <DisabledAction body={blockedReason ?? copy.claimForm.disabledPermission} cta={copy.claimForm.disabledPermissionCta} />
+            )}
+            {(hasReturns || untrusted) && !viewer?.canReturnFunding && (
+              <DisabledAction body={blockedReason ?? copy.returnForm.disabledPermission} cta={copy.returnForm.disabledPermissionCta} />
+            )}
+          </div>
+        )}
+
+        <ul className="divide-y divide-border border-t border-border">
+          {[...current, ...other].map((approval) => {
+            const status = copy.statuses[approval.status];
+            const canClaim = viewer?.canClaimFunding && isTeamsFundingApprovalClaimable(approval, currentPeriod);
+            const canReturn = viewer?.canReturnFunding && isTeamsFundingApprovalReturnable(approval, currentPeriod);
+            const active = selection?.id === approval.id ? selection.action : null;
+            const formId = `teams-funding-${approval.idx}`;
+            const pending = isTeamsTxPending(txState);
+            return (
+              <li key={approval.id} className="min-w-0 space-y-3 py-4">
+                <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold">{copy.approval(approval.idx)} · {approval.symbol}</h3>
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                    </div>
+                    <p className="text-sm text-text-secondary">{getApprovalScopeText(approval, currentPeriod)}</p>
+                    <p className="text-sm text-text-secondary">{getApprovalFlowText(approval)}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <FundingMetric
+                      label={copy.headers.unclaimed}
+                      value={formatUnclaimedAllocation(approval)}
+                    />
+                    {isTeamsFundingApprovalReturnable(approval, currentPeriod) && (
+                      <p className="text-sm text-text-secondary">
+                        {copy.aggregate(formatTeamsTokenAmount(getReturnableInputAmount(approval), approval.symbol))}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 lg:justify-end">
+                    {(["claim", "return"] as const).map((action) => {
+                      if (!(action === "claim" ? canClaim : canReturn)) return null;
+                      const expanded = active === action;
+                      return (
+                        <Button
+                          key={action}
+                          className="h-auto min-h-11 px-4 py-2"
+                          variant={expanded ? "primary" : "secondary"}
+                          aria-label={copy.actions[action].label(approval.idx)}
+                          aria-expanded={expanded}
+                          aria-controls={expanded ? formId : undefined}
+                          disabled={pending}
+                          onClick={() => {
+                            setSelection(expanded ? null : { id: approval.id, action });
+                          }}
+                        >
+                          {copy.actions[action].text}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <details>
+                  <summary className="w-fit cursor-pointer py-3 text-sm font-medium text-text-secondary hover:text-text-primary">
+                    {copy.details}
+                  </summary>
+                  <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <p className="mb-1 text-text-secondary">{copy.headers.token}</p>
+                      <AddressLink address={approval.tokenAddress} variant="compact" />
+                    </div>
+                    <div>
+                      <p className="mb-1 text-text-secondary">{copy.headers.recipient}</p>
+                      {approval.recipient ? (
+                        <AddressLink address={approval.recipient} variant="compact" />
+                      ) : copy.recipientMissing}
+                    </div>
+                    <FundingMetric label={copy.headers.totalApproved} value={formatApprovalAmount(approval.totalApproved, approval.symbol)} />
+                    <div>
+                      <FundingMetric label={copy.headers.used} value={formatApprovalAmount(approval.used, approval.symbol)} />
+                      {team.financialData.status === "available" && approval.claimedCostUsd !== null && (
+                        <p className="text-sm text-text-secondary">{formatTeamsUsd(approval.claimedCostUsd)}</p>
+                      )}
+                    </div>
+                  </div>
+                </details>
+                {receipt?.id === approval.id && (
+                  <MessageBox tone="success" role="status">{receipt.message}</MessageBox>
+                )}
+                {active && (active === "claim" ? canClaim : canReturn) && (
+                  <div id={formId} className="max-w-2xl space-y-4 border-l-2 border-border px-4 py-2">
+                    <FundingEditor
+                      key={[active, approval.tokenAddress, approval.recipient].join(":")}
+                      {...props}
+                      action={active}
+                      approval={approval}
+                      onSuccess={(message) => setReceipt({ id: approval.id, message })}
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      <Card className="min-w-0 space-y-3 p-4 shadow-none sm:px-6">
+        <div>
+          <h2 className="text-lg font-semibold">
+            {teamsCopy.funding.history.title}
+          </h2>
+        </div>
+
+        {team.fundingReturns.length === 0 ? (
+          <p className="text-sm text-text-secondary">{teamsCopy.funding.history.empty}</p>
+        ) : (
+          <div className="space-y-2">
+            {team.fundingReturns.map((entry) => (
+              <div
+                key={entry.id}
+                className="min-w-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="text-sm text-text-secondary">
+                      {teamsCopy.funding.history.record}
+                    </p>
+                    {entry.txHash ? (
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <TransactionLink
+                          hash={entry.txHash}
+                          variant="compact"
+                        />
+                        {entry.logIndex !== undefined ? (
+                          <span className="font-number text-xs text-text-secondary">
+                            {teamsCopy.funding.history.logIndex(entry.logIndex)}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-sm font-medium text-text-secondary">
+                        {teamsCopy.funding.history.localRecord}
+                      </p>
+                    )}
+                  </div>
+                  <p className="font-number text-sm font-bold text-text-primary">
+                    {team.financialData.status === "available" &&
+                    entry.refundValueUsd !== null
+                      ? formatTeamsUsd(entry.refundValueUsd)
+                      : teamsCopy.financialData.unavailableValue}
+                  </p>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary">
+                  <span>{formatApprovalAmount(entry.amount, entry.symbol)}</span>
+                  <span>{teamsCopy.funding.history.period(entry.period)}</span>
+                  <span>{teamsCopy.funding.history.approval(entry.approvalIdx)}</span>
+                  <span>{teamsCopy.funding.history.returnedBy}:</span>
+                  <AddressLink
+                    address={entry.returnedBy}
+                    variant="compact"
+                  />
+                  <UtcTime timestamp={entry.createdAt} format="date" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function FundingEditor({
   team,
   viewer,
   currentPeriod,
@@ -93,47 +302,26 @@ export function FundingApprovalsTable({
   onReturnFunding,
   onApproveFundingReturn,
   txState,
-}: FundingApprovalsTableProps) {
-  const claimableApprovals = useMemo(
-    () =>
-      team.fundingApprovals.filter((approval) =>
-        isTeamsFundingApprovalClaimable(approval, currentPeriod)
-      ),
-    [currentPeriod, team.fundingApprovals]
-  );
-  const returnableApprovals = useMemo(
-    () =>
-      team.fundingApprovals.filter((approval) =>
-        isTeamsFundingApprovalReturnable(approval, currentPeriod)
-      ),
-    [currentPeriod, team.fundingApprovals]
-  );
-  const expiredCount = team.fundingApprovals.filter(
-    (approval) => approval.status === "expired"
-  ).length;
-
-  const [selectedClaimApprovalId, setSelectedClaimApprovalId] = useState<string | null>(
-    claimableApprovals[0]?.id ?? null
-  );
-  const [selectedReturnApprovalId, setSelectedReturnApprovalId] = useState<string | null>(
-    returnableApprovals[0]?.id ?? null
-  );
-  const [claimRecipient, setClaimRecipient] = useState<string>(
-    claimableApprovals[0]?.recipient ?? viewer?.address ?? ""
-  );
+  approval,
+  action,
+  onSuccess,
+}: FundingApprovalsTableProps & {
+  approval: FundingApproval;
+  action: FundingAction;
+  onSuccess: (message: string) => void;
+}) {
+  const selectedClaimApproval = action === "claim" ? approval : null;
+  const selectedReturnApproval = action === "return" ? approval : null;
+  const [claimRecipient, setClaimRecipient] = useState(approval.recipient ?? viewer?.address ?? "");
   const [claimAmount, setClaimAmount] = useState("");
   const [returnAmount, setReturnAmount] = useState("");
   const [claimErrors, setClaimErrors] = useState<ClaimErrors>(EMPTY_CLAIM_ERRORS);
   const [returnAmountError, setReturnAmountError] = useState<string | null>(null);
-  const [claimFeedback, setClaimFeedback] = useState<FormFeedback>(null);
-  const [returnFeedback, setReturnFeedback] = useState<FormFeedback>(null);
-
-  const selectedClaimApproval =
-    team.fundingApprovals.find((approval) => approval.id === selectedClaimApprovalId) ?? null;
-  const selectedReturnApproval =
-    team.fundingApprovals.find((approval) => approval.id === selectedReturnApprovalId) ?? null;
   const liveClaimMode = Boolean(onClaimFunding);
   const liveReturnMode = Boolean(onReturnFunding);
+  const claimAmountRaw = selectedClaimApproval
+    ? parsePositiveTeamsTokenAmountRaw(claimAmount, selectedClaimApproval.decimals)
+    : null;
   const returnAmountRaw = selectedReturnApproval
     ? parsePositiveTeamsTokenAmountRaw(
         returnAmount,
@@ -144,7 +332,7 @@ export function FundingApprovalsTable({
     (selectedReturnApproval?.tokenAddress ?? ZERO_ADDRESS) as Address,
     viewer?.address as Address | null | undefined
   );
-  const returnAvailableBalance = returnTokenBalance.data;
+  const returnAvailableBalance = returnTokenBalance.isError ? undefined : returnTokenBalance.data;
   const hasReturnAvailableBalance = returnAvailableBalance !== undefined;
   const returnExceedsAvailableBalance =
     liveReturnMode &&
@@ -155,531 +343,191 @@ export function FundingApprovalsTable({
     (selectedReturnApproval?.tokenAddress ?? ZERO_ADDRESS) as Address,
     team.address as Address
   );
+  const spendUnavailable = liveReturnMode && !canVerifySpend(returnTokenBalance, returnAllowance);
   const returnNeedsApproval =
     liveReturnMode &&
     returnAmountRaw !== null &&
     !returnExceedsAvailableBalance &&
-    (returnAllowance.data ?? 0n) < returnAmountRaw;
-  const isTxPending = isTeamsTxPending(txState);
-  const nextClaimApprovalId = claimableApprovals.some(
-    (approval) => approval.id === selectedClaimApprovalId
-  ) ? selectedClaimApprovalId : claimableApprovals[0]?.id ?? null;
-  const nextReturnApprovalId = returnableApprovals.some(
-    (approval) => approval.id === selectedReturnApprovalId
-  ) ? selectedReturnApprovalId : returnableApprovals[0]?.id ?? null;
-
-  if (nextClaimApprovalId !== selectedClaimApprovalId) {
-    setSelectedClaimApprovalId(nextClaimApprovalId);
+    !spendUnavailable &&
+    returnAllowance.data !== undefined &&
+    returnAllowance.data < returnAmountRaw;
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const isTxPending = isTeamsTxPending(txState) || (hasSubmitted && txState?.status === "pending");
+  function changeClaimAmount(value: string) {
+    setHasSubmitted(false);
+    setClaimAmount(value);
+    setClaimErrors((current) => ({ ...current, amount: null }));
   }
-  if (nextReturnApprovalId !== selectedReturnApprovalId) {
-    setSelectedReturnApprovalId(nextReturnApprovalId);
-  }
-
-  const recipientDefault = selectedClaimApproval?.recipient ?? viewer?.address ?? "";
-  const [previousClaim, setPreviousClaim] = useState({
-    id: selectedClaimApprovalId,
-    recipient: selectedClaimApproval?.recipient,
-    viewer: viewer?.address,
-  });
-  const [previousReturnId, setPreviousReturnId] = useState(selectedReturnApprovalId);
-
-  if (
-    previousClaim.id !== selectedClaimApprovalId ||
-    previousClaim.recipient !== selectedClaimApproval?.recipient ||
-    previousClaim.viewer !== viewer?.address
-  ) {
-    setPreviousClaim({
-      id: selectedClaimApprovalId,
-      recipient: selectedClaimApproval?.recipient,
-      viewer: viewer?.address,
-    });
-    setClaimRecipient(recipientDefault);
-    setClaimAmount("");
-    setClaimErrors(EMPTY_CLAIM_ERRORS);
-    if (previousClaim.id !== selectedClaimApprovalId) setClaimFeedback(null);
-  }
-  if (previousReturnId !== selectedReturnApprovalId) {
-    setPreviousReturnId(selectedReturnApprovalId);
-    setReturnAmount("");
+  function changeReturnAmount(value: string) {
+    setHasSubmitted(false);
+    setReturnAmount(value);
     setReturnAmountError(null);
-    setReturnFeedback(null);
   }
 
-  if (team.fundingApprovals.length === 0) {
-    return (
-      <Card className="space-y-4">
-        <FundingSectionHeader
-          level={2}
-          title={teamsCopy.funding.emptyTitle}
-          description={teamsCopy.funding.emptyBody}
-        />
-      </Card>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <Card className="space-y-5">
-        <FundingSectionHeader
-          level={2}
-          title={teamsCopy.funding.title}
-          description={teamsCopy.funding.description}
-        />
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <FundingMetric
-            label={teamsCopy.funding.summary.claimableUsd}
-            value={
-              team.financialData.status === "available" &&
-              team.fundingSummary.claimableUsd !== null
-                ? formatTeamsUsd(team.fundingSummary.claimableUsd)
-                : teamsCopy.financialData.unavailableValue
-            }
-          />
-          <FundingMetric
-            label={teamsCopy.funding.summary.refundableUsd}
-            value={
-              team.financialData.status === "available" &&
-              team.fundingSummary.refundableUsd !== null
-                ? formatTeamsUsd(team.fundingSummary.refundableUsd)
-                : teamsCopy.financialData.unavailableValue
-            }
-          />
-          <FundingMetric
-            label={teamsCopy.funding.summary.state}
-            value={teamsCopy.funding.summaryStates[team.fundingSummary.state]}
-          />
-          <FundingMetric
-            label={teamsCopy.funding.summary.expiredCount}
-            value={String(expiredCount)}
-          />
-        </div>
-
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{teamsCopy.funding.headers.approval}</TableHead>
-              <TableHead>{teamsCopy.funding.headers.token}</TableHead>
-              <TableHead>{teamsCopy.funding.headers.period}</TableHead>
-              <TableHead>{teamsCopy.funding.headers.recipient}</TableHead>
-              <TableHead className="text-right">
-                {teamsCopy.funding.headers.totalApproved}
-              </TableHead>
-              <TableHead className="text-right">{teamsCopy.funding.headers.used}</TableHead>
-              <TableHead className="text-right">
-                {teamsCopy.funding.headers.unclaimed}
-              </TableHead>
-              <TableHead>{teamsCopy.funding.headers.flow}</TableHead>
-              <TableHead className="text-right">{teamsCopy.funding.headers.actions}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {team.fundingApprovals.map((approval) => {
-              const status = teamsCopy.funding.statuses[approval.status];
-              const canClaim = Boolean(viewer?.canClaimFunding) &&
-                isTeamsFundingApprovalClaimable(approval, currentPeriod);
-              const canReturn = Boolean(viewer?.canReturnFunding) &&
-                isTeamsFundingApprovalReturnable(approval, currentPeriod);
-
-              return (
-                <TableRow key={approval.id}>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <p className="font-number text-sm font-bold text-text-primary">
-                        {`Approval #${approval.idx}`}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <p className="font-number text-sm font-bold text-text-primary">
-                        {approval.symbol}
-                      </p>
-                      <AddressLink
-                        address={approval.tokenAddress}
-                        variant="compact"
-                      />
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      <p className="font-number text-sm font-bold text-text-primary">
-                        {`Period #${approval.approvedPeriod}`}
-                      </p>
-                      <p className="text-xs text-text-secondary">
-                        {getApprovalScopeText(approval, currentPeriod)}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {approval.recipient ? (
-                      <AddressLink
-                        address={approval.recipient}
-                        variant="compact"
-                      />
-                    ) : (
-                      <span className="text-sm text-text-primary">
-                        {teamsCopy.funding.recipientMissing}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AmountValue
-                      primary={formatApprovalAmount(
-                        approval.totalApproved,
-                        approval.symbol
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AmountValue
-                      primary={formatApprovalAmount(approval.used, approval.symbol)}
-                      secondary={
-                        team.financialData.status === "available" &&
-                        approval.claimedCostUsd !== null
-                          ? formatTeamsUsd(approval.claimedCostUsd)
-                          : null
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <AmountValue
-                      primary={formatUnclaimedAllocation(approval)}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-2">
-                      <Badge variant={status.variant}>{status.label}</Badge>
-                      <p className="text-xs text-text-secondary">
-                        {getApprovalFlowText(approval)}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-col items-end gap-2">
-                      {canClaim ? (
-                        <Button
-                          size="sm"
-                          variant={
-                            selectedClaimApprovalId === approval.id ? "primary" : "secondary"
-                          }
-                          onClick={() => setSelectedClaimApprovalId(approval.id)}
-                          aria-label={`Use Approval #${approval.idx} in claim flow`}
-                        >
-                          {selectedClaimApprovalId === approval.id
-                            ? teamsCopy.funding.actions.claimSelected
-                            : teamsCopy.funding.actions.claim}
-                        </Button>
-                      ) : null}
-                      {canReturn ? (
-                        <Button
-                          size="sm"
-                          variant={
-                            selectedReturnApprovalId === approval.id ? "primary" : "secondary"
-                          }
-                          onClick={() => setSelectedReturnApprovalId(approval.id)}
-                          aria-label={`Use Approval #${approval.idx} in return flow`}
-                        >
-                          {selectedReturnApprovalId === approval.id
-                            ? teamsCopy.funding.actions.returnSelected
-                            : teamsCopy.funding.actions.return}
-                        </Button>
-                      ) : null}
-                      {!canClaim && !canReturn ? (
-                        <span className="text-xs text-text-tertiary">
-                          {teamsCopy.funding.actions.none}
-                        </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="space-y-4">
-          <FundingSectionHeader
-            title={teamsCopy.funding.claimForm.title}
-            description={teamsCopy.funding.claimForm.description}
-          />
-
-          {!viewer?.canClaimFunding ? (
-            <DisabledAction
-              body={teamsCopy.funding.claimForm.disabledPermission}
-              cta={teamsCopy.funding.claimForm.disabledPermissionCta}
-            />
-          ) : !selectedClaimApproval ? (
-            <DisabledAction
-              body={teamsCopy.funding.claimForm.disabledNoApproval}
-              cta={teamsCopy.funding.claimForm.disabledNoApprovalCta}
-            />
-          ) : (
-            <>
-              <SelectionSummary
-                title={teamsCopy.funding.claimForm.selectedApproval}
-                approval={selectedClaimApproval}
-                currentPeriod={currentPeriod}
-              />
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="teams-claim-recipient"
-                  className="text-xs font-bold uppercase tracking-wide text-text-tertiary"
-                >
-                  {teamsCopy.funding.claimForm.recipient}
-                </label>
-                <input
-                  id="teams-claim-recipient"
-                  type="text"
-                  value={claimRecipient}
-                  onChange={(event) => {
-                    setClaimRecipient(event.target.value);
-                    setClaimErrors((current) => ({ ...current, recipient: null }));
-                  }}
-                  placeholder={teamsCopy.funding.claimForm.recipientPlaceholder}
-                  className={cn(
-                    "w-full rounded-box border bg-app px-4 py-3 text-sm text-text-primary outline-none transition-colors",
-                    claimErrors.recipient
-                      ? "border-red-500"
-                      : "border-border focus:border-text-primary"
-                  )}
-                />
-                <FieldError error={claimErrors.recipient} />
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="teams-claim-amount"
-                  className="text-xs font-bold uppercase tracking-wide text-text-tertiary"
-                >
-                  {teamsCopy.funding.claimForm.amount}
-                </label>
-                <AmountInput
-                  id="teams-claim-amount"
-                  value={claimAmount}
-                  onChange={(value) => {
-                    setClaimAmount(value);
-                    setClaimErrors((current) => ({ ...current, amount: null }));
-                  }}
-                  tokenSymbol={selectedClaimApproval.symbol}
-                  onMaxClick={() =>
-                    setClaimAmount(
-                      formatInputAmount(
-                        BigInt(selectedClaimApproval.claimableRaw),
-                        selectedClaimApproval.decimals
-                      )
-                    )
-                  }
-                  maxLabel={`${teamsCopy.funding.claimForm.maxLabel}: ${formatApprovalAmount(selectedClaimApproval.claimable, selectedClaimApproval.symbol)}`}
-                  error={claimErrors.amount ?? undefined}
-                />
-              </div>
-
-              <MessageBox tone="neutral">
-                {getClaimHelperText(selectedClaimApproval, currentPeriod)}
-              </MessageBox>
-
-              {claimFeedback ? (
-                <MessageBox tone={claimFeedback.tone} role="status">
-                  {claimFeedback.message}
-                </MessageBox>
-              ) : null}
-
-              <Button
-                onClick={() => {
-                  void handleClaim();
-                }}
-                className="w-full"
-                disabled={isTxPending}
-                isLoading={isTxPending}
-              >
-                {teamsCopy.funding.claimForm.submit}
-              </Button>
-              {txState?.status === "error" && txState.errorMessage ? (
-                <MessageBox tone="error" role="alert">
-                  {txState.errorMessage}
-                </MessageBox>
-              ) : null}
-            </>
+  return selectedClaimApproval ? (
+    <>
+      <FundingSectionHeader title={teamsCopy.funding.claimForm.title} description={teamsCopy.funding.claimForm.description} />
+      <div className="space-y-2">
+        <label
+          htmlFor="teams-claim-recipient"
+          className="text-sm font-medium text-text-secondary"
+        >
+          {teamsCopy.funding.claimForm.recipient}
+        </label>
+        <input
+          id="teams-claim-recipient"
+          type="text"
+          value={claimRecipient}
+          disabled={isTxPending}
+          aria-invalid={Boolean(claimErrors.recipient)}
+          aria-describedby={claimErrors.recipient ? "teams-claim-error" : undefined}
+          onChange={(event) => {
+            setHasSubmitted(false);
+            setClaimRecipient(event.target.value);
+            setClaimErrors((current) => ({ ...current, recipient: null }));
+          }}
+          placeholder={teamsCopy.funding.claimForm.recipientPlaceholder}
+          className={cn(
+            "w-full rounded-box border bg-app px-4 py-3 text-base text-text-primary outline-none transition-colors",
+            claimErrors.recipient
+              ? "border-red-500"
+              : "border-border focus:border-text-primary"
           )}
-        </Card>
-
-        <Card className="space-y-4">
-          <FundingSectionHeader
-            title={teamsCopy.funding.returnForm.title}
-            description={teamsCopy.funding.returnForm.description}
-          />
-
-          {!viewer?.canReturnFunding ? (
-            <DisabledAction
-              body={teamsCopy.funding.returnForm.disabledPermission}
-              cta={teamsCopy.funding.returnForm.disabledPermissionCta}
-            />
-          ) : !selectedReturnApproval ? (
-            <DisabledAction
-              body={teamsCopy.funding.returnForm.disabledNoApproval}
-              cta={teamsCopy.funding.returnForm.disabledNoApprovalCta}
-            />
-          ) : (
-            <>
-              <SelectionSummary
-                title={teamsCopy.funding.returnForm.selectedApproval}
-                approval={selectedReturnApproval}
-                currentPeriod={currentPeriod}
-              />
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FundingMetric
-                  label={teamsCopy.funding.returnForm.averagePrice}
-                  value={getAveragePriceLabel(selectedReturnApproval)}
-                />
-                <FundingMetric
-                  label={teamsCopy.funding.returnForm.estimate}
-                  value={formatReturnEstimate(selectedReturnApproval, returnAmount)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="teams-return-amount"
-                  className="text-xs font-bold uppercase tracking-wide text-text-tertiary"
-                >
-                  {teamsCopy.funding.returnForm.amount}
-                </label>
-                <AmountInput
-                  id="teams-return-amount"
-                  value={returnAmount}
-                  onChange={(value) => {
-                    setReturnAmount(value);
-                    setReturnAmountError(null);
-                  }}
-                  tokenSymbol={selectedReturnApproval.symbol}
-                  onMaxClick={() =>
-                    setReturnAmount(
-                      getReturnMaxInputAmount(
-                        selectedReturnApproval,
-                        liveReturnMode ? returnAvailableBalance : undefined
-                      )
-                    )
-                  }
-                  maxLabel={getReturnMaxLabel(
-                    selectedReturnApproval,
-                    liveReturnMode ? returnAvailableBalance : undefined
-                  )}
-                  error={
-                    returnAmountError ??
-                    (returnExceedsAvailableBalance
-                      ? teamsCopy.funding.returnForm.errors.amountExceedsBalance
-                      : undefined)
-                  }
-                />
-              </div>
-
-              <MessageBox tone="neutral">{teamsCopy.funding.returnForm.note}</MessageBox>
-
-              {returnFeedback ? (
-                <MessageBox tone={returnFeedback.tone} role="status">
-                  {returnFeedback.message}
-                </MessageBox>
-              ) : null}
-
-              <Button
-                onClick={() => {
-                  void handleReturn();
-                }}
-                className="w-full"
-                disabled={
-                  isTxPending ||
-                  returnExceedsAvailableBalance ||
-                  (liveReturnMode && returnTokenBalance.isLoading)
-                }
-                isLoading={isTxPending}
-              >
-                {returnNeedsApproval
-                  ? teamsCopy.funding.returnForm.approve
-                  : teamsCopy.funding.returnForm.submit}
-              </Button>
-              {txState?.status === "error" && txState.errorMessage ? (
-                <MessageBox tone="error" role="alert">
-                  {txState.errorMessage}
-                </MessageBox>
-              ) : null}
-            </>
-          )}
-
-          <div className="space-y-3 border-t border-border pt-4">
-            <div>
-              <h4 className="text-sm font-bold text-text-primary">
-                {teamsCopy.funding.history.title}
-              </h4>
-            </div>
-
-            {team.fundingReturns.length === 0 ? (
-              <p className="text-sm text-text-secondary">{teamsCopy.funding.history.empty}</p>
-            ) : (
-              <div className="space-y-2">
-                {team.fundingReturns.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="rounded-box border border-border bg-app px-4 py-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-                          {teamsCopy.funding.history.record}
-                        </p>
-                        {entry.txHash ? (
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <TransactionLink
-                              hash={entry.txHash}
-                              variant="compact"
-                            />
-                            {entry.logIndex !== undefined ? (
-                              <span className="font-number text-xs text-text-secondary">
-                                {teamsCopy.funding.history.logIndex(entry.logIndex)}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <p className="text-sm font-medium text-text-secondary">
-                            {teamsCopy.funding.history.localRecord}
-                          </p>
-                        )}
-                      </div>
-                      <p className="font-number text-sm font-bold text-text-primary">
-                        {team.financialData.status === "available" &&
-                        entry.refundValueUsd !== null
-                          ? formatTeamsUsd(entry.refundValueUsd)
-                          : teamsCopy.financialData.unavailableValue}
-                      </p>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary">
-                      <span>{formatApprovalAmount(entry.amount, entry.symbol)}</span>
-                      <span>{teamsCopy.funding.history.period(entry.period)}</span>
-                      <span>{teamsCopy.funding.history.approval(entry.approvalIdx)}</span>
-                      <span>{teamsCopy.funding.history.returnedBy}:</span>
-                      <AddressLink
-                        address={entry.returnedBy}
-                        variant="compact"
-                      />
-                      <UtcTime timestamp={entry.createdAt} format="date" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </Card>
+        />
+        <FieldError error={claimErrors.recipient} />
       </div>
-    </div>
-  );
+
+      <div className="space-y-2">
+        <label
+          htmlFor="teams-claim-amount"
+          className="text-sm font-medium text-text-secondary"
+        >
+          {teamsCopy.funding.claimForm.amount}
+        </label>
+        <AmountInput
+          id="teams-claim-amount"
+          value={claimAmount}
+          disabled={isTxPending}
+          onChange={changeClaimAmount}
+          tokenSymbol={selectedClaimApproval.symbol}
+          onMaxClick={() =>
+            changeClaimAmount(
+              formatInputAmount(
+                BigInt(selectedClaimApproval.claimableRaw),
+                selectedClaimApproval.decimals
+              )
+            )
+          }
+          maxLabel={`${teamsCopy.funding.claimForm.maxLabel}: ${formatApprovalAmount(selectedClaimApproval.claimable, selectedClaimApproval.symbol)}`}
+          error={claimErrors.amount ?? undefined}
+        />
+      </div>
+
+      <MessageBox tone="neutral">
+        {getClaimHelperText(selectedClaimApproval, currentPeriod)}
+      </MessageBox>
+
+      {claimAmountRaw !== null && ADDRESS_PATTERN.test(claimRecipient.trim()) && claimRecipient.trim() !== ZERO_ADDRESS && (
+        <TeamsSpendReview
+          label={teamsCopy.spend.claim}
+          address={claimRecipient.trim()}
+          amount={formatInputAmount(claimAmountRaw, approval.decimals) + " " + approval.symbol}
+        />
+      )}
+      <Button
+        onClick={() => {
+          void handleClaim();
+        }}
+        className="w-full"
+        disabled={isTxPending}
+        isLoading={isTxPending}
+      >
+        {teamsCopy.funding.claimForm.submit}
+      </Button>
+      {hasSubmitted && <TeamsTransactionFeedback state={txState} />}
+    </>
+  ) : selectedReturnApproval ? (
+    <>
+      <FundingSectionHeader title={teamsCopy.funding.returnForm.title} description={teamsCopy.funding.returnForm.description} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FundingMetric
+          label={teamsCopy.funding.returnForm.averagePrice}
+          value={team.financialData.status === "available" ? getAveragePriceLabel(selectedReturnApproval) : teamsCopy.financialData.unavailableValue}
+        />
+        <FundingMetric
+          label={teamsCopy.funding.returnForm.estimate}
+          value={team.financialData.status === "available" ? formatReturnEstimate(selectedReturnApproval, returnAmount) : teamsCopy.financialData.unavailableValue}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <label
+          htmlFor="teams-return-amount"
+          className="text-sm font-medium text-text-secondary"
+        >
+          {teamsCopy.funding.returnForm.amount}
+        </label>
+        <AmountInput
+          id="teams-return-amount"
+          value={returnAmount}
+          disabled={isTxPending}
+          onChange={changeReturnAmount}
+          tokenSymbol={selectedReturnApproval.symbol}
+          onMaxClick={() =>
+            changeReturnAmount(
+              getReturnMaxInputAmount(
+                selectedReturnApproval,
+                liveReturnMode ? returnAvailableBalance : undefined
+              )
+            )
+          }
+          maxLabel={getReturnMaxLabel(
+            selectedReturnApproval,
+            liveReturnMode ? returnAvailableBalance : undefined
+          )}
+          error={
+            returnAmountError ??
+            (returnExceedsAvailableBalance
+              ? teamsCopy.funding.returnForm.errors.amountExceedsBalance
+              : undefined)
+          }
+        />
+      </div>
+
+      <MessageBox tone="neutral">{teamsCopy.funding.returnForm.note}</MessageBox>
+      {liveReturnMode && (
+        <TeamsSpendStatus balance={returnTokenBalance} allowance={returnAllowance} />
+      )}
+      {returnAmountRaw !== null && (
+        <TeamsSpendReview
+          label={teamsCopy.spend.returned}
+          address={team.address}
+          amount={formatInputAmount(returnAmountRaw, approval.decimals) + " " + approval.symbol}
+        />
+      )}
+      {returnNeedsApproval && <p className="text-sm text-text-secondary">{teamsCopy.funding.returnForm.approvalHint}</p>}
+
+      <Button
+        onClick={() => {
+          void handleReturn();
+        }}
+        className="w-full"
+        disabled={
+          isTxPending ||
+          returnExceedsAvailableBalance ||
+          spendUnavailable
+        }
+        isLoading={isTxPending}
+      >
+        {returnNeedsApproval
+          ? teamsCopy.funding.returnForm.approve
+          : teamsCopy.funding.returnForm.submit}
+      </Button>
+      {hasSubmitted && <TeamsTransactionFeedback state={txState} />}
+    </>
+  ) : null;
 
   async function handleClaim() {
-    setClaimFeedback(null);
-
     if (!selectedClaimApproval || !viewer?.canClaimFunding) {
       return;
     }
@@ -692,7 +540,7 @@ export function FundingApprovalsTable({
 
     if (!recipient) {
       nextErrors.recipient = teamsCopy.funding.claimForm.errors.recipientRequired;
-    } else if (!ADDRESS_PATTERN.test(recipient)) {
+    } else if (!ADDRESS_PATTERN.test(recipient) || recipient === ZERO_ADDRESS) {
       nextErrors.recipient = teamsCopy.funding.claimForm.errors.recipientInvalid;
     }
 
@@ -714,6 +562,7 @@ export function FundingApprovalsTable({
     }
 
     if (liveClaimMode && onClaimFunding) {
+      setHasSubmitted(true);
       const submitted = await onClaimFunding(
         team,
         selectedClaimApproval,
@@ -721,15 +570,12 @@ export function FundingApprovalsTable({
         recipient
       );
       if (!submitted) return;
-      setClaimFeedback({
-        tone: "success",
-        message: teamsCopy.funding.claimForm.success(
+      onSuccess(teamsCopy.funding.claimForm.success(
           formatTeamsAmount(claimAmount),
           selectedClaimApproval.symbol,
           selectedClaimApproval.idx,
           formatAddress(recipient)
-        ),
-      });
+        ));
       setClaimAmount("");
       setClaimErrors(EMPTY_CLAIM_ERRORS);
       return;
@@ -746,23 +592,18 @@ export function FundingApprovalsTable({
     );
 
     onUpdateTeam(nextTeam);
-    setClaimFeedback({
-      tone: "success",
-      message: teamsCopy.funding.claimForm.success(
+    onSuccess(teamsCopy.funding.claimForm.success(
         formatTeamsAmount(claimAmount),
         selectedClaimApproval.symbol,
         selectedClaimApproval.idx,
         formatAddress(recipient)
-      ),
-    });
+      ));
     setClaimAmount("");
     setClaimErrors(EMPTY_CLAIM_ERRORS);
   }
 
   async function handleReturn() {
-    setReturnFeedback(null);
-
-    if (!selectedReturnApproval || !viewer?.canReturnFunding || !viewer.address) {
+    if (!selectedReturnApproval || !viewer?.canReturnFunding || !viewer.address || spendUnavailable) {
       return;
     }
 
@@ -786,6 +627,7 @@ export function FundingApprovalsTable({
     }
 
     if (liveReturnMode && onReturnFunding) {
+      setHasSubmitted(true);
       if (returnNeedsApproval) {
         if (!onApproveFundingReturn) {
           return;
@@ -807,15 +649,12 @@ export function FundingApprovalsTable({
       );
       if (!submitted) return;
       await returnTokenBalance.refetch();
-      setReturnFeedback({
-        tone: "success",
-        message: teamsCopy.funding.returnForm.success(
+      onSuccess(teamsCopy.funding.returnForm.success(
           formatTeamsAmount(returnAmount),
           selectedReturnApproval.symbol,
           selectedReturnApproval.idx,
           formatReturnEstimate(selectedReturnApproval, returnAmount)
-        ),
-      });
+        ));
       setReturnAmount("");
       setReturnAmountError(null);
       return;
@@ -829,15 +668,12 @@ export function FundingApprovalsTable({
     });
 
     onUpdateTeam(nextTeam);
-    setReturnFeedback({
-      tone: "success",
-      message: teamsCopy.funding.returnForm.success(
+    onSuccess(teamsCopy.funding.returnForm.success(
         formatTeamsAmount(returnAmount),
         selectedReturnApproval.symbol,
         selectedReturnApproval.idx,
         formatReturnEstimate(selectedReturnApproval, returnAmount)
-      ),
-    });
+      ));
     setReturnAmount("");
     setReturnAmountError(null);
   }
@@ -872,11 +708,11 @@ function FundingMetric({
   value: string;
 }) {
   return (
-    <div className="rounded-box border border-border bg-app px-4 py-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+    <div className="min-w-0">
+      <p className="text-sm font-medium text-text-secondary">
         {label}
       </p>
-      <p className="mt-1 font-number text-base font-bold text-text-primary">{value}</p>
+      <p className="mt-1 font-number text-base font-semibold text-text-primary">{value}</p>
     </div>
   );
 }
@@ -889,62 +725,9 @@ function DisabledAction({ body, cta }: { body: string; cta: string }) {
       <div id={descriptionId}>
         <MessageBox tone="neutral">{body}</MessageBox>
       </div>
-      <Button disabled className="w-full" aria-describedby={descriptionId}>
+      <Button disabled className="h-auto min-h-11 w-full py-2" aria-describedby={descriptionId}>
         {cta}
       </Button>
-    </div>
-  );
-}
-
-function SelectionSummary({
-  title,
-  approval,
-  currentPeriod,
-}: {
-  title: string;
-  approval: FundingApproval;
-  currentPeriod: number;
-}) {
-  const status = teamsCopy.funding.statuses[approval.status];
-
-  return (
-    <div className="rounded-box border border-border bg-app px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-            {title}
-          </p>
-          <p className="font-number text-base font-bold text-text-primary">
-            {`Approval #${approval.idx}`}
-          </p>
-        </div>
-        <Badge variant={status.variant}>{status.label}</Badge>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <FundingMetric
-          label={teamsCopy.funding.headers.period}
-          value={getApprovalScopeText(approval, currentPeriod)}
-        />
-        <FundingMetric
-          label={teamsCopy.funding.headers.claimable}
-          value={formatApprovalAmount(approval.claimable, approval.symbol)}
-        />
-      </div>
-    </div>
-  );
-}
-
-function AmountValue({
-  primary,
-  secondary,
-}: {
-  primary: string;
-  secondary?: string | null;
-}) {
-  return (
-    <div className="space-y-1">
-      <p className="font-number text-sm font-bold text-text-primary">{primary}</p>
-      {secondary ? <p className="text-xs text-text-secondary">{secondary}</p> : null}
     </div>
   );
 }
@@ -977,11 +760,11 @@ function MessageBox({
 
 function FieldError({ error }: { error: string | null }) {
   if (!error) {
-    return <div className="min-h-[1.25rem]" />;
+    return null;
   }
 
   return (
-    <p className="min-h-[1.25rem] text-xs font-medium text-red-500" role="alert">
+    <p id="teams-claim-error" className="text-sm font-medium text-red-600" role="alert">
       {error}
     </p>
   );
@@ -1192,12 +975,4 @@ function formatReturnEstimate(approval: FundingApproval, amount: string) {
   }
 
   return formatTeamsUsd(estimate, 2);
-}
-
-function isTeamsTxPending(state?: TxState) {
-  return (
-    state?.status === "signing" ||
-    state?.status === "submitted" ||
-    state?.status === "mining"
-  );
 }

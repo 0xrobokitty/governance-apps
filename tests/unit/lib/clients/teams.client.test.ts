@@ -5,6 +5,7 @@ import {
   deriveTeamsViewerForTeam,
   divideTeamsDecimalToRawUnits,
   estimateRevenueCreditUsd,
+  estimateTeamsBonusSplit,
   formatTeamsAmount,
   formatTeamsDate,
   formatTeamsDecimal,
@@ -16,6 +17,24 @@ import {
 } from "@/lib/clients/teams";
 
 describe("teams client helpers", () => {
+  it("estimates each period at its own rate and fails closed on unknown rates and totals", () => {
+    const bonus = cloneTeamsMockScenarioData("bonus-available").teams[0]!.bonus;
+    expect(estimateTeamsBonusSplit(bonus)).toEqual({
+      ybc: "0.925925925925925925",
+      recipient: "8.333333333333333334",
+    });
+    const first = bonus.periods[0]!;
+    bonus.periods.push({ ...first, period: 5, ybcSplitBps: 2500, claimableYfiRaw: "1000000000000000000" });
+    expect(estimateTeamsBonusSplit(bonus)).toBeNull();
+    bonus.totalClaimableRaw = "10259259259259259259";
+    expect(estimateTeamsBonusSplit(bonus)).toEqual({
+      ybc: "1.175925925925925925",
+      recipient: "9.083333333333333334",
+    });
+    first.ybcSplitBps = null;
+    expect(estimateTeamsBonusSplit(bonus)).toBeNull();
+  });
+
   it("formats token amounts for revenue previews and bonus summaries", () => {
     expect(formatTeamsTokenAmount("12345.6789")).toBe("12,345.6789");
     expect(formatTeamsTokenAmount("14.5", "YFI")).toBe("14.5 YFI");

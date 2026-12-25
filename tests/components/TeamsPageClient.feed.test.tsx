@@ -20,6 +20,10 @@ const {
     refetch: vi.fn(),
   },
   queryState: {
+    balance: 100_000_000n as bigint | undefined,
+    balanceRefetch: vi.fn(),
+    allowanceError: false,
+    txState: { status: "idle" } as import("@/lib/tx/types").TxState,
     lastWriteFeed: null as TeamsFeed | null,
     readStatus: "current" as "current" | "stale" | "unavailable",
     warning: null as Error | null,
@@ -93,7 +97,7 @@ vi.mock("@/lib/hooks/useTeamsWrites", () => ({
     queryState.lastWriteFeed = feed;
     return {
       ...writes,
-      state: { status: "idle" },
+      state: queryState.txState,
     };
   },
 }));
@@ -113,6 +117,7 @@ vi.mock("@/lib/hooks/useTokenAllowance", async () => {
         () => allowanceState.current
       ),
       isLoading: false,
+      isError: queryState.allowanceError,
       refetch: allowanceState.refetch,
     }),
   };
@@ -120,9 +125,9 @@ vi.mock("@/lib/hooks/useTokenAllowance", async () => {
 
 vi.mock("@/lib/hooks/useTokenBalance", () => ({
   useTokenBalance: () => ({
-    data: undefined,
+    data: queryState.balance,
     isLoading: false,
-    refetch: vi.fn(),
+    refetch: queryState.balanceRefetch,
   }),
 }));
 
@@ -327,6 +332,9 @@ describe("TeamsPageClient feed mode", () => {
     const feed = createFeedWithFinancialHistory();
     runtimeState.current = mapTeamsFeedToRuntimeState(feed);
     queryState.lastWriteFeed = null;
+    queryState.balance = 100_000_000n;
+    queryState.allowanceError = false;
+    queryState.txState = { status: "idle" };
     queryState.readStatus = "current";
     queryState.warning = null;
     queryState.writeFeed = feed;
@@ -389,6 +397,7 @@ describe("TeamsPageClient feed mode", () => {
       "cursor-pointer"
     );
     expect(historicalRow).not.toHaveAttribute("tabindex");
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     const revenueLedger = document.getElementById("revenue");
     expect(revenueLedger).not.toBeNull();
     const transactionHash =
@@ -461,23 +470,17 @@ describe("TeamsPageClient feed mode", () => {
       screen.getByRole("link", { name: "Open Example Team details" })
     );
 
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     const revenueSection = within(document.getElementById("revenue")!);
-    const fundingSection = within(document.getElementById("funding")!);
-    const bonusSection = within(document.getElementById("bonus")!);
-
     expect(revenueSection.getAllByText("<0.0001 USDC").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("link", { name: "Funding" }));
+    const fundingSection = within(document.getElementById("funding")!);
     expect(fundingSection.getAllByText("<0.0001 YFI").length).toBeGreaterThan(0);
+    expect(fundingSection.getByRole("button", { name: "Claim from approval #0" })).toBeEnabled();
+    expect(fundingSection.getByRole("button", { name: "Return funds for approval #0" })).toBeEnabled();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
+    const bonusSection = within(document.getElementById("bonus")!);
     expect(bonusSection.getAllByText("<0.0001 YFI").length).toBeGreaterThan(0);
-    expect(
-      fundingSection.getByRole("button", {
-        name: "Use Approval #0 in claim flow",
-      })
-    ).toBeEnabled();
-    expect(
-      fundingSection.getByRole("button", {
-        name: "Use Approval #0 in return flow",
-      })
-    ).toBeEnabled();
   });
 
   it("shows a shared oracle-converter contract as a linked conversion route", async () => {
@@ -499,6 +502,7 @@ describe("TeamsPageClient feed mode", () => {
       screen.getByRole("link", { name: "Open Example Team details" })
     );
 
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     const revenueSection = within(document.getElementById("revenue")!);
     expect(
       revenueSection.getAllByText(
@@ -518,7 +522,7 @@ describe("TeamsPageClient feed mode", () => {
     runtimeState.current = mapTeamsFeedToRuntimeState(
       feed,
       "0x9999999999999999999999999999999999999999",
-      { walletChainId: 137 }
+      { walletChainId: 137, actionStateTrusted: false }
     );
     const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
     const user = userEvent.setup();
@@ -527,6 +531,7 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     await user.click(
       screen.getByRole("button", {
         name: teamsCopy.revenue.unavailable.networkCta,
@@ -535,6 +540,58 @@ describe("TeamsPageClient feed mode", () => {
 
     expect(walletModals.switchChain).toHaveBeenCalledTimes(1);
     expect(walletModals.connect).not.toHaveBeenCalled();
+  });
+
+  it("offers wallet connection on a public read without an authorized writer", async () => {
+    runtimeState.current = mapTeamsFeedToRuntimeState(createFeedWithFinancialHistory(), null, {
+      actionStateTrusted: false,
+    });
+    queryState.writeFeed = null;
+    const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
+    const user = userEvent.setup();
+    renderWithProviders(<TeamsPageClient />, { autoConnect: false });
+    await user.click(screen.getByRole("link", { name: "Open Example Team details" }));
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
+    await user.click(screen.getByRole("button", { name: teamsCopy.revenue.unavailable.connectCta }));
+    expect(walletModals.connect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(writes.depositRevenue).not.toHaveBeenCalled();
+  });
+
+  it("does not simulate a claim while a trusted snapshot has a refresh warning", async () => {
+    const feed = createFeedWithFinancialHistory();
+    runtimeState.current = mapTeamsFeedToRuntimeState(feed, feed.teams[0]!.owner, {
+      actionStateTrusted: true,
+      walletChainId: 1,
+    });
+    queryState.readStatus = "stale";
+    queryState.writeFeed = feed;
+    const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
+    const user = userEvent.setup();
+    renderWithProviders(<TeamsPageClient />, { autoConnect: false });
+    await user.click(screen.getByRole("link", { name: "Open Example Team details" }));
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
+    expect(screen.getByRole("button", { name: teamsCopy.bonus.action.unverifiedCta })).toBeDisabled();
+    expect(screen.queryByText(teamsCopy.bonus.action.stagedCta)).not.toBeInTheDocument();
+    expect(writes.claimBonus).not.toHaveBeenCalled();
+  });
+
+  it("retains a deep link while no snapshot is available and restores it on retry", async () => {
+    const url = "/teams?section=funding&team=0x1111111111111111111111111111111111111111";
+    window.history.replaceState(null, "", url);
+    runtimeState.current = null;
+    queryState.readStatus = "unavailable";
+    queryState.writeFeed = null;
+    const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
+    const view = renderWithProviders(<TeamsPageClient />, { autoConnect: false });
+    expect(screen.getByText(teamsCopy.page.unavailableTitle)).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(window.location.href).toContain(url);
+    runtimeState.current = mapTeamsFeedToRuntimeState(createFeedWithFinancialHistory());
+    queryState.readStatus = "current";
+    view.rerender(<TeamsPageClient />);
+    expect(await screen.findByRole("heading", { name: teamsCopy.funding.title })).toBeVisible();
+    expect(window.location.href).toContain(url);
   });
 
   it("keeps producer values visible while canonical verification pauses deposits", async () => {
@@ -560,6 +617,7 @@ describe("TeamsPageClient feed mode", () => {
       screen.getByRole("link", { name: "Open Example Team details" })
     );
 
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     expect(queryState.lastWriteFeed).toBeNull();
     expect(screen.getByText(teamsCopy.page.staleBody)).toBeInTheDocument();
     expect(screen.queryByText(queryState.warning.message)).not.toBeInTheDocument();
@@ -581,14 +639,18 @@ describe("TeamsPageClient feed mode", () => {
       name: teamsCopy.revenue.unavailable.untrustedCta,
     });
     expect(disabledDeposit).toBeDisabled();
+    await user.click(disabledDeposit);
+    const revenueSection = within(document.getElementById("revenue")!);
+    expect(revenueSection.getAllByText("125 USDC").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("link", { name: "Funding" }));
     expect(
       screen.queryByRole("button", {
-        name: /Use .* in claim flow/i,
+        name: /Claim from approval/i,
       })
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
-        name: /Use .* in return flow/i,
+        name: /Return funds for approval/i,
       })
     ).not.toBeInTheDocument();
     expect(
@@ -600,25 +662,22 @@ describe("TeamsPageClient feed mode", () => {
     expect(
       screen.queryByLabelText(teamsCopy.funding.returnForm.amount)
     ).not.toBeInTheDocument();
-    const revenueSection = within(document.getElementById("revenue")!);
     const fundingSection = within(document.getElementById("funding")!);
-    const bonusSection = within(document.getElementById("bonus")!);
-    expect(revenueSection.getAllByText("125 USDC").length).toBeGreaterThan(0);
     const disabledClaim = fundingSection.getByRole("button", {
       name: teamsCopy.funding.claimForm.disabledPermissionCta,
     });
     const disabledReturn = fundingSection.getByRole("button", {
       name: teamsCopy.funding.returnForm.disabledPermissionCta,
     });
-    const disabledBonus = bonusSection.getByRole("button", {
-      name: teamsCopy.bonus.action.permissionCta,
-    });
     expect(disabledClaim).toBeDisabled();
     expect(disabledReturn).toBeDisabled();
-    expect(disabledBonus).toBeDisabled();
-    await user.click(disabledDeposit);
     await user.click(disabledClaim);
     await user.click(disabledReturn);
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
+    const disabledBonus = within(document.getElementById("bonus")!).getByRole("button", {
+      name: teamsCopy.bonus.action.unverifiedCta,
+    });
+    expect(disabledBonus).toBeDisabled();
     await user.click(disabledBonus);
     expect(writes.approveRevenueDeposit).not.toHaveBeenCalled();
     expect(writes.approveFundingReturn).not.toHaveBeenCalled();
@@ -703,12 +762,8 @@ describe("TeamsPageClient feed mode", () => {
       name: "Teams hierarchy",
     });
     expect(
-      within(hierarchy).getByRole("link", { name: teamsCopy.app.routeKey })
+      within(hierarchy).getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     ).toHaveAttribute("href", "/teams");
-    expect(within(hierarchy).getByText("admin")).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
     expect(window.location.search).toBe("?trace=1&section=admin");
   });
 
@@ -762,6 +817,7 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     await user.type(
       screen.getByRole("textbox", {
         name: teamsCopy.revenue.form.amountLabel,
@@ -801,6 +857,7 @@ describe("TeamsPageClient feed mode", () => {
       "1",
       6
     );
+    expect(screen.getByLabelText(teamsCopy.revenue.form.amountLabel)).toHaveValue("");
   });
 
   it("keeps a live revenue deposit blocked when its approval fails", async () => {
@@ -810,14 +867,18 @@ describe("TeamsPageClient feed mode", () => {
       "0x9999999999999999999999999999999999999999",
       { walletChainId: 1 }
     );
-    writes.approveRevenueDeposit.mockResolvedValue(false);
+    writes.approveRevenueDeposit.mockImplementation(async () => {
+      queryState.txState = { status: "error", errorMessage: "Revenue approval failed." };
+      return false;
+    });
     const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
     const user = userEvent.setup();
 
-    renderWithProviders(<TeamsPageClient />, { autoConnect: false });
+    const view = renderWithProviders(<TeamsPageClient />, { autoConnect: false });
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     await user.type(
       screen.getByRole("textbox", {
         name: teamsCopy.revenue.form.amountLabel,
@@ -830,6 +891,7 @@ describe("TeamsPageClient feed mode", () => {
       })
     );
 
+    view.rerender(<TeamsPageClient />);
     expect(writes.approveRevenueDeposit).toHaveBeenCalledTimes(1);
     expect(allowanceState.refetch).not.toHaveBeenCalled();
     expect(writes.depositRevenue).not.toHaveBeenCalled();
@@ -838,6 +900,56 @@ describe("TeamsPageClient feed mode", () => {
         name: teamsCopy.revenue.form.approve,
       })
     ).toBeEnabled();
+    expect(screen.getByLabelText(teamsCopy.revenue.form.amountLabel)).toHaveValue("1");
+    expect(screen.getByText("Revenue approval failed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
+    expect(screen.queryByText("Revenue approval failed.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
+    expect(screen.queryByText("Revenue approval failed.")).not.toBeInTheDocument();
+  });
+
+  it.each(["Revenue", "Funding"])("requires current balance and allowance reads in %s", async (section) => {
+    const feed = createFeedWithReturnableFunding();
+    runtimeState.current = mapTeamsFeedToRuntimeState(
+      feed,
+      "0x9999999999999999999999999999999999999999",
+      { walletChainId: 1 }
+    );
+    queryState.writeFeed = feed;
+    queryState.balance = undefined;
+    const { TeamsPageClient } = await import("@/app/teams/TeamsPageClient");
+    const user = userEvent.setup();
+    const view = renderWithProviders(<TeamsPageClient />, { autoConnect: false });
+    await user.click(screen.getByRole("link", { name: "Open Example Team details" }));
+    await user.click(screen.getByRole("link", { name: section }));
+    const returning = section === "Funding";
+    if (returning) await user.click(screen.getByRole("button", { name: "Return funds for approval #0" }));
+    const input = screen.getByLabelText(
+      returning ? teamsCopy.funding.returnForm.amount : teamsCopy.revenue.form.amountLabel
+    );
+    const copy = returning ? teamsCopy.funding.returnForm : teamsCopy.revenue.form;
+    await user.type(input, "0.123456");
+    expect(screen.getByText("0.123456 USDC")).toBeInTheDocument();
+    expect(screen.getByText(feed.teams[0]!.address)).toBeInTheDocument();
+    expect(screen.getByText(teamsCopy.spend.unavailable)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.submit })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: copy.approve })).not.toBeInTheDocument();
+
+    queryState.balance = 1_000_000n;
+    queryState.allowanceError = true;
+    view.rerender(<TeamsPageClient />);
+    expect(screen.getByRole("button", { name: copy.submit })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: teamsCopy.spend.retry }));
+    expect(queryState.balanceRefetch).toHaveBeenCalledOnce();
+    expect(allowanceState.refetch).toHaveBeenCalledOnce();
+    expect(writes.approveRevenueDeposit).not.toHaveBeenCalled();
+    expect(writes.approveFundingReturn).not.toHaveBeenCalled();
+
+    queryState.allowanceError = false;
+    view.rerender(<TeamsPageClient />);
+    expect(screen.queryByText(teamsCopy.spend.unavailable)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.approve })).toBeEnabled();
+    expect(input).toHaveValue("0.123456");
   });
 
   it("refetches a confirmed funding allowance before a separate return submission", async () => {
@@ -860,6 +972,8 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Funding" }));
+    await user.click(screen.getByRole("button", { name: "Return funds for approval #0" }));
     await user.type(
       screen.getByLabelText(teamsCopy.funding.returnForm.amount),
       "1"
@@ -912,6 +1026,8 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Funding" }));
+    await user.click(screen.getByRole("button", { name: "Return funds for approval #0" }));
     await user.type(
       screen.getByLabelText(teamsCopy.funding.returnForm.amount),
       "1"
@@ -954,6 +1070,7 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     await user.type(
       screen.getByRole("textbox", {
         name: teamsCopy.revenue.form.amountLabel,
@@ -976,7 +1093,7 @@ describe("TeamsPageClient feed mode", () => {
     );
 
     await user.click(
-      screen.getByRole("link", { name: teamsCopy.app.routeKey })
+      screen.getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     );
     await user.click(
       screen.getByRole("link", { name: "Open Current Only details" })
@@ -1009,6 +1126,7 @@ describe("TeamsPageClient feed mode", () => {
     await user.click(
       screen.getByRole("link", { name: "Open Example Team details" })
     );
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
     await user.click(
       within(document.getElementById("bonus")!).getByRole("button", {
         name: teamsCopy.bonus.action.claimCta,
@@ -1037,21 +1155,14 @@ describe("TeamsPageClient feed mode", () => {
     expect(screen.getByText("Current period #2 financials")).toBeInTheDocument();
     expect(within(table).getByText("$125")).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("tab", {
-        name: teamsCopy.directory.scope.lifetime,
-      })
-    );
+    const period = screen.getByRole("combobox", { name: teamsCopy.directory.scope.label });
+    await user.selectOptions(period, "lifetime");
 
     table = screen.getByRole("table");
     expect(screen.getByText("All-time financials")).toBeInTheDocument();
     expect(within(table).getByText("$225")).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("tab", {
-        name: teamsCopy.directory.scope.periodLabel(1),
-      })
-    );
+    await user.selectOptions(period, "1");
 
     table = screen.getByRole("table");
     expect(screen.getByText("Period #1 financials")).toBeInTheDocument();
@@ -1061,6 +1172,11 @@ describe("TeamsPageClient feed mode", () => {
         teamsCopy.directory.scope.missingPeriodValue
       ).length
     ).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("link", { name: "Open Example Team details" }));
+    await user.click(screen.getByRole("link", { name: "All teams" }));
+    expect(screen.getByRole("combobox", { name: teamsCopy.directory.scope.label })).toHaveValue("1");
+    expect(screen.getByText("Period #1 financials")).toBeVisible();
   });
 
   it("keeps legacy mixed-unit feeds usable while financial panels fail closed", async () => {

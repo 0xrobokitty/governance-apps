@@ -262,7 +262,7 @@ export type BonusPeriod = {
   profitUsd: UsdDecimalString;
   adjustedPriceUsd: UsdDecimalString;
   bonusFactorBps: BasisPoints;
-  ybcSplitBps: BasisPoints;
+  ybcSplitBps: BasisPoints | null;
   claimableYfiRaw: RawTokenAmountString;
   claimableYfi: DecimalString;
 };

@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, type MouseEvent } from "react";
-import { cn } from "@/lib/cn";
+import { useMemo, type MouseEvent } from "react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { AddressLink } from "@/components/ui/ExplorerLink";
@@ -18,12 +17,14 @@ import {
 } from "@/components/ui/Table";
 import {
   formatTeamsUsd,
+  formatTeamsDate,
   getFinancialNetState,
   type TeamFinancials,
   type TeamRecord,
 } from "@/lib/clients/teams";
 import { teamsCopy } from "../messages";
 
+export type DirectoryPeriod = "current" | "lifetime" | number;
 type DirectoryFinancialScope = "current" | "period" | "lifetime";
 type DirectoryFinancialResult = TeamFinancials | null;
 
@@ -31,6 +32,8 @@ const DIRECTORY_FINANCIAL_PANEL_ID = "teams-directory-financial-panel";
 const DIRECTORY_VIEW_STORAGE_KEY = "yearn.teams.directory.view";
 
 type TeamsDirectoryProps = {
+  period: DirectoryPeriod;
+  onPeriodChange: (period: DirectoryPeriod) => void;
   teams: TeamRecord[];
   currentPeriod: number | null;
   onSelectTeam: (teamId: string) => void;
@@ -38,6 +41,8 @@ type TeamsDirectoryProps = {
 };
 
 export function TeamsDirectory({
+  period,
+  onPeriodChange,
   teams,
   currentPeriod,
   onSelectTeam,
@@ -47,9 +52,6 @@ export function TeamsDirectory({
     DIRECTORY_VIEW_STORAGE_KEY,
     "audit"
   );
-  const [financialScope, setFinancialScope] =
-    useState<DirectoryFinancialScope>("current");
-  const [selectedPeriod, setSelectedPeriod] = useState<number | null>(null);
   const financialDataAvailable = teams.every(
     (team) => team.financialData.status === "available"
   );
@@ -57,14 +59,12 @@ export function TeamsDirectory({
     () => getDirectoryPeriodOptions(teams, currentPeriod),
     [currentPeriod, teams]
   );
-  const effectiveSelectedPeriod =
-    selectedPeriod !== null && periodOptions.includes(selectedPeriod)
-      ? selectedPeriod
-      : getDefaultSelectedPeriod(periodOptions, currentPeriod);
-  const effectiveFinancialScope =
-    financialScope === "period" && effectiveSelectedPeriod === null
-      ? "current"
-      : financialScope;
+  const effectiveSelectedPeriod = typeof period === "number" && periodOptions.includes(period)
+    ? period
+    : null;
+  const effectiveFinancialScope = effectiveSelectedPeriod !== null
+    ? "period"
+    : period === "lifetime" ? "lifetime" : "current";
   const scopeLabel = getDirectoryScopeLabel(
     effectiveFinancialScope,
     effectiveSelectedPeriod,
@@ -109,20 +109,27 @@ export function TeamsDirectory({
   return (
     <section className="space-y-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <DirectoryHeader
-          title={teamsCopy.directory.title}
-          description={teamsCopy.directory.description}
-        />
-        <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:items-end">
+        <h2 className="sr-only">{teamsCopy.directory.title}</h2>
+        <div className="flex w-full min-w-0 flex-wrap items-end justify-between gap-3">
           {financialDataAvailable ? (
-            <DirectoryFinancialScopeControls
-              scope={effectiveFinancialScope}
-              onScopeChange={setFinancialScope}
-              periodOptions={periodOptions}
-              selectedPeriod={effectiveSelectedPeriod}
-              onPeriodChange={setSelectedPeriod}
-              currentPeriod={currentPeriod}
-            />
+            <label className="grid min-w-0 gap-1 text-sm font-medium text-text-secondary">
+              {teamsCopy.directory.scope.label}
+              <select
+                className="min-h-11 w-full min-w-0 rounded-box border border-border bg-surface px-3 text-base text-text-primary focus-visible:ring-2 focus-visible:ring-text-primary"
+                aria-controls={DIRECTORY_FINANCIAL_PANEL_ID}
+                value={effectiveSelectedPeriod ?? effectiveFinancialScope}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onPeriodChange(value === "current" || value === "lifetime" ? value : Number(value));
+                }}
+              >
+                <option value="current">{periodLabel(teams, currentPeriod, true)}</option>
+                <option value="lifetime">{teamsCopy.directory.scope.lifetime}</option>
+                {periodOptions.map((option) => (
+                  <option key={option} value={option}>{periodLabel(teams, option)}</option>
+                ))}
+              </select>
+            </label>
           ) : null}
           <ViewToggle
             aria-label="Team directory view"
@@ -137,7 +144,7 @@ export function TeamsDirectory({
 
       <div
         id={DIRECTORY_FINANCIAL_PANEL_ID}
-        role="tabpanel"
+        role="region"
         aria-label={scopeLabel}
       >
         {viewMode === "visual" ? (
@@ -193,15 +200,15 @@ function TeamDirectoryCard({
       : null;
   const netToneClassName =
     net?.tone === "profit"
-      ? "text-green-700"
+      ? "text-green-700 dark:text-green-400"
       : net?.tone === "loss"
-        ? "text-red-700"
+        ? "text-red-700 dark:text-red-400"
         : "text-text-primary";
 
   return (
     <Card
       variant="default"
-      className="relative flex h-full cursor-pointer flex-col gap-5 bg-surface shadow-none hover:bg-surface-secondary/30 hover:shadow-sm"
+      className="relative flex h-full cursor-pointer flex-col gap-3 p-4 [overflow-wrap:anywhere] bg-surface shadow-none hover:bg-surface-secondary/30 hover:shadow-sm"
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -210,6 +217,7 @@ function TeamDirectoryCard({
         <div className="space-y-1">
           <h3 className="text-xl font-bold text-text-primary">
             <a
+              id={`teams-directory-${team.address.toLowerCase()}`}
               href={getTeamHref(team)}
               className="rounded focus:outline-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-text-primary focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-app after:absolute after:inset-0 after:rounded-box after:content-['']"
               aria-label={`Open ${team.name} details`}
@@ -223,7 +231,7 @@ function TeamDirectoryCard({
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+        <p className="text-sm text-text-secondary">
           {teamsCopy.directory.headers.owner}
         </p>
         <AddressLink
@@ -238,19 +246,19 @@ function TeamDirectoryCard({
         ) : null}
       </div>
 
-      <div className="rounded-box border border-border bg-app px-4 py-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+      <div className="min-w-0">
+        <p className="text-sm text-text-secondary">
           {teamsCopy.directory.scope.scopedSummary(scopeLabel)}
         </p>
         <p className={`mt-1 font-number text-3xl font-bold ${netToneClassName}`}>
           {net ? formatTeamsUsd(net.value) : teamsCopy.directory.scope.missingPeriodValue}
         </p>
-        <p className="mt-1 text-xs font-bold uppercase tracking-wide text-text-tertiary">
+        <p className="mt-1 text-sm text-text-secondary">
           {net?.label ?? teamsCopy.directory.scope.missingPeriod}
         </p>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid gap-3 grid-cols-2">
         <DirectoryMetric
           label={teamsCopy.directory.headers.revenue}
           value={formatDirectoryFinancialValue(scopedFinancials?.revenueUsd)}
@@ -261,7 +269,8 @@ function TeamDirectoryCard({
         />
       </dl>
 
-      <dl className="grid gap-2 rounded-box border border-border bg-surface-secondary/40 px-3 py-3 sm:grid-cols-3">
+      {financialScope !== "lifetime" && (
+      <dl className="grid gap-2 border-t border-border pt-3 sm:grid-cols-3">
         <DirectoryMetricCompact
           label={`${teamsCopy.directory.scope.lifetimeStrip} ${teamsCopy.directory.headers.revenue}`}
           value={formatTeamFinancialValue(team, team.lifetime.revenueUsd)}
@@ -280,123 +289,28 @@ function TeamDirectoryCard({
           tone={lifetimeNet?.tone}
         />
       </dl>
-
+      )}
     </Card>
   );
 }
 
-function DirectoryFinancialScopeControls({
-  scope,
-  onScopeChange,
-  periodOptions,
-  selectedPeriod,
-  onPeriodChange,
-  currentPeriod,
-}: {
-  scope: DirectoryFinancialScope;
-  onScopeChange: (scope: DirectoryFinancialScope) => void;
-  periodOptions: number[];
-  selectedPeriod: number | null;
-  onPeriodChange: (period: number | null) => void;
-  currentPeriod: number | null;
-}) {
-  const currentLabel =
-    currentPeriod !== null
-      ? teamsCopy.directory.scope.currentCompactLabel(currentPeriod)
-      : teamsCopy.directory.scope.current;
-
-  return (
-    <div className="flex w-full flex-col gap-2 sm:items-end">
-      <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-        {teamsCopy.directory.scope.label}
-      </p>
-      <div
-        role="tablist"
-        aria-label={teamsCopy.directory.scope.label}
-        className="grid w-full min-w-0 max-w-[42rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-lg bg-surface-secondary/70 p-1 sm:w-auto"
-      >
-        <FinancialScopeTab
-          label={currentLabel}
-          ariaLabel={
-            currentPeriod !== null
-              ? teamsCopy.directory.scope.currentPeriodLabel(currentPeriod)
-              : teamsCopy.directory.scope.current
-          }
-          isActive={scope === "current"}
-          onClick={() => onScopeChange("current")}
-          controls={DIRECTORY_FINANCIAL_PANEL_ID}
-        />
-        <div className="mx-1 flex min-w-0 gap-1 overflow-x-auto">
-          {periodOptions.map((period) => (
-            <FinancialScopeTab
-              key={period}
-              label={teamsCopy.directory.scope.periodCompactLabel(period)}
-              ariaLabel={teamsCopy.directory.scope.periodLabel(period)}
-              isActive={scope === "period" && selectedPeriod === period}
-              onClick={() => {
-                onPeriodChange(period);
-                onScopeChange("period");
-              }}
-              compact
-              controls={DIRECTORY_FINANCIAL_PANEL_ID}
-            />
-          ))}
-        </div>
-        <FinancialScopeTab
-          label={teamsCopy.directory.scope.lifetime}
-          isActive={scope === "lifetime"}
-          onClick={() => onScopeChange("lifetime")}
-          alignRight
-          controls={DIRECTORY_FINANCIAL_PANEL_ID}
-        />
-      </div>
-    </div>
-  );
-}
-
-function FinancialScopeTab({
-  label,
-  ariaLabel,
-  isActive,
-  onClick,
-  controls,
-  compact = false,
-  alignRight = false,
-}: {
-  label: string;
-  ariaLabel?: string;
-  isActive: boolean;
-  onClick: () => void;
-  controls: string;
-  compact?: boolean;
-  alignRight?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      aria-label={ariaLabel ?? label}
-      aria-controls={controls}
-      onClick={onClick}
-      className={cn(
-        "inline-flex min-h-10 shrink-0 items-center justify-center rounded-md px-3 text-sm font-bold transition-[background-color,color,box-shadow] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-text-primary focus:ring-offset-2 focus:ring-offset-app",
-        compact ? "min-w-[5.75rem] font-number" : "min-w-[7rem]",
-        alignRight && "justify-self-end",
-        isActive
-          ? "bg-surface text-text-primary shadow-sm"
-          : "text-text-secondary hover:text-text-primary"
-      )}
-    >
-      {label}
-    </button>
-  );
+function periodLabel(teams: TeamRecord[], period: number | null, current = false) {
+  const copy = teamsCopy.directory.scope;
+  if (period === null) return copy.current;
+  const label = current ? copy.currentPeriodLabel(period) : copy.periodLabel(period);
+  for (const team of teams) {
+    const row = team.financialPeriods.find((item) => item.period === period);
+    if (row?.startsAt != null && row.endsAt != null) {
+      return `${label} · ${formatTeamsDate(row.startsAt)} – ${formatTeamsDate(row.endsAt)}`;
+    }
+  }
+  return label;
 }
 
 function DirectoryMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-box border border-border bg-app px-3 py-3">
-      <dt className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+    <div className="min-w-0">
+      <dt className="text-sm text-text-secondary">
         {label}
       </dt>
       <dd className="mt-1 font-number text-sm font-bold text-text-primary">{value}</dd>
@@ -415,14 +329,14 @@ function DirectoryMetricCompact({
 }) {
   const toneClassName =
     tone === "profit"
-      ? "text-green-700"
+      ? "text-green-700 dark:text-green-400"
       : tone === "loss"
-        ? "text-red-700"
+        ? "text-red-700 dark:text-red-400"
         : "text-text-primary";
 
   return (
     <div className="min-w-0 space-y-1">
-      <dt className="truncate text-[0.6875rem] font-bold uppercase tracking-wide text-text-tertiary">
+      <dt className="text-sm text-text-secondary">
         {label}
       </dt>
       <dd className={`font-number text-xs font-bold ${toneClassName}`}>{value}</dd>
@@ -446,12 +360,12 @@ function DirectoryAuditTable({
   return (
     <Card className="overflow-hidden p-0">
       <div className="border-b border-border px-5 py-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+        <p className="text-sm text-text-secondary">
           {teamsCopy.directory.scope.scopedSummary(scopeLabel)}
         </p>
       </div>
-      <Table>
-        <TableHeader>
+      <Table className="max-lg:block max-lg:[&_tbody]:block max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_td]:min-w-0 max-lg:[&_td]:p-3 max-lg:[&_td]:[overflow-wrap:anywhere]">
+        <TableHeader className="max-lg:sr-only">
           <TableRow>
             <TableHead>{teamsCopy.directory.headers.team}</TableHead>
             <TableHead>{teamsCopy.directory.headers.owner}</TableHead>
@@ -472,9 +386,9 @@ function DirectoryAuditTable({
             const net = scopedFinancials ? getFinancialNetState(scopedFinancials) : null;
             const netToneClassName =
               net?.tone === "profit"
-                ? "text-green-700"
+                ? "text-green-700 dark:text-green-400"
                 : net?.tone === "loss"
-                  ? "text-red-700"
+                  ? "text-red-700 dark:text-red-400"
                   : "text-text-primary";
 
             return (
@@ -483,11 +397,12 @@ function DirectoryAuditTable({
                 interactive
                 className="relative cursor-pointer"
               >
-                <TableCell>
+                <TableCell className="max-lg:col-span-2">
                   <div className="space-y-1">
                     <a
+                      id={`teams-directory-${team.address.toLowerCase()}`}
                       href={getTeamHref(team)}
-                      className="font-bold text-text-primary focus:outline-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-text-primary after:absolute after:inset-0 after:content-['']"
+                      className="font-bold text-yearn-blue hover:underline dark:text-blue-300 focus:outline-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-text-primary after:absolute after:inset-0 after:content-['']"
                       aria-label={`Open ${team.name} details`}
                       onClick={(event) =>
                         handleTeamLinkClick(event, team.id, onSelectTeam)
@@ -503,7 +418,8 @@ function DirectoryAuditTable({
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-lg:col-span-2 max-lg:order-last">
+                  <span className="mr-2 text-sm text-text-secondary lg:hidden">{teamsCopy.directory.headers.owner}</span>
                   <AddressLink
                     address={team.owner}
                     variant="compact"
@@ -513,13 +429,16 @@ function DirectoryAuditTable({
                 <TableCell>
                   <Badge variant={status.variant}>{status.label}</Badge>
                 </TableCell>
-                <TableCell className="text-right font-number text-text-primary">
+                <TableCell className="font-number text-text-primary lg:text-right">
+                  <span className="block text-left text-text-secondary lg:hidden">{teamsCopy.directory.headers.revenue}</span>
                   {formatDirectoryFinancialValue(scopedFinancials?.revenueUsd)}
                 </TableCell>
-                <TableCell className="text-right font-number text-text-primary">
+                <TableCell className="font-number text-text-primary lg:text-right">
+                  <span className="block text-left text-text-secondary lg:hidden">{teamsCopy.directory.headers.cost}</span>
                   {formatDirectoryFinancialValue(scopedFinancials?.costUsd)}
                 </TableCell>
-                <TableCell className={`text-right font-number font-bold ${netToneClassName}`}>
+                <TableCell className={`font-number font-bold max-lg:row-start-2 max-lg:col-start-2 text-right ${netToneClassName}`}>
+                  <span className="mr-1">{net?.label}</span>
                   {net
                     ? formatTeamsUsd(net.value)
                     : teamsCopy.directory.scope.missingPeriodValue}
@@ -593,14 +512,6 @@ function getDirectoryPeriodOptions(
   }
 
   return Array.from(periods).sort((left, right) => right - left);
-}
-
-function getDefaultSelectedPeriod(
-  periodOptions: readonly number[],
-  currentPeriod: number | null
-) {
-  void currentPeriod;
-  return periodOptions[0] ?? null;
 }
 
 function getDirectoryScopeLabel(

@@ -49,12 +49,10 @@ The selected scope affects both Cards and Table.
 Rules:
 
 - Revenue, cost, and net must always use the same scope.
-- The directory uses a single tabbed scope control: current period on the left,
-  historical period tabs in a horizontally scrollable middle segment, and all-time
-  pinned on the right.
-- Historical period tabs select one period across every team.
-- Historical period tabs are only offered when at least one non-current period is
-  available.
+- The Budget period selector offers the current period, all-time totals and
+  each historical period with its date range when supplied by the feed.
+- The selected period applies to every team and persists when returning from
+  a team during the same visit.
 - Missing team data for a selected historical period renders unavailable values rather
   than falling back to another period or showing real zero financials.
 - Cards retain compact all-time context even when the selected scope is current
@@ -63,9 +61,9 @@ Rules:
 
 ## Workspace Behavior
 
-The workspace keeps the existing current-period and lifetime overview cards.
+The Overview section pairs the current period and lifetime totals in one panel.
 
-Below those cards, the workspace renders a read-only financial history table:
+The read-only financial history table follows the team details and has these columns.
 
 - Period
 - Dates

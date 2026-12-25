@@ -1014,7 +1014,7 @@ function mapBonusPeriod(
     profitUsd: mapFinancials(feed, period.financials).profitUsd,
     adjustedPriceUsd: fromUsd(feed, adjustedPrice),
     bonusFactorBps: bonus.parameters?.bonusFactorBps ?? 0,
-    ybcSplitBps: bonus.parameters?.ybcSplitBps ?? 0,
+    ybcSplitBps: bonus.parameters?.ybcSplitBps ?? null,
     claimableYfiRaw: bonus.claimableYfi,
     claimableYfi: formatTeamsRawTokenAmount(
       bonus.claimableYfi,

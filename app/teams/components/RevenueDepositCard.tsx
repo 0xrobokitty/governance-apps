@@ -44,6 +44,8 @@ import type { TxState } from "@/lib/tx/types";
 import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
 import { teamsCopy } from "../messages";
+import { canVerifySpend, TeamsSpendReview, TeamsSpendStatus } from "./TeamsSpendReview";
+import { isTeamsTxPending, TeamsTransactionFeedback } from "./TeamsTransactionFeedback";
 
 const TRAILING_FRACTION_ZEROS_PATTERN = /\.?0+$/;
 
@@ -112,7 +114,8 @@ export function RevenueDepositCard({
     viewer?.address as Address | null | undefined
   );
   const liveMode = Boolean(onDepositRevenue);
-  const availableBalance = tokenBalance.data;
+  const spendUnavailable = liveMode && !canVerifySpend(tokenBalance, allowance);
+  const availableBalance = tokenBalance.isError ? undefined : tokenBalance.data;
   const hasAvailableBalance = availableBalance !== undefined;
   const exceedsAvailableBalance =
     liveMode &&
@@ -124,8 +127,11 @@ export function RevenueDepositCard({
     Boolean(selectedOption) &&
     amountRaw !== null &&
     !exceedsAvailableBalance &&
-    (allowance.data ?? 0n) < amountRaw;
-  const isTxPending = isTeamsTxPending(txState);
+    !spendUnavailable &&
+    allowance.data !== undefined &&
+    allowance.data < amountRaw;
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const isTxPending = isTeamsTxPending(txState) || (hasSubmitted && txState?.status === "pending");
 
   if (state === "loading") {
     return (
@@ -204,15 +210,21 @@ export function RevenueDepositCard({
     depositorLabel: successEntry?.id === entry.id ? successEntry.depositorLabel : undefined,
   }));
 
-  function handleSelectToken(tokenAddress: string) {
-    setSelectedTokenAddress(tokenAddress);
-    setAmount("");
+  function changeAmount(value: string) {
+    setHasSubmitted(false);
+    setAmount(value);
     setAmountError(undefined);
     setSuccessEntry(null);
   }
 
+  function handleSelectToken(tokenAddress: string) {
+    if (selectedOption?.tokenAddress === tokenAddress) return;
+    setSelectedTokenAddress(tokenAddress);
+    changeAmount("");
+  }
+
   async function handleSubmit() {
-    if (!selectedOption) return;
+    if (!selectedOption || spendUnavailable) return;
 
     if (amountRaw === null || amountRaw <= 0n) {
       setAmountError(teamsCopy.revenue.form.amountError);
@@ -227,6 +239,7 @@ export function RevenueDepositCard({
     }
 
     if (liveMode && onDepositRevenue) {
+      setHasSubmitted(true);
       if (needsApproval) {
         if (!onApproveRevenueDeposit) {
           return;
@@ -248,6 +261,7 @@ export function RevenueDepositCard({
         selectedOption.decimals
       );
       if (!submitted) return;
+      setAmount("");
       await tokenBalance.refetch();
       setSuccessEntry(null);
       setAmountError(undefined);
@@ -281,143 +295,225 @@ export function RevenueDepositCard({
       ...activeTeam,
       revenueHistory: [entry, ...activeTeam.revenueHistory],
     });
+    setAmount("");
     setSuccessEntry(entry);
     setAmountError(undefined);
   }
 
   return (
-    <Card className="space-y-6">
-      <RevenueHeader
-        level={headingLevel}
-        title={teamsCopy.revenue.title}
-        description={teamsCopy.revenue.description}
-      />
+    <div className="space-y-5">
+      <Card className="space-y-5 p-4 shadow-none sm:px-6">
+        <RevenueHeader
+          level={headingLevel}
+          title={teamsCopy.revenue.title}
+          description={teamsCopy.revenue.description}
+        />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="brand">{activeTeam.name}</Badge>
-        {currentPeriod !== null && <Badge variant="neutral">Period #{currentPeriod}</Badge>}
-      </div>
+        {successEntry ? (
+          <Banner variant="brand" title={teamsCopy.revenue.success.title}>
+            <p>
+              {teamsCopy.revenue.success.currentPeriodPrefix} #{successEntry.period}:{" "}
+              {formatTeamsTokenAmount(successEntry.amount)} {successEntry.symbol} credited{" "}
+              {formatTeamsUsd(successEntry.creditedUsd, 2)}.
+            </p>
+            <p>{teamsCopy.revenue.success.body}</p>
+          </Banner>
+        ) : null}
 
-      {successEntry ? (
-        <Banner variant="brand" title={teamsCopy.revenue.success.title}>
-          <p>
-            {teamsCopy.revenue.success.currentPeriodPrefix} #{successEntry.period}:{" "}
-            {formatTeamsTokenAmount(successEntry.amount)} {successEntry.symbol} credited{" "}
-            {formatTeamsUsd(successEntry.creditedUsd, 2)}.
-          </p>
-          <p>{teamsCopy.revenue.success.body}</p>
-        </Banner>
-      ) : null}
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            {canDeposit ? (
+              <>
+                <p className="text-sm text-text-secondary">{teamsCopy.revenue.permissionless.title}</p>
+                <div className="space-y-3">
+                  <p className="text-sm font-medium text-text-secondary">
+                    {teamsCopy.revenue.form.tokenLabel}
+                  </p>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
+                    {activeTeam.revenueOptions.map((option) => {
+                      const isSelected = option.tokenAddress === selectedOption?.tokenAddress;
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="min-w-0 space-y-4">
-          {canDeposit ? (
-            <>
-              <Banner variant="brand" title={teamsCopy.revenue.permissionless.title}>
-                <p>{teamsCopy.revenue.permissionless.body}</p>
-              </Banner>
-
-              <div className="space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-                  {teamsCopy.revenue.form.tokenLabel}
-                </p>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
-                  {activeTeam.revenueOptions.map((option) => {
-                    const isSelected = option.tokenAddress === selectedOption?.tokenAddress;
-
-                    return (
-                      <button
-                        key={option.tokenAddress}
-                        type="button"
-                        onClick={() => handleSelectToken(option.tokenAddress)}
-                        className={cn(
-                          "min-w-0 rounded-box border px-4 py-3 text-left transition-colors",
-                          isSelected
-                            ? "border-text-primary bg-app"
-                            : "border-border bg-surface-secondary hover:border-border-hover"
-                        )}
-                        aria-pressed={isSelected}
-                      >
-                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-                          <span
-                            className="min-w-0 truncate whitespace-nowrap text-sm font-bold text-text-primary"
-                            title={option.symbol}
-                          >
-                            {option.symbol}
-                          </span>
-                          <Badge
-                            className="shrink-0"
-                            variant={option.isConvertible ? "warning" : "success"}
-                          >
-                            {option.isConvertible
-                              ? teamsCopy.revenue.tokenBadges.convertible
-                              : teamsCopy.revenue.tokenBadges.direct}
-                          </Badge>
-                        </div>
-                        <p className="mt-2 min-w-0 break-words text-xs leading-5 text-text-secondary [overflow-wrap:anywhere]">
-                          {getRevenueOptionDescription(option)}
-                        </p>
-                      </button>
-                    );
-                  })}
+                      return (
+                        <button
+                          key={option.tokenAddress}
+                          type="button"
+                          disabled={isTxPending}
+                          onClick={() => handleSelectToken(option.tokenAddress)}
+                          className={cn(
+                            "min-w-0 rounded-box border px-4 py-3 text-left transition-colors",
+                            isSelected
+                              ? "border-text-primary bg-app"
+                              : "border-border bg-surface-secondary hover:border-border-hover"
+                          )}
+                          aria-pressed={isSelected}
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                            <span
+                              className="min-w-0 truncate whitespace-nowrap text-sm font-bold text-text-primary"
+                              title={option.symbol}
+                            >
+                              {option.symbol}
+                            </span>
+                            <Badge
+                              className="shrink-0"
+                              variant={option.isConvertible ? "warning" : "success"}
+                            >
+                              {option.isConvertible
+                                ? teamsCopy.revenue.tokenBadges.convertible
+                                : teamsCopy.revenue.tokenBadges.direct}
+                            </Badge>
+                          </div>
+                          <p className="mt-2 min-w-0 break-words text-xs leading-5 text-text-secondary [overflow-wrap:anywhere]">
+                            {getRevenueOptionDescription(option)}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <div className="space-y-3">
-                <label
-                  htmlFor="teams-revenue-amount"
-                  className="text-xs font-bold uppercase tracking-wide text-text-tertiary"
-                >
-                  {teamsCopy.revenue.form.amountLabel}
-                </label>
-                <AmountInput
-                  id="teams-revenue-amount"
-                  value={amount}
-                  onChange={(nextAmount) => {
-                    setAmount(nextAmount);
-                    setAmountError(undefined);
-                    setSuccessEntry(null);
-                  }}
-                  tokenSymbol={selectedOption?.symbol}
-                  onMaxClick={
-                    selectedOption && liveMode && hasAvailableBalance
-                      ? () =>
-                          setAmount(
-                            formatInputAmount(
-                              availableBalance,
-                              selectedOption.decimals
+                <div className="space-y-3">
+                  <label
+                    htmlFor="teams-revenue-amount"
+                    className="text-sm font-medium text-text-secondary"
+                  >
+                    {teamsCopy.revenue.form.amountLabel}
+                  </label>
+                  <AmountInput
+                    id="teams-revenue-amount"
+                    value={amount}
+                    disabled={isTxPending}
+                    onChange={changeAmount}
+                    tokenSymbol={selectedOption?.symbol}
+                    onMaxClick={
+                      selectedOption && liveMode && hasAvailableBalance
+                        ? () =>
+                            changeAmount(
+                              formatInputAmount(
+                                availableBalance,
+                                selectedOption.decimals
+                              )
                             )
-                          )
-                      : undefined
-                  }
-                  maxLabel={
-                    selectedOption && liveMode && hasAvailableBalance
-                      ? `${teamsCopy.revenue.form.balanceLabel}: ${formatTokenAmount(
-                          availableBalance,
-                          selectedOption.decimals
-                        )} ${selectedOption.symbol}`
-                      : undefined
-                  }
-                  error={
-                    amountError ??
-                    (exceedsAvailableBalance
-                      ? teamsCopy.revenue.form.amountExceedsBalance
-                      : undefined)
-                  }
-                  aria-label={teamsCopy.revenue.form.amountLabel}
-                />
-                <p className="text-sm leading-6 text-text-secondary">
-                  {teamsCopy.revenue.form.amountHint}
-                </p>
+                        : undefined
+                    }
+                    maxLabel={
+                      selectedOption && liveMode && hasAvailableBalance
+                        ? `${teamsCopy.revenue.form.balanceLabel}: ${formatTokenAmount(
+                            availableBalance,
+                            selectedOption.decimals
+                          )} ${selectedOption.symbol}`
+                        : undefined
+                    }
+                    error={
+                      amountError ??
+                      (exceedsAvailableBalance
+                        ? teamsCopy.revenue.form.amountExceedsBalance
+                        : undefined)
+                    }
+                    aria-label={teamsCopy.revenue.form.amountLabel}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <Banner variant="warning" title={unavailable.title}>
+                  <p id={unavailableDescriptionId}>{unavailable.body}</p>
+                </Banner>
                 <Button
                   type="button"
+                  disabled={!unavailableAction}
+                  onClick={unavailableAction}
+                  aria-describedby={unavailableDescriptionId}
+                >
+                  {unavailable.cta}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 space-y-4">
+            <div className="min-w-0 space-y-4 rounded-box border border-border bg-app p-4">
+              <p className="text-sm font-medium text-text-secondary">
+                {teamsCopy.revenue.preview.title}
+              </p>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                <PreviewMetric
+                  label={teamsCopy.revenue.preview.submitted}
+                  value={
+                    selectedOption && amountRaw !== null && amountRaw > 0n
+                      ? `${formatInputAmount(amountRaw, selectedOption.decimals)} ${selectedOption.symbol}`
+                      : "--"
+                  }
+                />
+                <PreviewMetric
+                  label={teamsCopy.revenue.preview.path}
+                  value={
+                    selectedOption ? (
+                      <RevenueConversionPath
+                        inputSymbol={selectedOption.symbol}
+                        converterAddress={selectedOption.converterAddress}
+                        outputSymbol={selectedOption.convertToSymbol}
+                        isConvertible={selectedOption.isConvertible}
+                        directLabel={teamsCopy.revenue.preview.direct}
+                      />
+                    ) : (
+                      teamsCopy.revenue.preview.direct
+                    )
+                  }
+                />
+                <PreviewMetric
+                  label={teamsCopy.revenue.preview.credit}
+                  value={estimatedCreditUsd ? formatTeamsUsd(estimatedCreditUsd, 2) : "--"}
+                  emphasize={Boolean(estimatedCreditUsd)}
+                />
+              </div>
+              {selectedOption?.previewAmount &&
+              selectedOption.estimatedCreditUsd ? (
+                <div className="min-w-0 border-t border-border pt-3">
+                  <p className="break-words text-sm font-medium text-text-primary [overflow-wrap:anywhere]">
+                    {teamsCopy.revenue.preview.quote}:{" "}
+                    <span className="font-number">
+                      {formatTeamsTokenAmount(selectedOption.previewAmount)}{" "}
+                      {selectedOption.symbol}
+                    </span>{" "}
+                    {"->"}{" "}
+                    <span className="font-number">
+                      {formatTeamsUsd(selectedOption.estimatedCreditUsd, 2)}
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <div className="border-t border-border pt-3">
+                  <p className="text-sm text-text-secondary">
+                    {teamsCopy.revenue.preview.quoteUnavailable}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {canDeposit && (
+              <div className="space-y-3">
+                {liveMode && (
+                  <TeamsSpendStatus balance={tokenBalance} allowance={allowance} />
+                )}
+                {liveMode && amountRaw !== null && (
+                  <TeamsSpendReview label={teamsCopy.spend.destination} address={activeTeam.address} />
+                )}
+                {needsApproval && (
+                  <p className="text-sm leading-6 text-text-secondary">
+                    {teamsCopy.revenue.form.amountHint}
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  className="w-full"
                   onClick={() => {
                     void handleSubmit();
                   }}
                   disabled={
                     isTxPending ||
                     exceedsAvailableBalance ||
-                    (liveMode && tokenBalance.isLoading)
+                    spendUnavailable
                   }
                   isLoading={isTxPending}
                 >
@@ -425,102 +521,22 @@ export function RevenueDepositCard({
                     ? teamsCopy.revenue.form.approve
                     : teamsCopy.revenue.form.submit}
                 </Button>
-                {txState?.status === "error" && txState.errorMessage ? (
-                  <p className="text-sm font-medium text-red-600" role="alert">
-                    {txState.errorMessage}
-                  </p>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <div className="space-y-3">
-              <Banner variant="warning" title={unavailable.title}>
-                <p id={unavailableDescriptionId}>{unavailable.body}</p>
-              </Banner>
-              <Button
-                type="button"
-                disabled={!unavailableAction}
-                onClick={unavailableAction}
-                aria-describedby={unavailableDescriptionId}
-              >
-                {unavailable.cta}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0 space-y-4">
-          <div className="min-w-0 space-y-4 rounded-box border border-border bg-app p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-              {teamsCopy.revenue.preview.title}
-            </p>
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              <PreviewMetric
-                label={teamsCopy.revenue.preview.submitted}
-                value={
-                  selectedOption && amountRaw !== null && amountRaw > 0n
-                    ? `${formatTeamsTokenAmount(amount)} ${selectedOption.symbol}`
-                    : "--"
-                }
-              />
-              <PreviewMetric
-                label={teamsCopy.revenue.preview.path}
-                value={
-                  selectedOption ? (
-                    <RevenueConversionPath
-                      inputSymbol={selectedOption.symbol}
-                      converterAddress={selectedOption.converterAddress}
-                      outputSymbol={selectedOption.convertToSymbol}
-                      isConvertible={selectedOption.isConvertible}
-                      directLabel={teamsCopy.revenue.preview.direct}
-                    />
-                  ) : (
-                    teamsCopy.revenue.preview.direct
-                  )
-                }
-              />
-              <PreviewMetric
-                label={teamsCopy.revenue.preview.credit}
-                value={estimatedCreditUsd ? formatTeamsUsd(estimatedCreditUsd, 2) : "--"}
-                emphasize={Boolean(estimatedCreditUsd)}
-              />
-            </div>
-            {selectedOption?.previewAmount &&
-            selectedOption.estimatedCreditUsd ? (
-              <div className="min-w-0 rounded-box border border-border bg-surface-secondary px-4 py-3">
-                <p className="break-words text-sm font-medium text-text-primary [overflow-wrap:anywhere]">
-                  {teamsCopy.revenue.preview.quote}:{" "}
-                  <span className="font-number">
-                    {formatTeamsTokenAmount(selectedOption.previewAmount)}{" "}
-                    {selectedOption.symbol}
-                  </span>{" "}
-                  {"->"}{" "}
-                  <span className="font-number">
-                    {formatTeamsUsd(selectedOption.estimatedCreditUsd, 2)}
-                  </span>
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-box border border-border bg-surface-secondary px-4 py-3">
-                <p className="text-sm text-text-secondary">
-                  {teamsCopy.revenue.preview.quoteUnavailable}
-                </p>
+                {hasSubmitted && <TeamsTransactionFeedback state={txState} />}
               </div>
             )}
           </div>
-
-          <RevenueHistoryLedger
-            history={renderedHistory}
-            headingLevel={headingLevel === 2 ? 3 : 4}
-            variant="compact"
-            financialDataAvailable={
-              activeTeam.financialData.status === "available"
-            }
-            className="rounded-box border border-border bg-app p-4"
-          />
         </div>
-      </div>
-    </Card>
+      </Card>
+      <Card id="revenue-ledger" className="min-w-0 overflow-hidden p-4 shadow-none sm:p-6">
+        <RevenueHistoryLedger
+          history={renderedHistory}
+          title={teamsCopy.revenue.history.auditTitle}
+          description={teamsCopy.revenue.history.auditDescription}
+          headingLevel={2}
+          financialDataAvailable={activeTeam.financialData.status === "available"}
+        />
+      </Card>
+    </div>
   );
 }
 
@@ -579,7 +595,7 @@ export function RevenueHistoryLedger({
 
               <dl className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
                 <div className="min-w-0">
-                  <dt className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+                  <dt className="text-sm font-medium text-text-secondary">
                     {teamsCopy.revenue.history.headers.period}
                   </dt>
                   <dd className="mt-1 font-number text-sm font-medium text-text-primary">
@@ -587,7 +603,7 @@ export function RevenueHistoryLedger({
                   </dd>
                 </div>
                 <div className="min-w-0 sm:text-right">
-                  <dt className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+                  <dt className="text-sm font-medium text-text-secondary">
                     {teamsCopy.revenue.history.headers.credit}
                   </dt>
                   <dd className="mt-1 break-words font-number text-sm font-bold text-text-primary [overflow-wrap:anywhere]">
@@ -597,7 +613,7 @@ export function RevenueHistoryLedger({
                   </dd>
                 </div>
                 <div className="min-w-0 sm:col-span-2">
-                  <dt className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+                  <dt className="text-sm font-medium text-text-secondary">
                     {teamsCopy.revenue.history.headers.path}
                   </dt>
                   <dd className="mt-1 text-sm text-text-secondary">
@@ -725,7 +741,7 @@ function RevenueHeader({
 
   return (
     <div className="space-y-1">
-      <Heading className="text-2xl font-bold text-text-primary">{title}</Heading>
+      <Heading className="text-xl font-semibold text-text-primary">{title}</Heading>
       <p className="text-sm leading-6 text-text-secondary">{description}</p>
     </div>
   );
@@ -742,7 +758,7 @@ function PreviewMetric({
 }) {
   return (
     <div className="min-w-0 space-y-1 rounded-box border border-border bg-surface-secondary px-4 py-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+      <p className="text-sm font-medium text-text-secondary">
         {label}
       </p>
       <p
@@ -847,12 +863,4 @@ function normalizeDecimal(value: string): string {
   if (!value.includes(".")) return value;
 
   return value.replace(TRAILING_FRACTION_ZEROS_PATTERN, "");
-}
-
-function isTeamsTxPending(state?: TxState) {
-  return (
-    state?.status === "signing" ||
-    state?.status === "submitted" ||
-    state?.status === "mining"
-  );
 }

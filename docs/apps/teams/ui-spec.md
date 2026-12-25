@@ -76,18 +76,15 @@ view is saved in local storage.
 Design alignment follows the root `DESIGN.md` product baseline. Teams should feel like
 the same governance app family as `/styfi`, `/veyfi`, and `/yeth`: restrained neutral
 surfaces, 8px cards and controls, compact tabular numbers, persistent blocked-state
-copy, and no decorative dashboard tropes. The command-center layout is domain-specific;
-the visual language is shared.
+copy and minimal nesting.
 
-Approved top-level structure:
-
-1. Directory table by default, with Cards available as a saved preference.
-2. Team workspace rendered as the next hierarchy level and one command center.
-3. Admin, shown only for operator/admin contexts and kept outside the team workspace.
-
-The workspace does not hide core workflows behind peer tabs. The team name replaces the
-generic hero title. A `/teams / <team-id>` breadcrumb shows the hierarchy and returns
-to the directory. Existing section links remain reachable.
+1. The directory uses a table by default, with Cards as a saved preference.
+2. Opening a team replaces the title with the team name. “All teams” returns to
+   the directory with focus on the original team when available.
+3. Overview, Funding, Revenue and Bonus use native links. The active link
+   carries `aria-current="page"`. The current period, status and role stay
+   visible across sections.
+4. Admin remains a separate operator surface.
 
 ## 4.1 Directory layer
 
@@ -116,9 +113,8 @@ multiple budget periods and all-time lifetime state.
 Approved directory financial scopes:
 
 - **Current period**: default. Shows `team.currentPeriod` values for current operations.
-- **Historical period**: shows one selected historical period across all teams. Historical
-  periods render as direct period tabs populated from `team.financialPeriods[].period`
-  and should default to the most recent non-current period when one exists.
+- **Historical period** selects one period across all teams from the periods
+  supplied with the records.
 - **All-time**: shows `team.lifetime` cumulative values.
 
 Rules:
@@ -126,12 +122,12 @@ Rules:
 - Revenue, cost, and net must always use the same selected scope within a row/card.
 - Current-period values must remain the default so launch operations do not lose the
   period-sensitive funding and bonus context.
-- Scope selection must use one tabbed control: current period on the left, historical
-  period tabs in the horizontally scrollable middle, and all-time pinned on the right.
+- The Budget period selector lists current and all-time first, then historical
+  entries newest first. Show UTC date ranges when available.
 - Cards and Table must use the same selected scope.
 - Cards should also retain compact all-time context so a current-period loss does
   not hide lifetime performance.
-- Historical period tabs should be hidden when no non-current periods are available.
+- Historical options stay hidden when no non-current periods are available.
 - Missing values for a selected historical period should render as unavailable, not as
   real zero financials.
 - Labels must include the active scope, for example `Current period #2 financials`,
@@ -147,17 +143,20 @@ address and `section` contains the active area. A missing team opens the directo
 without choosing a default. Refresh and browser history restore both values. Invalid or
 unknown addresses return to `/teams`.
 
-The workspace should render:
+The workspace mounts one section at a time.
 
-1. Team details with aligned owner, team id, and contract identities, followed by
-   current-period and lifetime context.
-2. Financial history table with period, dates, revenue, cost, and profit/loss rows.
-3. Action deck that makes the next useful actions obvious.
-4. Revenue section, including the permissionless deposit flow and revenue ledger.
-5. Outflows & Yield section that groups funding and bonus actions without blending their
-   protocol meanings.
-6. Lifecycle section with ownership, retirement, and migration visibility.
-7. Ledgers for revenue, funding, bonus, and lifecycle, each reachable by stable ids.
+1. Overview pairs current and lifetime financials with concise, linked task
+   summaries. Below them, ownership, contract, team ID, retirement, migration
+   and successor details precede financial history. The older `actions` and
+   `lifecycle` sections scroll to their respective overview blocks.
+2. Funding lists current approvals before other periods. Show one explicit
+   Claim or Return form directly below its approval. Opening an editor on a
+   different record, changing action, account or period or closing the section
+   clears its draft. Preserve approval details and return history.
+3. Revenue groups token selection, amount, conversion preview and the
+   approval or deposit action with one ledger of all revenue deposits.
+4. Bonus distinguishes gross, estimated split, recipient and history.
+   Keep the calculation open in the document while a reader inspects it.
 
 Admin is intentionally not nested inside the workspace. It remains a separate
 operator/admin surface so privileged controls do not compete with team-owner tasks.
@@ -185,9 +184,9 @@ bridge so the default `/teams` route can keep production-like copy and navigatio
 Debug mode covers:
 
 - populated directory with multiple teams
-- selected team overview with current-period and lifetime cards
+- selected team overview with current-period and lifetime amounts
 - revenue deposit preview, validation, and recent history
-- funding approvals table with claim and return selection state
+- funding approvals with one selected claim or return form
 - claim and return validation plus success feedback
 - bonus summary with period drilldown and hidden math detail
 - ownership and status state with the owner, a conditional pending-transfer warning,
@@ -198,12 +197,12 @@ Debug mode covers:
 
 The debug-backed controls should apply coherently across the whole route:
 
-- loading and empty controls blank the stat strip as well as the directory/workspace panes
+- loading and empty controls replace the selected content with a single state message
 - preset changes do not replace an explicit URL-selected team
 - preset changes also reset any staged mock bonus action to the target fixture default
-- bonus math stays out of the default view until the period drilldown or tooltip is opened
+- bonus inputs appear in an expandable calculation beneath each period
 - bonus math stays inside its card and viewport at narrow widths
-- bonus and ownership/lifecycle section anchors remain present across selected, loading, empty, and no-team states
+- requested section URLs survive loading and retry without mounting inactive forms
 - admin navigation and the admin console appear only in the operator/admin runtime
 - when operator/admin access is active, loading and empty controls keep the admin section mounted with explicit state copy
 - the floating debug panel must be viewport-bounded and scrollable, with long Teams
@@ -281,12 +280,12 @@ Keep the default presentation simple:
 - primary CTA
 - short detail rows
 
-The displayed amount falls to zero after a claim; claimed history remains separate.
+The displayed amount falls to zero after a claim and claimed history remains separate.
 Finalized bonus amounts do not guarantee pool funding. Claims require sufficient YFI
 in the bonus pool and pass through the shared transaction simulation. Mock mode keeps
 deterministic claimable and blocked states for debugging.
 
-Hide the heavier math in expandable details or tooltip copy:
+Keep the calculation inputs in a disclosure below each period.
 - team profit
 - adjusted bonus price
 - bonus factor (the profit payout percentage, not revenue growth)
@@ -294,7 +293,11 @@ Hide the heavier math in expandable details or tooltip copy:
 
 The feed only supplies the adjusted bonus price; do not display it as a spot price.
 
-The tooltip must remain inside the viewport and wrap long values.
+Estimate the split per finalized, unclaimed period in raw YFI units. Withhold
+the estimate when a rate is missing or the amounts do not reconcile. Label
+the estimates separately from the gross amount. A missing rate must never
+appear as an observed zero. The disclosure must wrap long values within
+the viewport.
 
 ## 5.5 Lifecycle
 
@@ -309,7 +312,7 @@ Do not repeat pending-owner state in a second drawer or lifecycle summary.
 
 ## 6. Admin console
 
-Admin is a separate surface within the app, not the default landing state.
+The operator summary links to registry, funding, revenue and bonus sections. Each shortcut moves keyboard focus to the selected group.
 
 In debug mode, the admin console unlocks only in the
 `Operator/admin view` preset or equivalent operator/admin runtime state and remains

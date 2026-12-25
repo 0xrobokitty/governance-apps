@@ -1,4 +1,3 @@
-import { Card } from "@/components/ui/Card";
 import {
   formatTeamsUsd,
   getFinancialNetState,
@@ -18,16 +17,16 @@ export function TeamOverviewCard({
   const netState = getFinancialNetState(financials);
   const netToneClassName =
     netState.tone === "profit"
-      ? "text-green-700"
+      ? "text-green-700 dark:text-green-400"
       : netState.tone === "loss"
-        ? "text-red-700"
+        ? "text-red-700 dark:text-red-400"
         : "text-text-primary";
 
   return (
-    <Card className="min-w-0 space-y-4">
-      <h2 className="text-xl font-bold text-text-primary">{title}</h2>
+    <div className="min-w-0 space-y-3 py-4 first:pt-0 last:pb-0">
+      <h2 className="text-lg font-semibold text-text-primary">{title}</h2>
 
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid grid-cols-3 gap-3">
         <OverviewMetric
           label={teamsCopy.workspace.cards.revenue}
           value={formatTeamsUsd(financials.revenueUsd)}
@@ -37,30 +36,27 @@ export function TeamOverviewCard({
           value={formatTeamsUsd(financials.costUsd)}
         />
         <OverviewMetric
-          className="sm:col-span-2"
           label={netState.label}
           value={formatTeamsUsd(netState.value)}
           valueClassName={netToneClassName}
         />
       </dl>
-    </Card>
+    </div>
   );
 }
 
 function OverviewMetric({
-  className,
   label,
   value,
   valueClassName,
 }: {
-  className?: string;
   label: string;
   value: string;
   valueClassName?: string;
 }) {
   return (
-    <div className={`min-w-0 space-y-1 rounded-box border border-border bg-app px-4 py-3 ${className ?? ""}`}>
-      <dt className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+    <div className="min-w-0 space-y-1">
+      <dt className="text-sm text-text-secondary">
         {label}
       </dt>
       <dd className={`break-words font-number text-base font-bold text-text-primary [overflow-wrap:anywhere] ${valueClassName ?? ""}`}>

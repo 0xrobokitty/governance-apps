@@ -77,19 +77,15 @@ export function AdminConsole({
     );
   }
 
-  return (
-    <Card className="space-y-6">
-      {admin && viewer?.canUseAdmin ? (
-        <UnlockedAdminConsole
-          admin={admin}
-          teams={teams}
-          viewer={viewer}
-          currentPeriod={currentPeriod}
-        />
-      ) : (
-        <LockedAdminConsole viewer={viewer} />
-      )}
-    </Card>
+  return admin && viewer?.canUseAdmin ? (
+    <UnlockedAdminConsole
+      admin={admin}
+      teams={teams}
+      viewer={viewer}
+      currentPeriod={currentPeriod}
+    />
+  ) : (
+    <LockedAdminConsole viewer={viewer} />
   );
 }
 
@@ -136,42 +132,63 @@ function UnlockedAdminConsole({
   viewer: TeamsViewerContext;
   currentPeriod: number | null;
 }) {
-  return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
-      <div className="space-y-4">
-        <RegistryCard teams={teams} />
-        <RevenueOpsCard admin={admin} />
-        <FundingOpsCard admin={admin} />
-        <BonusOpsCard admin={admin} />
-      </div>
+  const areas = [
+    { id: "registry", title: teamsCopy.admin.registry.title, panel: <RegistryCard teams={teams} /> },
+    { id: "funding", title: teamsCopy.admin.fundingOps.title, panel: <FundingOpsCard admin={admin} /> },
+    { id: "revenue", title: teamsCopy.admin.revenue.title, panel: <RevenueOpsCard admin={admin} /> },
+    { id: "bonus", title: teamsCopy.admin.bonusOps.title, panel: <BonusOpsCard admin={admin} /> },
+  ];
 
-      <div className="space-y-4">
-        <Card className="bg-app/50 p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
-            {teamsCopy.admin.summary.title}
-          </p>
-          <div className="mt-4 space-y-3 text-sm text-text-secondary">
-            <KeyValueRow
-              label={teamsCopy.admin.summary.viewer}
-              value={teamsCopy.viewerRoles[viewer.role]}
-            />
-            <KeyValueRow
-              label={teamsCopy.admin.summary.currentPeriod}
-              value={currentPeriod === null ? "--" : `#${currentPeriod}`}
-            />
-            <KeyValueRow
-              label={teamsCopy.admin.summary.registryStatus}
-              value={teamsCopy.admin.registryStatuses[admin.registryStatus].label}
-            />
-            <KeyValueRow
-              label={teamsCopy.admin.summary.finalizationStatus}
-              value={
-                teamsCopy.admin.finalizationStatuses[admin.periodFinalizationStatus].label
-              }
-            />
-          </div>
-        </Card>
+  return (
+    <div className="min-w-0 space-y-5">
+      <div className="grid gap-x-8 gap-y-3 text-sm text-text-secondary md:grid-cols-2">
+        <KeyValueRow
+          label={teamsCopy.admin.summary.viewer}
+          value={teamsCopy.viewerRoles[viewer.role]}
+        />
+        <KeyValueRow
+          label={teamsCopy.admin.summary.currentPeriod}
+          value={currentPeriod === null ? "--" : `#${currentPeriod}`}
+        />
+        <KeyValueRow
+          label={teamsCopy.admin.summary.registryStatus}
+          value={teamsCopy.admin.registryStatuses[admin.registryStatus].label}
+        />
+        <KeyValueRow
+          label={teamsCopy.admin.summary.finalizationStatus}
+          value={
+            teamsCopy.admin.finalizationStatuses[admin.periodFinalizationStatus].label
+          }
+        />
       </div>
+      <nav className="flex flex-wrap gap-x-5 border-y border-border" aria-label={teamsCopy.admin.summary.title}>
+        {areas.map(({ id, title }) => (
+          <button
+            key={id}
+            type="button"
+            aria-controls={`teams-admin-${id}`}
+            className="min-h-11 text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-text-primary"
+            onClick={() => {
+              const target = document.getElementById(`teams-admin-${id}`);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView?.({ block: "start" });
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
+      {areas.map(({ id, title, panel }) => (
+        <section
+          key={id}
+          tabIndex={-1}
+          id={`teams-admin-${id}`}
+          aria-label={title}
+          className="min-w-0 scroll-mt-24 rounded-box focus-visible:ring-2 focus-visible:ring-text-primary"
+        >
+          {panel}
+        </section>
+      ))}
     </div>
   );
 }
@@ -182,7 +199,7 @@ function RegistryCard({ teams }: { teams: TeamRecord[] }) {
   const retiredCount = teams.filter((team) => team.status === "retired").length;
 
   return (
-    <Card className="space-y-5 bg-app/40">
+    <Card className="min-w-0 space-y-5 p-4 shadow-none sm:p-6">
       <SectionHeader
         title={teamsCopy.admin.registry.title}
         description={teamsCopy.admin.registry.description}
@@ -308,7 +325,7 @@ function RevenueOpsCard({ admin }: { admin: TeamsAdminRecord }) {
   ];
 
   return (
-    <Card className="space-y-5 bg-app/40">
+    <Card className="min-w-0 space-y-5 p-4 shadow-none sm:p-6">
       <SectionHeader
         title={teamsCopy.admin.revenue.title}
         description={teamsCopy.admin.revenue.description}
@@ -321,7 +338,7 @@ function RevenueOpsCard({ admin }: { admin: TeamsAdminRecord }) {
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+        <p className="text-sm text-text-secondary">
           {teamsCopy.admin.revenue.tokenTitle}
         </p>
         <Table>
@@ -382,7 +399,7 @@ function FundingOpsCard({ admin }: { admin: TeamsAdminRecord }) {
   ).length;
 
   return (
-    <Card className="space-y-5 bg-app/40">
+    <Card className="min-w-0 space-y-5 p-4 shadow-none sm:p-6">
       <SectionHeader
         title={teamsCopy.admin.fundingOps.title}
         description={teamsCopy.admin.fundingOps.description}
@@ -451,7 +468,7 @@ function BonusOpsCard({ admin }: { admin: TeamsAdminRecord }) {
   const claimedCount = admin.bonusQueue.filter((entry) => entry.status === "claimed").length;
 
   return (
-    <Card className="space-y-5 bg-app/40">
+    <Card className="min-w-0 space-y-5 p-4 shadow-none sm:p-6">
       <SectionHeader
         title={teamsCopy.admin.bonusOps.title}
         description={teamsCopy.admin.bonusOps.description}
@@ -534,7 +551,7 @@ function BucketUsageCard({
         {bucket.sourceAvailable ? (
           <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+            <span className="text-sm text-text-secondary">
               {teamsCopy.admin.revenue.bucketUsage}
             </span>
             <span className="font-number text-sm font-bold text-text-primary">
@@ -599,7 +616,7 @@ function InlineMetric({
 }) {
   return (
     <div className="rounded-box border border-border bg-surface px-4 py-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-text-tertiary">
+      <p className="text-sm text-text-secondary">
         {label}
       </p>
       <p className="mt-1 font-number text-base font-bold text-text-primary">{value}</p>

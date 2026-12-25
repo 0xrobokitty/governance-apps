@@ -94,9 +94,8 @@ describe("TeamsPageClient", () => {
       name: "Open Platform details",
     });
     expect(
-      screen
-        .getByRole("tablist", { name: teamsCopy.directory.scope.label })
-        .querySelector('[role="tab"][aria-label^="Period #"]')
+      within(screen.getByRole("combobox", { name: teamsCopy.directory.scope.label }))
+        .queryByRole("option", { name: /^Period #/ })
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Admin/i })).not.toBeInTheDocument();
     expect(screen.getByText("Retiring")).toBeInTheDocument();
@@ -119,24 +118,17 @@ describe("TeamsPageClient", () => {
       await screen.findByRole("heading", { name: "Platform", level: 1 })
     ).toBeInTheDocument();
     const teamsBreadcrumb = screen.getByRole("link", {
-      name: teamsCopy.app.routeKey,
+      name: teamsCopy.navigation.backToDirectory,
     });
     expect(teamsBreadcrumb).toHaveAttribute("href", "/teams");
     const hierarchy = screen.getByRole("navigation", {
       name: "Teams hierarchy",
     });
-    expect(within(hierarchy).getByText("platform")).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(hierarchy).queryByText("Platform")).not.toBeInTheDocument();
+    expect(within(hierarchy).getByText("All teams")).toBeInTheDocument();
     expect(screen.queryByText(teamsCopy.page.title)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        name: teamsCopy.workspace.title,
-        level: 2,
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(teamsCopy.stats.retiringTeams)).not.toBeInTheDocument();
     const platformAddress =
       "0x1111111111111111111111111111111111111111";
     const platformOwner =
@@ -153,7 +145,7 @@ describe("TeamsPageClient", () => {
       screen.getAllByRole("link", {
         name: `View Ethereum address ${platformOwner} on Etherscan`,
       }).length
-    ).toBeGreaterThanOrEqual(2);
+    ).toEqual(1);
     expect(
       screen.getByRole("heading", {
         name: teamsCopy.workspace.cards.current,
@@ -166,12 +158,6 @@ describe("TeamsPageClient", () => {
         level: 2,
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(teamsCopy.bonus.noPeriods)).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", {
-        name: teamsCopy.bonus.action.noneCta,
-      })[0]
-    ).toBeDisabled();
     expect(document.querySelectorAll("#lifecycle")).toHaveLength(1);
     expect(
       screen.getByRole("heading", {
@@ -185,6 +171,13 @@ describe("TeamsPageClient", () => {
     expect(
       screen.queryByText(teamsCopy.workspace.fields.pendingOwner)
     ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
+    expect(screen.getByText(teamsCopy.bonus.noPeriods)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", {
+        name: teamsCopy.bonus.action.noneCta,
+      })[0]
+    ).toBeDisabled();
   });
 
   it("shows one accessible pending-ownership notice only while a transfer exists", async () => {
@@ -377,7 +370,7 @@ describe("TeamsPageClient", () => {
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("link", { name: teamsCopy.app.routeKey })
+      screen.getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     );
     expect(await screen.findByRole("heading", { name: teamsCopy.directory.title })).toBeInTheDocument();
     await user.click(
@@ -431,7 +424,7 @@ describe("TeamsPageClient", () => {
       await screen.findByRole("link", { name: "Open Platform details" })
     );
     await user.click(
-      screen.getByRole("link", { name: teamsCopy.app.routeKey })
+      screen.getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     );
 
     expect(await screen.findByRole("heading", { name: teamsCopy.directory.title })).toBeInTheDocument();
@@ -462,7 +455,7 @@ describe("TeamsPageClient", () => {
     expect(pushState).not.toHaveBeenCalled();
 
     await user.click(
-      screen.getByRole("link", { name: teamsCopy.app.routeKey })
+      screen.getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     );
     pushState.mockClear();
     const directoryHref = window.location.href;
@@ -532,7 +525,7 @@ describe("TeamsPageClient", () => {
     );
 
     expect(await screen.findByText(teamsCopy.workspace.loadingTitle)).toBeInTheDocument();
-    expect(screen.getByText(teamsCopy.revenue.loadingTitle)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: teamsCopy.revenue.title })).not.toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", {
@@ -608,6 +601,9 @@ describe("TeamsPageClient", () => {
         level: 2,
       })
     ).toBeInTheDocument();
+    const shortcuts = within(adminSection!).getByRole("navigation", { name: teamsCopy.admin.summary.title });
+    await userEvent.click(within(shortcuts).getByRole("button", { name: teamsCopy.admin.fundingOps.title }));
+    expect(document.getElementById("teams-admin-funding")).toHaveFocus();
     expect(revenueToken).toBeDefined();
     expect(
       within(adminSection!).getByRole("link", {
@@ -692,8 +688,8 @@ describe("TeamsPageClient", () => {
     const { queryClient } = renderWithProviders(<TeamsPageClient />);
 
     expect(await screen.findByText(teamsCopy.workspace.loadingTitle)).toBeInTheDocument();
-    expect(screen.getByText(teamsCopy.revenue.loadingTitle)).toBeInTheDocument();
-    expect(screen.getAllByText("--").length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryByRole("heading", { name: teamsCopy.revenue.title })).not.toBeInTheDocument();
+    expect(screen.getByText(teamsCopy.workspace.loadingTitle).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
 
     await syncTeamsRuntime(queryClient, () => {
       setMockTeamsLoading(false);
@@ -755,10 +751,11 @@ describe("TeamsPageClient", () => {
     expect(
       await screen.findByRole("heading", { name: "Platform", level: 1 })
     ).toBeInTheDocument();
+    expect(document.getElementById("lifecycle")).not.toBeNull();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
     const bonusCard = document.getElementById("bonus");
-    const lifecycleCard = document.getElementById("lifecycle");
     expect(bonusCard).not.toBeNull();
-    expect(lifecycleCard).not.toBeNull();
+    expect(document.getElementById("lifecycle")).toBeNull();
     expect(within(bonusCard!).getAllByText("9.26 YFI").length).toBeGreaterThan(0);
     expect(within(bonusCard!).getByText("2 periods")).toBeInTheDocument();
     expect(within(bonusCard!).getByText("1 period")).toBeInTheDocument();
@@ -778,16 +775,10 @@ describe("TeamsPageClient", () => {
     await user.click(screen.getByText(teamsCopy.bonus.periodDetailSummary));
     expect(screen.getByText("Period 3")).toBeInTheDocument();
     expect(screen.getByText("Period 4")).toBeInTheDocument();
-    for (const mathTrigger of within(bonusCard!).getAllByRole("button", {
-      name: teamsCopy.bonus.mathTrigger,
-    })) {
-      const tooltipId = mathTrigger.getAttribute("aria-describedby");
-      expect(tooltipId).not.toBeNull();
-      expect(document.getElementById(tooltipId!)).toHaveAttribute(
-        "role",
-        "tooltip"
-      );
-    }
+    const calculation = within(bonusCard!).getAllByText(teamsCopy.bonus.mathTrigger)[0]!;
+    await user.click(calculation);
+    expect(calculation.closest("details")).toHaveAttribute("open");
+    expect(within(calculation.closest("details")!).getByText(teamsCopy.bonus.math.ybcSplit)).toBeVisible();
 
     await syncTeamsRuntime(queryClient, () => {
       setMockTeamsPreset("finance-operator-revenue");
@@ -822,6 +813,7 @@ describe("TeamsPageClient", () => {
     expect(
       await screen.findByRole("heading", { name: "Security", level: 1 })
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
     const bonusSection = document.getElementById("bonus");
     expect(bonusSection).not.toBeNull();
     expect(
@@ -835,7 +827,7 @@ describe("TeamsPageClient", () => {
     expect(within(bonusSection!).getAllByText("0 YFI").length).toBeGreaterThan(0);
 
     await user.click(
-      screen.getByRole("link", { name: teamsCopy.app.routeKey })
+      screen.getByRole("link", { name: teamsCopy.navigation.backToDirectory })
     );
     await user.click(
       screen.getByRole("link", {
@@ -846,6 +838,7 @@ describe("TeamsPageClient", () => {
     expect(
       await screen.findByRole("heading", { name: "Research", level: 1 })
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Bonus" }));
     const researchBonusSection = document.getElementById("bonus");
     expect(researchBonusSection).not.toBeNull();
     expect(
@@ -873,7 +866,9 @@ describe("TeamsPageClient", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText("Read-only after retirement").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Retired").length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("link", { name: "Revenue" }));
     expect(screen.getByText(teamsCopy.revenue.unavailable.readOnlyBody)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Funding" }));
     expect(
       screen.getAllByText("Current claims unavailable").length
     ).toBeGreaterThan(0);
@@ -887,7 +882,7 @@ describe("TeamsPageClient", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: "Use Approval #40 in return flow",
+        name: "Return funds for approval #40",
       })
     ).toBeEnabled();
   });
@@ -901,6 +896,7 @@ describe("TeamsPageClient", () => {
     await user.click(
       await screen.findByRole("link", { name: "Open Platform details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     expect(
       await screen.findByText(teamsCopy.revenue.permissionless.title)
     ).toBeInTheDocument();
@@ -918,13 +914,14 @@ describe("TeamsPageClient", () => {
     expect(screen.getByText(teamsCopy.revenue.form.amountError)).toBeInTheDocument();
 
     await user.type(amountInput, "2500");
+    expect(screen.getByText("$2,496.35")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: teamsCopy.revenue.form.submit })
     );
 
     expect(screen.getByText(teamsCopy.revenue.success.title)).toBeInTheDocument();
-    expect(screen.getByText(/Current period #4:/)).toBeInTheDocument();
-    expect(screen.getAllByText("$2,496.35").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Current period #4:/)).toHaveTextContent("$2,496.35");
+    expect(amountInput).toHaveValue("");
   });
 
   it("shows the explicit empty revenue history state when a selected team has no deposits", async () => {
@@ -941,6 +938,7 @@ describe("TeamsPageClient", () => {
     expect(
       await screen.findByRole("heading", { name: "Research", level: 1 })
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     expect(screen.getAllByText(teamsCopy.revenue.history.emptyTitle).length).toBeGreaterThan(0);
     expect(screen.getAllByText(teamsCopy.revenue.history.emptyBody).length).toBeGreaterThan(0);
   });
@@ -964,6 +962,7 @@ describe("TeamsPageClient", () => {
     await user.click(
       await screen.findByRole("link", { name: "Open Platform details" })
     );
+    await user.click(screen.getByRole("link", { name: "Revenue" }));
     const amountInput = screen.getByRole("textbox", {
       name: teamsCopy.revenue.form.amountLabel,
     });
@@ -1001,13 +1000,14 @@ describe("TeamsPageClient", () => {
       await screen.findByRole("link", { name: "Open Security details" })
     );
     await screen.findByRole("heading", { name: "Security", level: 1 });
+    await userEvent.click(screen.getByRole("link", { name: "Funding" }));
     expect(
       await screen.findByRole("heading", {
         name: teamsCopy.funding.title,
         level: 2,
       })
     ).toBeInTheDocument();
-    expect(screen.getByText("50,000 USDC")).toBeInTheDocument();
+    expect(screen.getAllByText("50,000 USDC")[0]).toBeInTheDocument();
     expect(
       screen.getByText("Period #3 expired — audit only")
     ).toBeInTheDocument();
@@ -1018,22 +1018,33 @@ describe("TeamsPageClient", () => {
     expect(screen.getByText("Transfers immediately")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
-        name: "Use Approval #21 in claim flow",
+        name: "Claim from approval #21",
       })
     ).not.toBeInTheDocument();
     expect(screen.queryByText("approval-security-21")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Claim from approval #22" }));
     expect(
       screen.getByRole("heading", {
         name: teamsCopy.funding.claimForm.title,
         level: 3,
       })
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText(teamsCopy.funding.returnForm.amount)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(teamsCopy.funding.claimForm.amount), "350");
+    await userEvent.click(screen.getByRole("button", { name: "Return funds for approval #22" }));
+    expect(screen.queryByLabelText(teamsCopy.funding.claimForm.amount)).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
         name: teamsCopy.funding.returnForm.title,
         level: 3,
       })
     ).toBeInTheDocument();
+    expect(screen.getByLabelText(teamsCopy.funding.returnForm.amount)).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Claim from approval #22" }));
+    expect(screen.getByLabelText(teamsCopy.funding.claimForm.amount)).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Return funds for approval #22" }));
+    for (const detail of screen.getAllByText(teamsCopy.funding.details)) await userEvent.click(detail);
     expect(
       screen.getAllByRole("link", {
         name: `View Ethereum address ${approvalWithRecipient.tokenAddress} on Etherscan`,
@@ -1050,7 +1061,7 @@ describe("TeamsPageClient", () => {
     ).toBe(true);
     expect(
       screen.getByText(
-        "Approval #22 has 15,500 USDC in the current aggregate return bucket."
+        "15,500 USDC returnable across this token and period"
       )
     ).toBeInTheDocument();
   });
@@ -1064,9 +1075,10 @@ describe("TeamsPageClient", () => {
     await user.click(
       await screen.findByRole("link", { name: "Open Security details" })
     );
+    await user.click(screen.getByRole("link", { name: "Funding" }));
     await user.click(
       await screen.findByRole("button", {
-        name: "Use Approval #23 in claim flow",
+        name: "Claim from approval #23",
       })
     );
 
@@ -1090,6 +1102,11 @@ describe("TeamsPageClient", () => {
       recipientInput,
       "0xcccc000000000000000000000000000000000099"
     );
+    expect(screen.getByText("0xcccc000000000000000000000000000000000099")).toBeInTheDocument();
+    await user.type(claimAmountInput, "0000000000000001");
+    expect(screen.getByText("1.250000000000000001 YFI")).toBeInTheDocument();
+    await user.clear(claimAmountInput);
+    await user.type(claimAmountInput, "1.25");
     await user.click(
       screen.getByRole("button", {
         name: teamsCopy.funding.claimForm.submit,
@@ -1112,6 +1129,8 @@ describe("TeamsPageClient", () => {
     await user.click(
       await screen.findByRole("link", { name: "Open Security details" })
     );
+    await user.click(screen.getByRole("link", { name: "Funding" }));
+    await user.click(screen.getByRole("button", { name: "Return funds for approval #22" }));
     const returnAmountInput = await screen.findByLabelText(
       teamsCopy.funding.returnForm.amount
     );
@@ -1143,7 +1162,7 @@ describe("TeamsPageClient", () => {
     expect(await screen.findByText(returnSuccessMessage)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
-        name: "Use Approval #21 in return flow",
+        name: "Return funds for approval #21",
       })
     ).not.toBeInTheDocument();
   });

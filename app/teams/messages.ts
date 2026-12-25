@@ -32,6 +32,7 @@ export const teamsCopy = {
     description:
       "Review each team's revenue, costs, funding, bonus, and status.",
     refreshing: "Refreshing Teams data",
+    pendingTransaction: "Waiting for execution. Check the submission in your wallet before trying again.",
     staleBody: "Team finances may be out of date. Retry to check the latest balances and permissions.",
     lastUpdated: "Last updated",
     unavailableTitle: "Teams snapshot unavailable",
@@ -42,9 +43,12 @@ export const teamsCopy = {
   },
   navigation: {
     directory: "Teams",
-    workspace: "Team",
+    workspace: "Team sections",
+    hierarchy: "Teams hierarchy",
+    verifying: "Permissions unverified",
+    sections: { overview: "Overview", funding: "Funding", revenue: "Revenue", bonus: "Bonus" },
     admin: "Admin",
-    backToDirectory: "Teams",
+    backToDirectory: "All teams",
     selectTeamFirst: "Select a team from the directory first.",
   },
   stats: {
@@ -52,7 +56,7 @@ export const teamsCopy = {
     activeTeams: "Active",
     retiringTeams: "Retiring",
     retiredTeams: "Retired",
-    viewerRole: "Viewer",
+    viewerRole: "Your role",
   },
   financialData: {
     unavailableValue: "--",
@@ -104,7 +108,7 @@ export const teamsCopy = {
       net: "Net",
     },
     scope: {
-      label: "Financial scope",
+      label: "Budget period",
       current: "Current period",
       period: "Period history",
       lifetime: "All-time",
@@ -130,13 +134,13 @@ export const teamsCopy = {
     noTeamsTitle: "No team available",
     noTeamsBody: "Team details appear here once a team is available.",
     cards: {
-      current: "Current Budget Period",
+      current: "Current period",
       lifetime: "Lifetime",
       revenue: "Revenue",
       cost: "Cost",
     },
     financialHistory: {
-      title: "Financial History",
+      title: "Financial history",
       empty: "No period financials are available for this team yet.",
       currentBadge: "Current",
       headers: {
@@ -162,38 +166,16 @@ export const teamsCopy = {
       pendingTransferHelp:
         "The current owner nominated this address. Ownership does not change until the transfer is accepted.",
     },
-    actionDeck: {
+    actions: {
       title: "Actions",
-      description: "Deposit revenue or manage funding and bonus claims.",
-      outflowsTitle: "Funding and bonus",
-      fundingTitle: "Funding approvals",
-      fundingBody:
-        "Claims spend approved funding. Returns account for used funding.",
-      fundingClaimSource: "Claim source",
-      fundingReturnSource: "Return accounting",
-      fundingClaimableCount: "Claimable approvals",
-      fundingReturnableCount: "Returnable approvals",
-      fundingClaimableValue: "Claimable USD value",
-      fundingRefundableValue: "Refundable value",
-      fundingClaimBody: (approvalIdx: number, amount: string, periodLabel: string) =>
-        `Approval #${approvalIdx} has ${amount} available from ${periodLabel}.`,
-      fundingReturnBody: (approvalIdx: number, amount: string) =>
-        `Approval #${approvalIdx} has ${amount} in the current aggregate return bucket.`,
-      fundingNoClaimable:
-        "No funding approval is claimable right now.",
-      fundingNoReturnable:
-        "No used funding can be returned right now.",
-      fundingCta: "Open funding claim and return flows",
-      fundingClaimCta: "Open funding claim flow",
-      fundingReturnCta: "Open funding return flow",
-      bonusTitle: "YFI bonus",
-      bonusBody:
-        "Bonus YFI comes from finalized period profit.",
-      bonusStatus: "Bonus state",
-      bonusClaimable: "Unclaimed bonus (gross)",
-      bonusPeriods: "Periods included",
-      bonusPending: "Awaiting finalization",
-      bonusCta: "Open bonus claim",
+      funding: "Funding approvals",
+      revenue: "Revenue and deposits",
+      bonus: "YFI bonus",
+      ledger: "View revenue history",
+      gross: (amount: string) => `${amount} before the YBC split`,
+      claimable: (amount: string) => `${amount} claimable by the owner`,
+      approvals: (count: number) => `${count} approvals with funding to claim`,
+      returns: "Returns available for this period",
     },
   },
   bonus: {
@@ -212,14 +194,17 @@ export const teamsCopy = {
       periods: "Periods included",
       awaitingFinalization: "Awaiting finalization",
       noPendingFinalization: "None",
-      currentState: "Current state",
-    },
-    periodDetailSummary: "View period detail and math",
+      },
+    periodDetailSummary: "How this bonus was calculated",
     periodClaimable: "Unclaimed gross bonus",
     periodLabel: (period: number) => `Period ${period}`,
     periodCount: (count: number) =>
       `${count.toLocaleString("en-US")} ${count === 1 ? "period" : "periods"}`,
-    mathTrigger: "Math inputs",
+    recipient: "Recipient",
+    estimatedRecipient: "Estimated to recipient",
+    estimatedYbc: "Estimated YBC share",
+    splitUnavailable: "The split is unavailable for one or more periods.",
+    mathTrigger: "See calculation",
     math: {
       profit: "Team profit",
       adjustedPrice: "Adjusted price",
@@ -228,19 +213,20 @@ export const teamsCopy = {
       yfiOutput: "Unclaimed gross YFI",
     },
     action: {
-      title: "Primary action",
       claimCta: "Claim Bonus",
       stagedCta: "Claim staged",
+      unverified: "Wait for Mainnet data to be verified before claiming.",
+      unverifiedCta: "Claim paused",
       permissionCta: "Team owner required",
       pendingCta: "Waiting for finalization",
       claimedCta: "Already claimed",
       noneCta: "No bonus to claim",
       claimBody:
-        "Stage the claim and keep the period detail visible.",
+        "Review the claim for this team.",
       liveClaimBody:
-        "Claim the finalized bonus. Period detail stays visible.",
+        "The connected wallet will receive the bonus after the YBC split.",
       stagedBody:
-        "The claim is staged for review. The bonus breakdown stays visible.",
+        "The claim is ready for review.",
       permissionBody:
         "Only the eligible team owner can claim this bonus.",
       pendingBody:
@@ -249,19 +235,6 @@ export const teamsCopy = {
         "The latest finalized bonus has already been claimed.",
       noneBody:
         "There is no claimable bonus yet.",
-    },
-    summaries: {
-      claimable: (amount: string) =>
-        `${amount} is finalized before the YBC split.`,
-      claimableWithPending: (amount: string, pendingPeriods: number) =>
-        `${amount} is finalized before the YBC split. ${pendingPeriods.toLocaleString("en-US")} ${pendingPeriods === 1 ? "period is" : "periods are"} still waiting for finalization.`,
-      pendingFinalization: (pendingPeriods: number) =>
-        `No YFI is claimable yet. ${pendingPeriods.toLocaleString("en-US")} ${pendingPeriods === 1 ? "period is" : "periods are"} still waiting for finalization.`,
-      claimed:
-        "The latest finalized bonus period has already been claimed.",
-      none: "No bonus periods are included yet.",
-      noneWithHistory:
-        "Included periods have no claimable YFI.",
     },
     noPeriods: "No bonus periods are available for this team.",
     statuses: {
@@ -286,22 +259,22 @@ export const teamsCopy = {
       "pending-finalization": {
         label: "Pending finalization",
         variant: "warning",
-        body: "The open period is still waiting on finalization, so it stays out of the claimable total.",
+        body: "Excluded until the period is finalized.",
       },
       "finalized-claimable": {
         label: "Finalized",
         variant: "success",
-        body: "This period is finalized and contributes to the claimable total.",
+        body: "Included in the gross bonus.",
       },
       "finalized-zero": {
         label: "Finalized to zero",
         variant: "neutral",
-        body: "This period finalized with no claimable bonus after applying the configured math.",
+        body: "No bonus was earned this period.",
       },
       claimed: {
         label: "Claimed",
         variant: "neutral",
-        body: "This finalized period has already been claimed and now serves as history only.",
+        body: "The team has claimed this period.",
       },
     } satisfies Record<BonusPeriodStatus, StatusCopy & { body: string }>,
   },
@@ -335,14 +308,6 @@ export const teamsCopy = {
       retiredPrefix: "Retired in period",
       announcedPrefix: "Announced",
     },
-    summaries: {
-      active:
-        "This team is active with no retirement scheduled.",
-      retiring: (periodLabel: string) =>
-        `Retirement is scheduled for ${periodLabel}.`,
-      retired: (successor: string) =>
-        `This team is retired and read-only. ${successor === "No successor" ? "No successor is recorded." : `Successor: ${successor}.`}`,
-    },
     migrationReadiness: {
       "not-needed": {
         label: "No migration needed",
@@ -363,9 +328,9 @@ export const teamsCopy = {
     } satisfies Record<TeamMigrationReadiness, StatusCopy>,
   },
   revenue: {
-    title: "Revenue Deposit",
+    title: "Deposit revenue",
     description:
-      "Deposit a supported revenue token. Protocol accounting records the final USD credit.",
+      "The protocol calculates the final USD credit after conversion and pricing.",
     loadingTitle: "Loading revenue deposit flow",
     loadingBody:
       "Loading supported tokens, deposit details, and recent deposits.",
@@ -375,7 +340,7 @@ export const teamsCopy = {
     noTeamBody:
       "Open a team from the directory to deposit revenue.",
     permissionless: {
-      title: "Permissionless action",
+      title: "Anyone can deposit revenue for this team.",
       body: "Anyone can deposit supported revenue tokens for this team.",
     },
     unavailable: {
@@ -383,11 +348,11 @@ export const teamsCopy = {
       disabledCta: "Deposit unavailable",
       untrustedTitle: "Deposit actions paused",
       untrustedBody:
-        "Producer values remain visible for review, but token approval and deposit submission are paused until a current verified Ethereum Mainnet snapshot is available.",
+        "Wait for the latest Mainnet data to be verified before approving or depositing tokens.",
       untrustedCta: "Waiting for verified snapshot",
       connectTitle: "Connect a wallet to deposit",
       connectBody:
-        "Revenue deposits are permissionless. Connect a wallet to continue.",
+        "Anyone can deposit revenue. Connect a wallet to continue.",
       connectCta: "Connect wallet",
       networkTitle: "Switch to Ethereum Mainnet",
       networkBody:
@@ -404,7 +369,7 @@ export const teamsCopy = {
       tokenLabel: "Supported tokens",
       amountLabel: "Deposit amount",
       amountHint:
-        "Protocol accounting determines the final credited USD after submission.",
+        "Approval lets the contract use this amount. Deposit the tokens in a separate step.",
       submit: "Deposit revenue",
       approve: "Approve token",
       balanceLabel: "Balance",
@@ -425,7 +390,7 @@ export const teamsCopy = {
       direct: "Direct accountant credit",
       quote: "Mock reference credit",
       quoteUnavailable:
-        "No pre-submit USD credit is available. Protocol accounting records the final credit.",
+        "The USD credit will be available after the deposit.",
       convertedPrefix: "Auto-converts to",
       protocolConverter: "Via protocol converter",
       conversionRequired: "Protocol conversion",
@@ -460,10 +425,24 @@ export const teamsCopy = {
       currentPeriodPrefix: "Current period",
     },
   },
+  spend: {
+    checking: "Checking your balance and token allowance…",
+    unavailable: "We couldn’t verify your balance or token allowance.",
+    retry: "Check again",
+    destination: "Team contract",
+    claim: "Claim to",
+    returned: "Return to",
+  },
   funding: {
-    title: "Funding Approvals",
+    title: "Funding approvals",
     description:
-      "Review current-period claims, expired approval history, and returns.",
+      "Owners can claim current funding. Anyone can return used funding.",
+    details: "Approval details and recipient",
+    approval: (idx: number) => `Approval #${idx}`,
+    aggregate: (amount: string) => `${amount} returnable across this token and period`,
+    untrusted: "Funding actions are paused until Mainnet data is verified.",
+    network: "Switch to Ethereum Mainnet to manage funding.",
+    connect: "Connect a wallet to check access.",
     emptyTitle: "No funding approvals available",
     emptyBody:
       "This team has no funding approvals yet.",
@@ -529,11 +508,14 @@ export const teamsCopy = {
     },
     recipientMissing: "Recipient required on claim",
     actions: {
-      claim: "Use in claim flow",
-      claimSelected: "Selected for claim",
-      return: "Use in return flow",
-      returnSelected: "Selected for return",
-      none: "No action available",
+      claim: {
+        text: "Claim",
+        label: (idx: number) => `Claim from approval #${idx}`,
+      },
+      return: {
+        text: "Return",
+        label: (idx: number) => `Return funds for approval #${idx}`,
+      },
     },
     flow: {
       vestingWindow: (duration: string) =>
@@ -545,10 +527,10 @@ export const teamsCopy = {
       spent: "No remaining balance",
     },
     claimForm: {
-      title: "Claim Funding",
+      title: "Claim funding",
       description:
-        "Select a claimable approval, set a recipient, and simulate the owner claim flow.",
-      disabledPermission: "This viewer cannot claim funding in the current view.",
+        "Check the recipient address and vesting window before claiming.",
+      disabledPermission: "Only the team owner can claim funding.",
       disabledPermissionCta: "Claim unavailable",
       disabledNoApproval: "Select a claimable approval from the table.",
       disabledNoApprovalCta: "Select approval to claim",
@@ -586,10 +568,10 @@ export const teamsCopy = {
       },
     },
     returnForm: {
-      title: "Return Funding",
+      title: "Return funding",
       description:
-        "Return previously claimed tokens against the current team, period, and token cost bucket.",
-      disabledPermission: "This viewer cannot return funding in the current view.",
+        "Returns reduce costs across all approvals for this team, period and token.",
+      disabledPermission: "Funding returns are unavailable for this account.",
       disabledPermissionCta: "Return unavailable",
       disabledNoApproval: "Select a refundable approval from the table.",
       disabledNoApprovalCta: "Select approval to return",
@@ -599,9 +581,10 @@ export const teamsCopy = {
       maxLabel: "Refundable balance",
       balanceLabel: "Balance",
       estimate: "Estimated refund value",
-      note: "Refund accounting uses the current aggregate average cost for this team, period, and token.",
+      note: "The final value uses the average cost at the time of return.",
       submit: "Return funding",
       approve: "Approve token",
+      approvalHint: "Approve the amount first, then return the tokens in a separate step.",
       success: (
         amount: string,
         symbol: string,
@@ -629,21 +612,21 @@ export const teamsCopy = {
   admin: {
     title: "Admin Console",
     description:
-      "Review registry state, revenue tokens, funding queue, and bonus finalization.",
+      "Check the registry, approvals, revenue limits and bonus periods.",
     loadingTitle: "Loading admin console",
     loadingBody:
       "Loading registry, bucket, funding, and bonus detail.",
     emptyTitle: "No admin console available",
     emptyBody:
-      "Admin controls appear for operator viewers.",
+      "No operator records are available.",
     accessCard: {
       title: "Admin access required",
       body:
-        "Switch to an operator viewer to inspect registry, revenue, funding, and bonus controls.",
+        "Connect the operator wallet to inspect registry, revenue, funding and bonus records.",
       viewerLabel: "Current viewer",
       accessLabel: "Admin controls",
       lockedValue: "Locked",
-      hint: "Operator controls unlock for admin viewers.",
+      hint: "Only the operator can access these records.",
     },
     summary: {
       title: "Admin summary",
@@ -667,7 +650,7 @@ export const teamsCopy = {
         status: "Status",
         retirement: "Retirement",
         migration: "Migration",
-        workspace: "Team",
+        workspace: "Access",
       },
       retirement: {
         active: "No retirement scheduled",
@@ -682,9 +665,9 @@ export const teamsCopy = {
       },
     },
     revenue: {
-      title: "Revenue Ops",
+      title: "Revenue limits",
       description:
-        "Review bucket headroom and whitelisted revenue tokens.",
+        "Check the remaining budget and supported revenue tokens.",
       directCredit: "Direct credit",
       bucketUsage: "Bucket usage",
       ofBudget: "of budget used",
@@ -700,7 +683,7 @@ export const teamsCopy = {
         used: "Used",
         remaining: "Remaining",
       },
-      tokenTitle: "Whitelisted revenue tokens",
+      tokenTitle: "Supported revenue tokens",
       tokenHeaders: {
         token: "Token",
         status: "Status",
@@ -709,11 +692,11 @@ export const teamsCopy = {
       },
     },
     fundingOps: {
-      title: "Funding Ops",
+      title: "Funding queue",
       description:
         "Track current approval readiness and expired audit records.",
       metrics: {
-        approvals: "Approvals visible",
+        approvals: "Approvals",
         attention: "Operator attention",
         expired: "Expired approvals",
       },
@@ -725,11 +708,11 @@ export const teamsCopy = {
       },
     },
     bonusOps: {
-      title: "Bonus Ops",
+      title: "Bonus periods",
       description:
         "Review bonus periods and finalization status.",
       metrics: {
-        periods: "Periods visible",
+        periods: "Periods",
         finalization: "Needs finalization",
         history: "Claimed history",
       },

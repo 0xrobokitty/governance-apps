@@ -38,7 +38,7 @@ test("renders the Team Finances route shell", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Admin/i })).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Revenue Deposit", level: 2 })
+    page.getByRole("heading", { name: "Deposit revenue", level: 2 })
   ).toHaveCount(0);
 
   await page.getByRole("link", { name: "Open Platform details" }).click();
@@ -46,19 +46,19 @@ test("renders the Team Finances route shell", async ({ page }) => {
     name: "Platform",
     level: 1,
   });
-  const teamsBreadcrumb = page.getByRole("link", { name: "/teams" });
+  const teamsBreadcrumb = page.getByRole("link", { name: "All teams" });
   await expect(platformHeading).toBeVisible();
   await expect(platformHeading).toBeInViewport({ ratio: 1 });
   await expect(teamsBreadcrumb).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole("navigation", { name: "Teams hierarchy" })
-  ).toContainText("/teams/platform");
-  await expect(
-    page.getByRole("heading", { name: "Bonus", level: 2, exact: true })
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Ownership and Status", level: 2 })
-  ).toBeVisible();
+  ).toContainText("All teams");
+  await expect(page.getByRole("heading", { name: "Ownership and Status", level: 2 })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("navigation", { name: "Team sections" }).getByRole("link", { name: "Bonus", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Bonus", level: 2, exact: true })).toBeVisible();
+  await expect(page.locator("#overview")).toHaveCount(0);
 
   await setTeamsViewerRole(page, "operator-admin");
   await patchTeamsAdmin(page, { enabled: true });
@@ -88,7 +88,7 @@ test("keeps loading and empty coverage reachable through the shared Teams runtim
   await setTeamsLoading(page, true);
 
   await expect(page.getByText("Loading team overview")).toBeVisible();
-  await expect(page.getByText("Loading revenue deposit flow")).toBeVisible();
+  await expect(page.locator("#workspace [aria-busy=true]")).toBeVisible();
 
   await setTeamsLoading(page, false);
   await setTeamsViewerRole(page, "operator-admin");
@@ -173,8 +173,8 @@ test("restores deep links and browser history without resetting active sections"
   ).toBeVisible();
   await expect(
     page.locator("#revenue").getByRole("heading", {
-      name: "Revenue Deposit",
-      level: 3,
+      name: "Deposit revenue",
+      level: 2,
     })
   ).toBeVisible();
   await expect(
@@ -192,12 +192,12 @@ test("restores deep links and browser history without resetting active sections"
   expect(await page.evaluate(() => history.length)).toBe(activeTeamHistoryLength);
   await expect(
     page.locator("#revenue").getByRole("heading", {
-      name: "Revenue Deposit",
-      level: 3,
+      name: "Deposit revenue",
+      level: 2,
     })
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "/teams" }).click();
+  await page.getByRole("link", { name: "All teams" }).click();
   await expect(page).toHaveURL(/\/teams$/);
   const activeDirectoryHref = page.url();
   const activeDirectoryHistoryLength = await page.evaluate(() => history.length);
@@ -217,8 +217,8 @@ test("restores deep links and browser history without resetting active sections"
   );
   await expect(
     page.locator("#revenue").getByRole("heading", {
-      name: "Revenue Deposit",
-      level: 3,
+      name: "Deposit revenue",
+      level: 2,
     })
   ).toBeVisible();
 
@@ -256,7 +256,7 @@ test("restores deep links and browser history without resetting active sections"
   ).toBeVisible();
 });
 
-test("keeps DAI and USDC labels horizontal in the nested revenue pane", async ({
+test("keeps DAI and USDC labels horizontal in the revenue pane", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -289,6 +289,7 @@ test("keeps DAI and USDC labels horizontal in the nested revenue pane", async ({
 
   await page.getByRole("link", { name: "Open Platform details" }).click();
 
+  await page.getByRole("navigation", { name: "Team sections" }).getByRole("link", { name: "Revenue", exact: true }).click();
   const optionFor = (symbol: "DAI" | "USDC") =>
     page.locator("#revenue button[aria-pressed]").filter({
       has: page.getByText(symbol, { exact: true }),
@@ -379,6 +380,7 @@ test("contains long deposit-preview words and values at 375px", async ({
   });
 
   await page.getByRole("link", { name: "Open Platform details" }).click();
+  await page.getByRole("navigation", { name: "Team sections" }).getByRole("link", { name: "Revenue", exact: true }).click();
   await page.getByRole("textbox", { name: "Deposit amount" }).fill(
     "12345678901234567890.123456789012345678"
   );
@@ -469,19 +471,21 @@ test("keeps bonus math inside the viewport at 375px", async ({ page }) => {
   });
 
   await page.getByRole("link", { name: "Open Platform details" }).click();
-  await page.getByText("View period detail and math", { exact: true }).click();
-  await page.getByRole("button", { name: "Math inputs" }).focus();
-
-  const tooltip = page.getByRole("tooltip");
-  await expect(tooltip).toBeVisible();
-  await expect(tooltip.getByText("Spot price", { exact: true })).toHaveCount(0);
-  await expect(tooltip.getByText("Growth factor", { exact: true })).toHaveCount(0);
-  await expect(tooltip.getByText("Bonus factor", { exact: true })).toBeVisible();
-  await expect(tooltip.getByText("50%", { exact: true })).toBeVisible();
-  await expect(tooltip.getByText("Unclaimed gross YFI", { exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Team sections" }).getByRole("link", { name: "Bonus", exact: true }).click();
+  await page.getByText("How this bonus was calculated", { exact: true }).click();
+  const calculation = page.getByText("See calculation", { exact: true });
+  await calculation.focus();
+  await page.keyboard.press("Enter");
+  const breakdown = calculation.locator("..").locator("dl");
+  await expect(breakdown).toBeVisible();
+  await expect(breakdown.getByText("Spot price", { exact: true })).toHaveCount(0);
+  await expect(breakdown.getByText("Growth factor", { exact: true })).toHaveCount(0);
+  await expect(breakdown.getByText("Bonus factor", { exact: true })).toBeVisible();
+  await expect(breakdown.getByText("50%", { exact: true })).toBeVisible();
+  await expect(breakdown.getByText("Unclaimed gross YFI", { exact: true })).toBeVisible();
   await expect(page.getByText("Unclaimed bonus (gross)", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Claims require a funded bonus pool/)).toBeVisible();
-  const containment = await tooltip.evaluate((element) => {
+  const containment = await breakdown.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     return {
       bodyScrollWidth: document.documentElement.scrollWidth,
@@ -503,4 +507,27 @@ test("keeps bonus math inside the viewport at 375px", async ({ page }) => {
   expect(containment.bodyScrollWidth).toBeLessThanOrEqual(
     containment.viewportWidth
   );
+});
+
+test("keeps all section links and team amounts reachable on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 730 });
+  await page.goto("/teams");
+  await waitForTestBridge(page);
+  const team = page.getByRole("link", { name: "Open Platform details" });
+  const row = team.locator("xpath=ancestor::tr");
+  await expect(row.getByText("Revenue", { exact: true })).toBeVisible();
+  await expect(row.getByText("Cost", { exact: true })).toBeVisible();
+  await team.click();
+  const sections = page.getByRole("navigation", { name: "Team sections" });
+  await expect(sections.getByRole("link")).toHaveCount(4);
+  for (const name of ["Funding", "Revenue", "Bonus", "Overview"]) {
+    const link = sections.getByRole("link", { name, exact: true });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#" + name.toLowerCase())).toBeVisible();
+    await expect(page).toHaveURL((url) => url.searchParams.get("section") === name.toLowerCase());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await page.getByRole("link", { name: "All teams", exact: true }).click();
+  await expect(team).toBeFocused();
 });

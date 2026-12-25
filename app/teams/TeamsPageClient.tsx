@@ -4,12 +4,11 @@ import {
   useCallback,
   useEffect,
   useState,
-  type MouseEvent,
+  useRef,
 } from "react";
 import { getButtonClassName } from "@/components/ui/Button";
 import { StatsBar } from "@/components/ui/StatsBar";
 import { DataStatusNotice } from "@/components/ui/DataStatusNotice";
-import { cn } from "@/lib/cn";
 import {
   deriveTeamsViewerForTeam,
   type TeamRecord,
@@ -19,7 +18,7 @@ import { useTeamsWrites } from "@/lib/hooks/useTeamsWrites";
 import { AdminConsole } from "./components/AdminConsole";
 import { MockControls } from "./components/MockControls";
 import { TeamWorkspace } from "./components/TeamWorkspace";
-import { TeamsDirectory } from "./components/TeamsDirectory";
+import { TeamsDirectory, type DirectoryPeriod } from "./components/TeamsDirectory";
 import { teamsCopy } from "./messages";
 import {
   createTeamsRouteHref,
@@ -28,6 +27,7 @@ import {
   getTeamsTopSection,
   isTeamsAdminRouteRequest,
   parseTeamsRouteState,
+  shouldHandleInternalNavigation,
   type TeamsRouteSection,
   type TeamsRouteState,
 } from "./route-state";
@@ -43,6 +43,8 @@ export function TeamsPageClient() {
   });
   const [pendingScrollId, setPendingScrollId] =
     useState<TeamsRouteSection | null>(null);
+  const [directoryPeriod, setDirectoryPeriod] = useState<DirectoryPeriod>("current");
+  const directorySelection = useRef<string | null>(null);
   const [unavailableTeamAddress, setUnavailableTeamAddress] = useState<string | null>(null);
   const navigateTo = useCallback(
     (
@@ -91,10 +93,17 @@ export function TeamsPageClient() {
     data?.teams ?? [],
     routeState.teamAddress
   );
+  // A refresh can leave visible balances and even a previously trusted feed.
+  // Never let an unavailable live writer fall through to a simulated action.
+  const liveWrites = isLiveBackend && liveReadStatus === "current" && runtimeQuery.writeFeed
+    ? teamsWrites
+    : undefined;
   const selectedViewer =
     data && selectedTeam
       ? deriveTeamsViewerForTeam(
-          data.viewer,
+          isLiveBackend && !liveWrites
+            ? { ...data.viewer, actionStateTrusted: false }
+            : data.viewer,
           selectedTeam,
           data.currentPeriod
         )
@@ -109,6 +118,8 @@ export function TeamsPageClient() {
     renderState,
     runtime?.presetId ?? "default",
     selectedTeam?.id ?? "none",
+    selectedViewer?.address ?? "disconnected",
+    data?.currentPeriod,
     selectedTeam?.revenueOptions
       .map((option) => `${option.tokenAddress}:${option.previewAmount}`)
       .join("|") ?? "no-options",
@@ -176,6 +187,7 @@ export function TeamsPageClient() {
 
   const invalidTeamRoute = Boolean(
     routeState.teamAddress &&
+    liveReadStatus !== "unavailable" &&
     renderState !== "loading" &&
     !(renderState === "ready" && selectedTeam)
   );
@@ -215,13 +227,18 @@ export function TeamsPageClient() {
     if (topSection === "admin" && !showAdminSection) return;
     const scrollTargetId = getTeamsScrollTargetId(pendingScrollId);
 
-    window.requestAnimationFrame(() => {
-      const target = document.getElementById(scrollTargetId);
+    const frame = window.requestAnimationFrame(() => {
+      const selectedLink = pendingScrollId === "directory" && directorySelection.current
+        ? document.getElementById(directorySelection.current)
+        : null;
+      const target = selectedLink ?? document.getElementById(scrollTargetId);
       if (typeof target?.scrollIntoView === "function") {
-        target.scrollIntoView({ block: "start" });
+        target.scrollIntoView({ block: selectedLink ? "center" : "start" });
+        selectedLink?.focus({ preventScroll: true });
         setPendingScrollId(null);
       }
     });
+    return () => window.cancelAnimationFrame(frame);
   }, [
     pendingScrollId,
     renderState,
@@ -251,36 +268,17 @@ export function TeamsPageClient() {
         id={TEAMS_PAGE_TOP_ID}
         className="scroll-mt-24 border-b border-border bg-surface"
       >
-        <div
-          className={cn(
-            "container mx-auto px-4 md:px-6",
-            isWorkspaceSurface ? "py-7 md:py-8" : "py-10 md:py-12"
-          )}
-        >
-          <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-4">
-              <TeamsBreadcrumb
-                currentLabel={
-                  isWorkspaceSurface
-                    ? selectedTeam.id
-                    : isAdminSurface
-                      ? teamsCopy.navigation.admin.toLowerCase()
-                      : null
-                }
-                onNavigateRoot={navigateToDirectory}
-              />
-              <h1
-                className={cn(
-                  "text-balance font-bold",
-                  isWorkspaceSurface
-                    ? "text-3xl md:text-4xl"
-                    : "text-3xl md:text-5xl"
-                )}
-              >
+        <div className="container mx-auto px-4 pt-6 pb-5 md:px-6">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-2">
+              {isWorkspaceSurface || isAdminSurface ? (
+                <TeamsBreadcrumb onNavigateRoot={navigateToDirectory} />
+              ) : null}
+              <h1 className="text-2xl font-semibold tracking-tight text-balance [overflow-wrap:anywhere] md:text-3xl">
                 {heroTitle}
               </h1>
               {heroDescription ? (
-                <p className="max-w-2xl text-pretty text-base leading-7 text-text-secondary">
+                <p className="max-w-2xl text-sm leading-6 text-pretty text-text-secondary">
                   {heroDescription}
                 </p>
               ) : null}
@@ -309,9 +307,9 @@ export function TeamsPageClient() {
         </div>
       </section>
 
-      <StatsBar items={statsItems} />
+      {resolvedSurface === "directory" && liveReadStatus !== "unavailable" ? <StatsBar items={statsItems} /> : null}
 
-      <main className="container mx-auto space-y-6 px-4 py-8 md:px-6 md:py-10">
+      <div className="container mx-auto space-y-5 px-4 pt-5 pb-10 md:px-6">
         {isLiveBackend ? (
           <DataStatusNotice
             labels={teamsCopy.page}
@@ -325,50 +323,49 @@ export function TeamsPageClient() {
           />
         ) : null}
 
-        {resolvedSurface === "directory" ? (
+        {liveReadStatus !== "unavailable" && resolvedSurface === "directory" ? (
           <section id="directory">
-          <TeamsDirectory
-            teams={renderState === "ready" ? data?.teams ?? [] : []}
-            currentPeriod={renderState === "ready" ? data?.currentPeriod ?? null : null}
-            onSelectTeam={(teamId) => {
-              const team = data?.teams.find((entry) => entry.id === teamId);
-              if (!team) return;
-              if (isMockRuntime) {
-                void setSelectedTeam(teamId);
-              }
-              navigateTo({
-                section: "overview",
-                teamAddress: team.address,
-              });
-            }}
-            state={renderState}
-          />
+            <TeamsDirectory
+              period={directoryPeriod}
+              onPeriodChange={setDirectoryPeriod}
+              teams={renderState === "ready" ? data?.teams ?? [] : []}
+              currentPeriod={renderState === "ready" ? data?.currentPeriod ?? null : null}
+              onSelectTeam={(teamId) => {
+                const team = data?.teams.find((entry) => entry.id === teamId);
+                if (!team) return;
+                directorySelection.current = `teams-directory-${team.address.toLowerCase()}`;
+                if (isMockRuntime) {
+                  void setSelectedTeam(teamId);
+                }
+                navigateTo({
+                  section: "overview",
+                  teamAddress: team.address,
+                });
+              }}
+              state={renderState}
+            />
           </section>
         ) : null}
 
-        {resolvedSurface === "workspace" ? (
-          <section id="workspace" className="min-w-0 overflow-x-hidden">
-          <TeamWorkspace
-            team={renderState === "ready" ? selectedTeam : null}
-            viewer={renderState === "ready" ? selectedViewer : null}
-            currentPeriod={renderState === "ready" ? data?.currentPeriod ?? null : null}
-            onUpdateTeam={handleTeamUpdate}
-            onNavigateSection={(section) =>
-              navigateTo({
-                section,
-                teamAddress: routeState.teamAddress,
-              })
-            }
-            revenueCardKey={revenueCardKey}
-            state={renderState}
-            liveWrites={
-              runtime?.backend === "feed" &&
-              liveReadStatus === "current" &&
-              runtimeQuery.writeFeed
-                ? teamsWrites
-                : undefined
-            }
-          />
+        {liveReadStatus !== "unavailable" && resolvedSurface === "workspace" ? (
+          <section id="workspace" className="min-w-0">
+            <TeamWorkspace
+              key={routeState.teamAddress}
+              section={resolvedRouteSection}
+              team={renderState === "ready" ? selectedTeam : null}
+              viewer={renderState === "ready" ? selectedViewer : null}
+              currentPeriod={renderState === "ready" ? data?.currentPeriod ?? null : null}
+              onUpdateTeam={handleTeamUpdate}
+              onNavigateSection={(section) =>
+                navigateTo({
+                  section,
+                  teamAddress: routeState.teamAddress,
+                })
+              }
+              revenueCardKey={revenueCardKey}
+              state={renderState}
+              liveWrites={liveWrites}
+            />
           </section>
         ) : null}
 
@@ -383,7 +380,7 @@ export function TeamsPageClient() {
             />
           </section>
         ) : null}
-      </main>
+      </div>
 
       {isMockRuntime ? <MockControls /> : null}
     </div>
@@ -403,65 +400,29 @@ export function TeamsPageClient() {
   }
 }
 
-function TeamsBreadcrumb({
-  currentLabel,
-  onNavigateRoot,
-}: {
-  currentLabel: string | null;
-  onNavigateRoot: () => void;
-}) {
-  if (!currentLabel) return null;
-
+function TeamsBreadcrumb({ onNavigateRoot }: { onNavigateRoot: () => void }) {
   return (
-    <nav aria-label="Teams hierarchy">
-      <ol className="flex min-h-10 min-w-0 items-center gap-1.5 font-number text-sm font-medium">
-        <li className="min-w-0">
-          <a
-            href="/teams"
-            className="inline-flex min-h-10 items-center rounded-md px-2 text-text-secondary transition-[background-color,color] duration-150 ease-out hover:bg-surface-secondary hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
-            onClick={(event) => {
-              if (!shouldHandleInternalNavigation(event)) return;
-              event.preventDefault();
-              onNavigateRoot();
-            }}
-          >
-            {teamsCopy.app.routeKey}
-          </a>
-        </li>
-        <li aria-hidden="true" className="select-none text-text-tertiary">
-          /
-        </li>
-        <li
-          className="min-w-0 truncate px-1 text-text-secondary lowercase"
-          aria-current="page"
-          title={currentLabel}
-        >
-          {currentLabel}
-        </li>
-      </ol>
+    <nav aria-label={teamsCopy.navigation.hierarchy}>
+      <a
+        href="/teams"
+        className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-text-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-text-primary"
+        onClick={(event) => {
+          if (!shouldHandleInternalNavigation(event)) return;
+          event.preventDefault();
+          onNavigateRoot();
+        }}
+      >
+        <span aria-hidden="true">←</span>
+        {teamsCopy.navigation.backToDirectory}
+      </a>
     </nav>
   );
 }
 
-export function shouldHandleInternalNavigation(
-  event: Pick<
-    MouseEvent<HTMLAnchorElement>,
-    "altKey" | "button" | "ctrlKey" | "metaKey" | "shiftKey"
-  >
-) {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
+export { shouldHandleInternalNavigation } from "./route-state";
 
 function getTeamsScrollTargetId(section: TeamsRouteSection) {
-  return section === "directory" ||
-    section === "overview" ||
-    section === "admin"
-    ? TEAMS_PAGE_TOP_ID
-    : section;
+  return section === "actions" || section === "lifecycle"
+    ? section
+    : TEAMS_PAGE_TOP_ID;
 }

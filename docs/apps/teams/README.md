@@ -31,14 +31,18 @@ Cards remain available as a saved preference. A team row or card is one native l
 so click, keyboard, modifier-click, and new-tab behavior remain conventional. Nested
 owner and contract links keep their own actions.
 
-Opening a team writes its address and active section to the URL. Refresh, browser
-history, and copied links restore the same workspace. The workspace shows
-`/teams / <team-id>` as its hierarchy; `/teams` returns to the directory. Unknown or
-malformed team addresses return safely to the root.
+Choose a budget period or all-time totals from the date-labelled selector. Both
+views use the same period. Opening a team writes its address and active section
+to the URL. Refresh, browser history and copied links restore the same section.
+“All teams” returns to the selected directory record and retains the period
+during the visit. Unknown or malformed addresses return safely to the directory.
+If the snapshot is unavailable, retrying keeps a valid team URL intact.
 
-The team name replaces the generic hero title in a workspace. Overview, Revenue,
-Funding, Bonus, and Lifecycle remain stable sections on one page. Admin stays separate
-and appears only to an authorized operator.
+The team name replaces the directory title. Overview shows current and lifetime
+financials, task summaries, ownership, status and financial history. Funding,
+Revenue and Bonus each open one focused view with its own records. Legacy
+`actions` and `lifecycle` links still reach those parts of the overview.
+Admin stays separate and appears only to an authorized operator.
 
 Owner and contract identities use the shared compact Mainnet explorer treatment.
 Pending ownership appears only while a transfer exists. Read-only history rows remain
@@ -108,3 +112,25 @@ See [Safe transaction tracking](../../shared/frontend-architecture.md#safe-trans
 ## Refresh failures
 
 When a newer snapshot is delayed or fails verification, the page keeps the available balances and timestamp, explains that data may be out of date and offers a retry. Write permissions still depend on the verified feed.
+
+## Bonus review
+
+The app displays an estimated YBC share and recipient amount only when
+the unclaimed period amounts reconcile to the gross bonus and the split
+rates are known. Estimates are for review only. The contract determines
+the payout. A finalized period alone cannot confirm that the pool has
+enough YFI.
+
+## Wallet access
+
+A connected account on another chain can switch networks, and a public
+reader can connect from the Revenue view. Until the live writer is available
+and the read is current, the app cannot claim, approve, return or deposit.
+The public viewer never falls back to simulated actions.
+
+Deposits and returns require both the connected wallet’s balance and the token
+allowance. An unavailable or failed read disables spending until a retry or
+refresh succeeds. The review shows the exact token amount and team contract.
+Funding claims show the full recipient address before the wallet request.
+A successful approval keeps the draft for the separate spend action.
+Only a confirmed deposit clears the amount.

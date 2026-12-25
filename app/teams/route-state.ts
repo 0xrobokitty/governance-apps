@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { TeamRecord } from "@/lib/clients/teams";
 
 const LOWERCASE_ADDRESS_PATTERN = /^0x[a-f0-9]{40}$/;
@@ -157,4 +158,19 @@ export function normalizeTeamsRouteAddress(value: string | null) {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
   return LOWERCASE_ADDRESS_PATTERN.test(normalized) ? normalized : null;
+}
+
+export function shouldHandleInternalNavigation(
+  event: Pick<
+    MouseEvent<HTMLAnchorElement>,
+    "altKey" | "button" | "ctrlKey" | "metaKey" | "shiftKey"
+  >
+) {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }

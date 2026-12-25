@@ -13,6 +13,7 @@ import type {
   FundingReturnEntry,
   RevenueOption,
   RawTokenAmountString,
+  TeamBonusState,
   TeamFinancials,
   TeamFundingSummary,
   TeamId,
@@ -87,6 +88,12 @@ export function getTeamsDepositReadiness(
   liveMode: boolean
 ): TeamsDepositReadiness {
   if (viewer?.actionStateTrusted === false) {
+    // Public snapshots never authorize writes. Offer the prerequisite wallet
+    // action while verification cannot even start on this account or chain.
+    if (team.status === "active" && !team.readOnlyReason && team.revenueOptions.length > 0) {
+      if (viewer.walletStatus === "disconnected") return { state: "disconnected", canSubmit: false };
+      if (viewer.walletStatus === "switch-mainnet") return { state: "switch-mainnet", canSubmit: false };
+    }
     return { state: "untrusted", canSubmit: false };
   }
 
@@ -163,6 +170,27 @@ export function deriveTeamsViewerForTeam(
       isTeamOwner &&
       team.bonus.status === "claimable" &&
       isPositiveRawTokenAmount(team.bonus.totalClaimableRaw),
+  };
+}
+
+// Display only. Apply each period's own split in base units and never infer
+// a missing rate from another period or from the current configuration.
+export function estimateTeamsBonusSplit(bonus: TeamBonusState) {
+  if (bonus.status !== "claimable") return null;
+  let gross = 0n;
+  let ybc = 0n;
+  for (const period of bonus.periods) {
+    if (period.status !== "finalized-claimable" || !period.finalized || period.claimed) continue;
+    const amount = BigInt(period.claimableYfiRaw);
+    const rate = period.ybcSplitBps;
+    if (rate == null || !Number.isInteger(rate) || rate < 0 || rate > 10_000) return null;
+    gross += amount;
+    ybc += amount * BigInt(rate) / 10_000n;
+  }
+  if (gross <= 0n || gross !== BigInt(bonus.totalClaimableRaw)) return null;
+  return {
+    ybc: formatUnits(ybc, bonus.tokenDecimals),
+    recipient: formatUnits(gross - ybc, bonus.tokenDecimals),
   };
 }
 
