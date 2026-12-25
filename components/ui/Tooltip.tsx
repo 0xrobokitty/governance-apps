@@ -21,6 +21,7 @@ export function Tooltip({
   className,
 }: TooltipProps) {
   const tooltipId = React.useId();
+  const panel = React.useRef<HTMLSpanElement>(null);
   const [open, setOpen] = React.useState(false);
   const closeTimeoutRef = React.useRef<number | null>(null);
 
@@ -60,6 +61,21 @@ export function Tooltip({
     window.addEventListener("keydown", dismiss);
     return () => window.removeEventListener("keydown", dismiss);
   }, [open, clearCloseTimeout]);
+
+  React.useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node || !open) return;
+    const fit = () => {
+      node.style.removeProperty("margin-left");
+      const bounds = node.getBoundingClientRect();
+      const available = document.documentElement.clientWidth;
+      const offset = Math.max(12 - bounds.left, Math.min(0, available - bounds.right - 12));
+      if (offset) node.style.marginLeft = offset + "px";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open]);
 
   const verticalAlignClasses =
     align === "start"
@@ -102,13 +118,14 @@ export function Tooltip({
     >
       {trigger}
       <span
+        ref={panel}
         id={tooltipId}
         role="tooltip"
         onMouseEnter={showTooltip}
         onMouseLeave={scheduleHideTooltip}
         className={cn(
           // Layout
-          "absolute z-50 w-max max-w-[min(280px,calc(100vw-2rem))]",
+          "absolute z-50 max-h-[75dvh] overflow-auto [overflow-wrap:anywhere] whitespace-normal w-max max-w-[min(280px,calc(100vw-2rem))]",
           sideClasses,
 
           // Visuals (Pop-over Card style)
@@ -118,10 +135,10 @@ export function Tooltip({
           "text-xs font-normal text-text-secondary leading-relaxed",
 
           // Animation
-          "origin-center transition-[opacity,scale,visibility] duration-200 ease-out",
+          "origin-center motion-safe:transition-opacity duration-200 ease-out",
           open
             ? "pointer-events-auto opacity-100 scale-100 visible"
-            : "pointer-events-none opacity-0 scale-95 invisible"
+            : "pointer-events-none hidden opacity-0 invisible"
         )}
       >
         {content}

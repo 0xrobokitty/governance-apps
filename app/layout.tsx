@@ -29,10 +29,13 @@ export default function RootLayout({
           <ProtocolProvider>
             <IdentityProvider>
               <div className="flex min-h-screen flex-col bg-app text-text-primary font-sans">
+                <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-surface focus:p-3 focus:ring-2">
+                  Skip to content
+                </a>
                 <Header />
                 <GovernanceAppNotice />
                 <PendingTransactions />
-                <main className="flex-1">{children}</main>
+                <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-20 outline-none">{children}</main>
                 <GovernanceAppFooter />
               </div>
               <Toaster />

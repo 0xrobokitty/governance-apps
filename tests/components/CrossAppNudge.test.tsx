@@ -42,7 +42,7 @@ describe("CrossAppNudge", () => {
     expect(ctaLink.className).toContain("text-sky-950");
     expect(ctaLink.className).toContain("bg-white/90");
 
-    fireEvent.click(screen.getByLabelText("Dismiss nudge"));
+    fireEvent.click(screen.getByLabelText("Dismiss suggestion"));
     expect(onDismiss).toHaveBeenCalledWith("nudge_test");
   });
 });

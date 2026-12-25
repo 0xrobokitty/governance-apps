@@ -47,7 +47,7 @@ export function ViewToggle<TValue extends string = ViewToggleValue>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex rounded-lg bg-surface-secondary/70 p-1",
+        "inline-flex max-w-full flex-wrap rounded-lg bg-surface-secondary/70 p-1",
         className
       )}
     >
@@ -61,7 +61,7 @@ export function ViewToggle<TValue extends string = ViewToggleValue>({
             aria-pressed={isActive}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex min-h-10 min-w-[6.75rem] items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-bold transition-[background-color,color,box-shadow] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-text-primary focus:ring-offset-2 focus:ring-offset-app",
+              "inline-flex min-h-10 min-w-[min(6.75rem,100%)] max-w-full flex-1 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-bold transition-[background-color,color,box-shadow] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-text-primary focus:ring-offset-2 focus:ring-offset-app",
               isActive
                 ? "bg-surface text-text-primary shadow-sm"
                 : "text-text-secondary hover:text-text-primary"

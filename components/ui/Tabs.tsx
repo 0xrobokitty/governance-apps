@@ -106,7 +106,7 @@ export function Tabs({
               onKeyDown={handleKeyDown}
               disabled={isDisabled}
               className={cn(
-                "relative inline-flex min-h-10 shrink-0 items-center pb-2 pt-2 text-sm font-bold transition-[color] duration-150 ease-out",
+                "relative inline-flex min-h-11 min-w-10 shrink-0 justify-center items-center pb-2 pt-2 text-sm font-bold transition-[color] duration-150 ease-out",
                 isDisabled
                   ? "text-text-secondary/50 cursor-not-allowed pointer-events-none"
                   : isActive
@@ -145,7 +145,7 @@ export function Tabs({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "flex w-fit rounded-lg bg-surface-secondary/60 p-1",
+        "flex w-fit max-w-full flex-wrap rounded-lg bg-surface-secondary/60 p-1",
         className
       )}
     >
@@ -172,7 +172,7 @@ export function Tabs({
             onKeyDown={handleKeyDown}
             disabled={isDisabled}
             className={cn(
-              "min-h-10 px-4 py-1.5 text-sm font-medium rounded-md transition-[background-color,color,box-shadow] duration-150 ease-out",
+              "min-h-11 min-w-10 px-3 py-1.5 text-sm font-medium rounded-md transition-[background-color,color,box-shadow] duration-150 ease-out",
               isDisabled
                 ? "text-text-secondary/50 cursor-not-allowed pointer-events-none"
                 : isActive

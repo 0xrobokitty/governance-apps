@@ -83,7 +83,7 @@ export function WalletButton({
     return (
       <button
         onClick={() => openConnectModal?.()}
-        className="relative hidden h-10 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-text-primary px-3 text-xs font-normal text-surface transition-[opacity] hover:opacity-90 md:flex"
+        className="relative hidden h-10 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-text-primary px-3 text-xs font-normal text-surface transition-[opacity] hover:opacity-90 @min-[48rem]/shell:flex"
       >
         Connect wallet
       </button>
@@ -112,7 +112,10 @@ export function WalletButton({
           "inline-flex min-h-10 items-center gap-2 rounded-lg bg-surface-secondary px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary",
         )}
       >
-        <span>{formatAddress(effectiveAddress)}</span>
+        <span className="hidden @min-[48rem]/shell:inline">{formatAddress(effectiveAddress)}</span>
+        <span className="font-number text-xs @min-[48rem]/shell:hidden" aria-label={formatAddress(effectiveAddress)}>
+          …{effectiveAddress.slice(-4)}
+        </span>
       </button>
     </div>
   );

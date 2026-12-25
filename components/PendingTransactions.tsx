@@ -70,7 +70,7 @@ function PendingTransaction({ record, onComplete }: { record: TrackedSubmission;
     } catch (error) { setMessage(error instanceof Error ? error.message : "Execution could not be verified. Check again."); }
     finally { setBusy(false); }
   };
-  return <li className="border-t border-border pt-3">
+  return <li className="border-t border-border pt-3 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:py-2">
     <p className="font-semibold">{record.label}</p>
     {record.submissionHash && <p className="mt-1 break-all font-mono text-xs">{record.hashKind === "safe-proposal" ? "Safe proposal" : "Wallet submission"}: {record.submissionHash}</p>}
     {!record.submissionHash && <p className="mt-1 text-text-secondary">Submission is uncertain. Find its identifier in the wallet before continuing.</p>}
@@ -90,19 +90,19 @@ function PendingTransaction({ record, onComplete }: { record: TrackedSubmission;
       <summary className="min-h-10 cursor-pointer py-2 underline">Recover wallet identifiers</summary>
       <p className="mb-2 text-text-secondary">Use the original proposal or submission identifier. If the wallet cannot resolve it, add the executed Ethereum transaction hash.</p>
       {!record.submissionHash && <label className="mb-2 block">Wallet submission hash
-        <input className="mt-1 block w-full rounded-box border border-border bg-app p-2 font-mono text-xs" value={submissionHash} onChange={event => { setSubmissionHash(event.target.value); setReconciliation(false); setQueueChecked(false); }} autoComplete="off" spellCheck={false} maxLength={66} />
+        <input className="mt-1 block w-full rounded-box border border-border bg-app p-2 font-mono text-base sm:text-sm" value={submissionHash} onChange={event => { setSubmissionHash(event.target.value); setReconciliation(false); setQueueChecked(false); }} autoComplete="off" spellCheck={false} maxLength={66} />
       </label>}
       <label className="block">Execution transaction hash (optional)
-        <input className="mt-1 block w-full rounded-box border border-border bg-app p-2 font-mono text-xs" value={executionHash} onChange={event => { setExecutionHash(event.target.value); setReconciliation(false); setQueueChecked(false); }} autoComplete="off" spellCheck={false} maxLength={66} />
+        <input className="mt-1 block w-full rounded-box border border-border bg-app p-2 font-mono text-base sm:text-sm" value={executionHash} onChange={event => { setExecutionHash(event.target.value); setReconciliation(false); setQueueChecked(false); }} autoComplete="off" spellCheck={false} maxLength={66} />
       </label>
     </details>
     {!record.submissionHash && !reconciliation && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setReconciliation(true)}>Review uncertain submission</Button>}
     {reconciliation && <div className="mt-3 space-y-2">
       <p>Check the wallet queue and recent activity for this exact call. Clearing this record permits another submission. It does not cancel a wallet proposal.</p>
-      <label className="flex items-start gap-2"><input type="checkbox" checked={queueChecked} onChange={event => setQueueChecked(event.target.checked)} />
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2"><input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={queueChecked} onChange={event => setQueueChecked(event.target.checked)} />
         <span>I checked the wallet queue and verified that no unresolved duplicate proposal remains.</span>
       </label>
-      <Button size="sm" variant="secondary" disabled={busy || !queueChecked} onClick={() => void check(false, true)}>Finish queue reconciliation</Button>
+      <Button size="sm" variant="secondary" disabled={busy || !queueChecked} onClick={() => void check(false, true)}>Clear local record</Button>
     </div>}
     {message && <p role="status" className="mt-2 break-words">{message}</p>}
   </li>;

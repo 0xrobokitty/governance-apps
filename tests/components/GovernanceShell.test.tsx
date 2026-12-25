@@ -54,6 +54,19 @@ describe("governance discovery shell", () => {
     expect(within(screen.getByRole("region", { name: region })).getByTestId("mounted-notice")).toBeInTheDocument();
   });
 
+  it("includes Pulse only when enabled and keeps its public report wallet-free", () => {
+    path.mockReturnValue("/pulse");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_PULSE", "true");
+    const view = render(<><GovernanceAppFooter /><GovernanceAppNotice /></>);
+    expect(screen.getByRole("link", { name: /Pulse/ })).toHaveAttribute("aria-current", "location");
+    expect(screen.queryByTestId("mounted-notice")).not.toBeInTheDocument();
+    path.mockReturnValue("/dao");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_PULSE", "false");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_PULSE_PREVIEW", "false");
+    view.rerender(<GovernanceAppFooter />);
+    expect(screen.queryByRole("link", { name: /Pulse/ })).not.toBeInTheDocument();
+  });
+
   it("does not mount discovery on non-app routes", () => {
     path.mockReturnValue("/");
     render(<><GovernanceAppFooter /><GovernanceAppNotice /></>);

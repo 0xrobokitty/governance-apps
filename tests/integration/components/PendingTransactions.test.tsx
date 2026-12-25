@@ -159,7 +159,7 @@ describe("pending wallet transaction panel", () => {
     fireEvent.change(screen.getByLabelText("Execution transaction hash (optional)"), { target: { value: executionHash } });
     fireEvent.click(screen.getByRole("button", { name: "Check execution" }));
     await waitFor(() => expect(screen.getByRole("checkbox")).toBeInTheDocument());
-    const finish = screen.getByRole("button", { name: "Finish queue reconciliation" });
+    const finish = screen.getByRole("button", { name: "Clear local record" });
     expect(finish).toBeDisabled();
     fireEvent.click(finish);
     expect(mocks.reconcile).not.toHaveBeenCalled();
@@ -168,12 +168,12 @@ describe("pending wallet transaction panel", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     expect(finish).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Execution transaction hash (optional)"), { target: { value: otherExecutionHash } });
-    expect(screen.queryByRole("button", { name: "Finish queue reconciliation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear local record" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check execution" }));
     await waitFor(() => expect(screen.getByRole("checkbox")).not.toBeChecked());
-    expect(screen.getByRole("button", { name: "Finish queue reconciliation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Clear local record" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Finish queue reconciliation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear local record" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("the original submission outcome remains unknown"));
     expect(mocks.reconcile).toHaveBeenCalledExactlyOnceWith(uncertain, proposal, otherExecutionHash, true);
     expect(screen.queryByText(/execution confirmed/)).not.toBeInTheDocument();
@@ -190,11 +190,11 @@ describe("pending wallet transaction panel", () => {
     expect(screen.getByText(record.to)).toBeInTheDocument();
     expect(screen.getByText(record.value)).toBeInTheDocument();
     expect(screen.getByText(record.data)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Finish queue reconciliation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear local record" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review uncertain submission" }));
     expect(screen.getByText(/It does not cancel a wallet proposal/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    const finish = screen.getByRole("button", { name: "Finish queue reconciliation" });
+    const finish = screen.getByRole("button", { name: "Clear local record" });
     expect(finish).toBeDisabled();
     fireEvent.click(finish);
     expect(mocks.reconcile).not.toHaveBeenCalled();

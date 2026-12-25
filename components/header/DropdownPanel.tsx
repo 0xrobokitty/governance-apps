@@ -1,60 +1,115 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, type ReactNode } from "react";
+import { IconChevron } from "@/components/icons/IconChevron";
 import { cn } from "@/lib/cn";
 
-type DropdownPanelProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  anchor?: "left" | "right";
-  className?: string;
-  children: ReactNode;
-};
-
 export function DropdownPanel({
-  isOpen,
-  onClose,
-  anchor = "left",
-  className,
-  children,
-}: DropdownPanelProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  label, open, current, onOpen, onClose, wide, children,
+}: {
+  label: string;
+  open: boolean;
+  current?: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinned = useRef(false);
+
+  function cancelClose() {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const panel = menu.current;
+    if (!open || !button || !panel) return;
+    const position = () => {
+      const { left, width } = button.getBoundingClientRect();
+      const ideal = wide ? left + (width - panel.offsetWidth) / 2 : left;
+      const limit = document.documentElement.clientWidth - panel.offsetWidth - 12;
+      panel.style.left = Math.max(12, Math.min(ideal, limit)) - left + "px";
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
+  }, [open, wide]);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        onClose();
-      }
+    if (!open) return;
+    function outside(event: Event) {
+      if (!root.current?.contains(event.target as Node)) onClose();
     }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (root.current?.contains(document.activeElement)) trigger.current?.focus();
+      onClose();
     }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
+      cancelClose();
+      pinned.current = false;
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [open, onClose]);
 
   return (
     <div
-      ref={ref}
-      className={cn(
-        "absolute top-full mt-2 rounded-2xl border border-border bg-surface p-4 shadow-xl z-[60]",
-        "max-md:fixed max-md:inset-x-0 max-md:top-[var(--header-height)] max-md:mt-0 max-md:rounded-none max-md:border-x-0 max-md:border-t",
-        anchor === "left" ? "left-0" : "right-0",
-        className
-      )}
+      ref={root}
+      className="relative"
+      onPointerEnter={event => {
+        cancelClose();
+        if (event.pointerType === "mouse" && !open) onOpen();
+      }}
+      onPointerLeave={() => {
+        if (pinned.current || root.current?.contains(document.activeElement)) return;
+        cancelClose();
+        timer.current = setTimeout(onClose, 180);
+      }}
     >
-      {children}
+      <button
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => {
+          cancelClose();
+          if (open && pinned.current) onClose();
+          else {
+            pinned.current = true;
+            onOpen();
+          }
+        }}
+        className={cn("inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-medium hover:bg-surface-secondary focus-visible:ring-2",
+          open || current ? "bg-surface-secondary text-text-primary" : "text-text-secondary")}
+      >
+        {label}
+        <IconChevron className={cn("size-3 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          id={panelId}
+          onClick={event => {
+            if ((event.target as Element).closest("a")) onClose();
+          }}
+          className={cn("absolute top-full z-[60] mt-1 max-h-[75dvh] overflow-auto rounded-xl border border-border bg-surface p-2 shadow-xl",
+            wide ? "w-[min(36rem,85vw)]" : "left-0 w-72")}
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }

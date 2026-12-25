@@ -44,6 +44,8 @@ import {
   TOOLS,
   type NavItem,
 } from "@/lib/nav-data";
+import { DirectoryLinks } from "./DirectoryLinks";
+import type { DirectoryGroups } from "@/app/_shared/directory";
 import { MobileNavTile } from "./MobileNavTile";
 import {
   getE2EWalletLabel,
@@ -56,6 +58,7 @@ type MobileNavMenuProps = {
   returnFocusRef: RefObject<HTMLButtonElement | null>;
   e2eWalletPresentation?: E2EWalletPresentation;
   hideWallet?: boolean;
+  groups: DirectoryGroups;
   governanceLink?: {
     href: string;
     label: string;
@@ -88,6 +91,7 @@ export function MobileNavMenu({
   isOpen,
   onClose,
   returnFocusRef,
+  groups,
   governanceLink,
 }: MobileNavMenuProps): ReactElement | null {
   const pathname = usePathname();
@@ -113,7 +117,7 @@ export function MobileNavMenu({
       {
         id: "products",
         title: "Products",
-        items: PRODUCTS,
+        items: groups.length ? PRODUCTS.filter(item => !item.href.startsWith("/")) : PRODUCTS,
       },
       {
         id: "information",
@@ -131,7 +135,7 @@ export function MobileNavMenu({
         items: TOOLS,
       },
     ],
-    [],
+    [groups.length],
   );
 
   useEffect(() => {
@@ -171,6 +175,17 @@ export function MobileNavMenu({
     };
   }, [isOpen, returnFocusRef]);
 
+  useEffect(() => {
+    const opener = returnFocusRef.current;
+    if (!isOpen || !opener || typeof ResizeObserver === "undefined") return;
+    // The trigger follows the available width in rem, including enlarged text.
+    const resize = new ResizeObserver(() => {
+      if (!opener.getClientRects().length) handleClose();
+    });
+    resize.observe(opener);
+    return () => resize.disconnect();
+  }, [handleClose, isOpen, returnFocusRef]);
+
   const handleDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -201,7 +216,7 @@ export function MobileNavMenu({
     <div
       ref={dialogRef}
       data-testid="mobile-navigation-dialog"
-      className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-app text-text-primary motion-safe:animate-[menu-in_300ms] motion-reduce:transition-none md:hidden"
+      className="fixed inset-0 z-[100] flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden bg-app text-text-primary motion-safe:animate-[menu-in_300ms] motion-reduce:transition-none"
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"
@@ -209,7 +224,7 @@ export function MobileNavMenu({
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
         <TypeMarkYearn
-          className="h-8 w-auto text-yearn-blue dark:text-text-primary"
+          className="h-8 w-auto max-w-[50vw] text-yearn-blue dark:text-text-primary"
           color="currentColor"
         />
         <button
@@ -223,10 +238,10 @@ export function MobileNavMenu({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
-        <div className="space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div className="space-y-3">
           <div className="space-y-1">
-            {hasCurrentAppLabel ? (
+            {!groups.length && hasCurrentAppLabel ? (
               <Link
                 href={currentAppNav.path}
                 onClick={handleClose}
@@ -251,6 +266,11 @@ export function MobileNavMenu({
               e2ePresentation={e2eWalletPresentation}
               onSelect={handleClose}
             />}
+            {groups.length > 0 && (
+              <nav aria-label="Governance apps" className="grid gap-x-4 border-y border-border py-2 sm:grid-cols-2">
+                <DirectoryLinks groups={groups} currentLabel={currentAppLabel} onSelect={handleClose} />
+              </nav>
+            )}
             <button
               type="button"
               onClick={toggleTheme}
@@ -315,7 +335,7 @@ export function MobileNavMenu({
                 </div>
               );
             })}
-            {governanceLink ? (
+            {!groups.length && governanceLink ? (
               <div onClick={handleClose}>
                 <Link
                   href={governanceLink.href}
@@ -338,7 +358,7 @@ export function MobileNavMenu({
         </div>
       </div>
 
-      <footer className="shrink-0 border-t border-border px-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-6">
+      <footer className="shrink-0 border-t border-border px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
         <div className="flex items-center justify-center gap-3">
           <SocialLink href="https://x.com/yearnfi" label="Yearn on X">
             <IconTwitter className="size-5" />

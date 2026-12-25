@@ -38,9 +38,9 @@ export function CrossAppNudge({
           >
             <button
               type="button"
-              aria-label="Dismiss nudge"
+              aria-label="Dismiss suggestion"
               onClick={() => onDismiss(nudge.id)}
-              className="absolute top-2 right-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-sky-700 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+              className="absolute top-2 right-2 inline-flex h-10 w-10 items-center justify-center rounded-md text-sky-700 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
             >
               <IconClose className="h-4 w-4" />
             </button>

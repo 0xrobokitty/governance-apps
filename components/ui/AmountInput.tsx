@@ -66,15 +66,18 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
               disabled && "cursor-not-allowed"
             )}
             {...props}
+            aria-label={props["aria-label"] ?? (tokenSymbol && !id ? `Amount in ${tokenSymbol}` : undefined)}
+            aria-invalid={error ? true : props["aria-invalid"]}
+            aria-describedby={[props["aria-describedby"], error && `${inputId}-error`].filter(Boolean).join(" ") || undefined}
           />
 
-          <div className="flex max-w-[45%] shrink-0 items-center gap-2 pr-4">
+          <div className="flex max-w-[50%] shrink-0 flex-wrap items-center justify-end gap-x-2 py-1 pr-3">
             {onMaxClick && (
               <button
                 type="button"
                 onClick={onMaxClick}
                 disabled={disabled}
-                className="rounded-md bg-surface border border-border px-2 py-1 text-xs font-bold uppercase text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,translate,transform,opacity] duration-150 ease-out hover:border-border-hover hover:bg-surface-secondary active:translate-y-px disabled:opacity-50 disabled:pointer-events-none"
+                className="min-h-10 min-w-10 rounded-md bg-surface border border-border px-2 py-1 text-xs font-bold uppercase text-text-primary shadow-sm transition-[background-color,border-color,box-shadow,translate,transform,opacity] duration-150 ease-out hover:border-border-hover hover:bg-surface-secondary active:translate-y-px disabled:opacity-50 disabled:pointer-events-none"
               >
                 Max
               </button>
@@ -91,10 +94,10 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
           </div>
         </div>
 
-        <div className="mt-2 flex justify-between text-xs min-h-[1.25em]">
-          <div className="flex-1">
+        <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 text-sm">
+          <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
             {error ? (
-              <span className="text-red-500 font-medium motion-safe:animate-[hint-in_150ms]">
+              <span id={`${inputId}-error`} role="alert" className="text-red-500 font-medium motion-safe:animate-[hint-in_150ms]">
                 {error}
               </span>
             ) : (
@@ -108,7 +111,7 @@ export const AmountInput = React.forwardRef<HTMLInputElement, AmountInputProps>(
               onClick={onMaxClick}
               disabled={disabled || !onMaxClick}
               className={cn(
-                "text-text-tertiary text-right transition-colors font-number shrink-0 ml-4",
+                "min-h-10 min-w-10 max-w-full text-text-secondary text-right transition-colors font-number [overflow-wrap:anywhere]",
                 onMaxClick && !disabled
                   ? "hover:text-text-primary hover:underline cursor-pointer"
                   : "cursor-default"

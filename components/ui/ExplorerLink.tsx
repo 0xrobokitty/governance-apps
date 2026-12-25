@@ -118,7 +118,7 @@ export function ExplorerLink({
     return (
       <span
         className={cn(
-          "group/contract inline-flex items-center gap-1.5",
+          "group/contract inline-flex max-w-full flex-wrap items-center gap-1.5",
           className,
         )}
       >
@@ -127,10 +127,10 @@ export function ExplorerLink({
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`View ${resource} ${value} on Etherscan`}
-          className="inline-flex rounded transition-[color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+          className="inline-flex min-h-10 min-w-0 max-w-full items-center rounded transition-[color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
           title="View on Etherscan"
         >
-          <code className="rounded border border-border bg-surface-secondary px-1.5 py-0.5 font-number text-[11px] font-medium tracking-wide text-text-secondary transition-[border-color,color] duration-150 ease-out group-hover/contract:border-text-tertiary group-hover/contract:text-text-primary group-focus-within/contract:border-text-tertiary group-focus-within/contract:text-text-primary">
+          <code className="truncate rounded border border-border bg-surface-secondary px-1.5 py-0.5 font-number text-xs font-medium tracking-wide text-text-secondary transition-[border-color,color] duration-150 ease-out group-hover/contract:border-text-tertiary group-hover/contract:text-text-primary group-focus-within/contract:border-text-tertiary group-focus-within/contract:text-text-primary">
             {visibleLabel}
           </code>
         </a>
@@ -140,7 +140,7 @@ export function ExplorerLink({
           onClick={() => {
             void copyValue();
           }}
-          className="inline-flex items-center justify-center rounded p-0.5 text-text-tertiary opacity-0 transition-[color,opacity] duration-150 ease-out group-hover/contract:opacity-100 group-focus-within/contract:opacity-100 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded p-0.5 text-text-secondary transition-[color,opacity] duration-150 ease-out group-hover/contract:opacity-100 group-focus-within/contract:opacity-100 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
           aria-describedby={statusId}
           aria-label={copyLabel ?? "Copy contract address"}
           title={copied ? "Address copied" : "Copy address"}
@@ -158,7 +158,7 @@ export function ExplorerLink({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center justify-center rounded p-0.5 text-text-tertiary opacity-0 transition-[color,opacity] duration-150 ease-out group-hover/contract:opacity-100 group-focus-within/contract:opacity-100 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded p-0.5 text-text-secondary transition-[color,opacity] duration-150 ease-out group-hover/contract:opacity-100 group-focus-within/contract:opacity-100 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
           aria-label={`Open ${resource} ${value} in Etherscan`}
           title="Open in Etherscan"
         >

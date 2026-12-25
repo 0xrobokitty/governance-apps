@@ -19,7 +19,7 @@ describe("ContractLink", () => {
     });
   });
 
-  it("preserves the compact legacy contract treatment and footprint", () => {
+  it("keeps a compact address and visible touch controls", () => {
     const address = "0x1234567890123456789012345678901234567890";
     const { container } = render(<ContractLink address={address} />);
 
@@ -32,7 +32,7 @@ describe("ContractLink", () => {
     );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(link).not.toHaveClass("min-h-10", "min-w-10");
+    expect(link).toHaveClass("min-h-10");
 
     const visibleAddress = screen.getByText("0x1234...7890");
     expect(visibleAddress).toHaveClass(
@@ -41,7 +41,7 @@ describe("ContractLink", () => {
       "bg-surface-secondary",
       "px-1.5",
       "py-0.5",
-      "text-[11px]",
+      "text-xs",
     );
     expect(visibleAddress.closest("span")).toHaveClass(
       "group/contract",
@@ -52,7 +52,7 @@ describe("ContractLink", () => {
       screen.getByRole("link", {
         name: `Open Ethereum address ${address} in Etherscan`,
       }),
-    ).toHaveClass("p-0.5");
+    ).toHaveClass("size-10");
   });
 
   it("copies the full address and announces only confirmed success", async () => {
@@ -75,7 +75,7 @@ describe("ContractLink", () => {
     expect(screen.getByRole("status")).toHaveTextContent("address copied");
     expect(
       screen.getByRole("button", { name: "Copy contract address" }),
-    ).toHaveClass("p-0.5");
+    ).toHaveClass("size-10");
   });
 
   it("does not announce copy success when both clipboard paths fail", async () => {

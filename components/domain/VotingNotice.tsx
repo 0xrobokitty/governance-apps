@@ -15,11 +15,11 @@ type VotingNoticeProps = {
 export function VotingNotice({ title, description, deadline, deadlineTitle, href, reviewLabel, dismissLabel, onDismiss }: VotingNoticeProps) {
   return (
     <aside aria-label={title} className="border-b border-border bg-surface" data-testid="governance-voting-notice">
-      <div className="container mx-auto flex items-start gap-3 px-4 py-3 md:items-center md:px-6">
+      <div className="container mx-auto flex items-start gap-3 px-4 py-1 md:items-center md:px-6">
         <span aria-hidden className="mt-4 size-2 shrink-0 rounded-full bg-yearn-blue md:mt-0" />
-        <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 sm:flex-row sm:flex-wrap sm:items-center">
-          <p className="text-pretty text-sm leading-6">
-            <strong className="font-semibold">{title}.</strong>{" "}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0">
+          <p className="text-pretty text-sm leading-6 max-sm:pt-2">
+            <strong className="font-semibold max-sm:sr-only">{title}.</strong>{" "}
             <span className="text-text-secondary">{description}</span>
           </p>
           <span title={deadlineTitle} className="font-number text-xs leading-6 text-text-secondary tabular-nums">{deadline}</span>

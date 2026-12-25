@@ -9,6 +9,17 @@ const LONG_SYMBOL =
   "SUPERCALIFRAGILISTICEXPIALIDOCIOUSYEARNREVENUEVAULTTOKEN";
 
 describe("AmountInput", () => {
+  it("associates the amount error without losing an existing hint", () => {
+    renderWithProviders(<>
+      <span id="asset">In YFI</span>
+      <AmountInput id="deposit" value="10" onChange={vi.fn()} aria-label="Deposit amount"
+        aria-describedby="asset" error="Above your balance" />
+    </>);
+    const field = screen.getByRole("textbox");
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription("In YFI Above your balance");
+  });
+
   it("keeps a long token label, decimal entry, and both Max actions usable", async () => {
     const user = userEvent.setup();
     const onMaxClick = vi.fn();

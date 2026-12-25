@@ -1,6 +1,7 @@
 import { resolveHostPrefix } from "@/lib/runtime/host-routing";
 
 const APP_NAV = {
+  pulse: { label: "Pulse", path: "/pulse" },
   treasury: { label: "Treasury", path: "/treasury" },
   dao: { label: "DAO Governance", path: "/dao" },
   styfi: { label: "stYFI", path: "/styfi" },
@@ -14,6 +15,7 @@ export type HeaderAppKey = keyof typeof APP_NAV;
 
 function isAppKey(value: string | null): value is HeaderAppKey {
   return (
+    value === "pulse" ||
     value === "treasury" ||
     value === "dao" ||
     value === "styfi" ||
@@ -25,6 +27,7 @@ function isAppKey(value: string | null): value is HeaderAppKey {
 }
 
 function appKeyFromPrefix(prefix: string | null): HeaderAppKey | null {
+  if (prefix === APP_NAV.pulse.path) return "pulse";
   if (prefix === APP_NAV.treasury.path) return "treasury";
   if (prefix === APP_NAV.dao.path) return "dao";
   if (prefix === APP_NAV.styfi.path) return "styfi";
@@ -40,6 +43,7 @@ function matchesAppPath(pathname: string, path: string): boolean {
 }
 
 function appKeyFromPathname(pathname: string): HeaderAppKey | null {
+  if (matchesAppPath(pathname, APP_NAV.pulse.path)) return "pulse";
   if (matchesAppPath(pathname, APP_NAV.treasury.path)) return "treasury";
   if (matchesAppPath(pathname, APP_NAV.dao.path)) return "dao";
   if (matchesAppPath(pathname, APP_NAV.styfi.path)) return "styfi";

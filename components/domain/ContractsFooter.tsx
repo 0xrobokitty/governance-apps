@@ -19,7 +19,7 @@ export function ContractsFooter({ contracts }: { contracts: ContractItem[] }) {
           {contracts.map((contract) => (
             <li
               key={`${contract.label}-${contract.address}`}
-              className="flex items-center justify-between gap-4"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 [overflow-wrap:anywhere]"
             >
               <span>{contract.label}</span>
               <ContractLink address={contract.address} />

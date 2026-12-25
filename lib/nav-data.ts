@@ -189,7 +189,7 @@ export const COMMUNITY: NavItem[] = [
     }),
   },
   {
-    name: "Governance",
+    name: "Governance forum",
     href: "https://gov.yearn.fi/",
     description: "Yearn Discussion Forum",
     icon: createElement("img", {

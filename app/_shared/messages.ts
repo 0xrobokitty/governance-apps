@@ -15,8 +15,8 @@ export const appCopy = {
 export const crossAppNudgeCopy = {
   shared: {
     cta: {
-      toVeyfi: "Visit veYFI website",
-      toStyfi: "Visit stYFI website",
+      toVeyfi: "Manage locks and tokens",
+      toStyfi: "Compare staking options",
     },
   },
   styfiPage: {
@@ -26,16 +26,16 @@ export const crossAppNudgeCopy = {
         `${legacyAmount} veYFI is eligible for migration. Migrate and earn boosted rewards.`,
     },
     unstakedLlyfi: {
-      title: "Unstaked liquid locker tokens detected",
+      title: "Locker tokens in your wallet",
       body: (tokenList: string) => `In wallet: ${tokenList}. Stake to earn rewards.`,
       fallback: "Stake your liquid locker positions to earn rewards.",
     },
   },
   veyfiPage: {
     unstakedYfi: {
-      title: "Unstaked YFI detected",
+      title: "YFI available to stake",
       body: (yfiAmount: string) =>
-        `${yfiAmount} YFI is available to stake into stYFI or stYFIx.`,
+        `${yfiAmount} YFI in your wallet. Stake with stYFIx to delegate voting to YBC, or choose stYFI to vote yourself.`,
     },
   },
 } as const;

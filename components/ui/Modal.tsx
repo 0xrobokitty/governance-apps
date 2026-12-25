@@ -125,6 +125,7 @@ export function Modal({
         tabIndex={-1}
         className={cn(
           "relative w-full max-w-lg rounded-box border border-border bg-surface p-6 shadow-xl motion-safe:animate-[zoom-in_200ms]",
+          fitVisualViewport && "max-h-[calc(var(--modal-viewport-height,100dvh)-2rem)] overflow-y-auto",
           className
         )}
       >

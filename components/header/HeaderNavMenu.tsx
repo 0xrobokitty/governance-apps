@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type ReactElement } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import Link from "next/link";
-import { IconChevron } from "@/components/icons/IconChevron";
+import { DirectoryLinks } from "./DirectoryLinks";
+import type { DirectoryGroups } from "@/app/_shared/directory";
 import { IconLinkOut } from "@/components/icons/IconLinkOut";
 import { DropdownPanel } from "./DropdownPanel";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,7 @@ import {
   type NavItem,
 } from "@/lib/nav-data";
 
-type TMenuKey = "products" | "resources";
+
 
 function NavTile({
   item,
@@ -74,194 +75,65 @@ function NavTile({
   );
 }
 
-type HeaderNavMenuProps = {
-  governanceLink?: {
-    href: string;
-    label: string;
-  };
-};
+const resources = (hasDirectory: boolean) => [
+  ["Products", PRODUCTS.filter(item => !hasDirectory || isExternalHref(item.href))],
+  ["Tools", TOOLS],
+  ["Information", INFO_ITEMS],
+  ["Community", COMMUNITY],
+] as const;
 
-export function HeaderNavMenu({
-  governanceLink,
-}: HeaderNavMenuProps): ReactElement {
-  const [activeMenu, setActiveMenu] = useState<TMenuKey | null>(null);
-  const [pinnedMenu, setPinnedMenu] = useState<TMenuKey | null>(null);
+const linkStyle = "inline-flex min-h-11 items-center rounded-lg px-2 font-medium text-text-secondary hover:bg-surface-secondary hover:text-text-primary focus-visible:ring-2";
+
+export function HeaderNavMenu({ groups, governanceLink }: {
+  groups: DirectoryGroups;
+  governanceLink?: { href: string; label: string };
+}) {
+  const [active, setActive] = useState<string | null>(null);
+  const close = useCallback(() => setActive(null), []);
   const hostname = useHostname();
-  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function navTriggerClass(isActive: boolean): string {
-    return cn(
-      "cursor-pointer inline-flex items-center gap-1 transition-colors relative",
-      isActive
-        ? "text-text-primary"
-        : "text-text-secondary hover:text-text-primary",
-    );
-  }
-
-  const openMenu = (menuKey: TMenuKey): void => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
-    }
-    setActiveMenu(menuKey);
-  };
-
-  const scheduleClose = (): void => {
-    if (pinnedMenu) return;
-    closeTimeoutRef.current = setTimeout(() => {
-      setActiveMenu(null);
-    }, 150);
-  };
-
-  const toggleMenu = (menuKey: TMenuKey): void => {
-    if (pinnedMenu === menuKey) {
-      setPinnedMenu(null);
-      setActiveMenu(null);
-      return;
-    }
-    setPinnedMenu(menuKey);
-    setActiveMenu(menuKey);
-  };
-
-  const closeMenu = (): void => {
-    setActiveMenu(null);
-    setPinnedMenu(null);
-  };
-
-  const handleHoverMenu = (menuKey: TMenuKey): void => {
-    if (pinnedMenu && pinnedMenu !== menuKey) {
-      setPinnedMenu(null);
-    }
-    openMenu(menuKey);
-  };
+  const panel = (label: string) => ({
+    label, open: active === label, onOpen: () => setActive(label), onClose: close,
+  });
 
   return (
-    <div className="flex items-center gap-4">
-      <div
-        className="relative"
-        onMouseEnter={() => handleHoverMenu("products")}
-        onMouseLeave={scheduleClose}
-      >
-        <button
-          type="button"
-          onClick={() => toggleMenu("products")}
-          className={cn("group", navTriggerClass(activeMenu === "products"))}
-          aria-expanded={activeMenu === "products"}
-        >
-          <span>Ecosystem</span>
-          <IconChevron
-            className={cn(
-              "size-3 transition-transform group-hover:rotate-180",
-              activeMenu === "products" ? "rotate-180" : "",
-            )}
-          />
-        </button>
-        <DropdownPanel
-          isOpen={activeMenu === "products"}
-          onClose={closeMenu}
-          anchor="left"
-          className="w-[520px] max-w-[calc(100vw-2rem)]"
-        >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="flex flex-[2] flex-col gap-3">
-              <p className="text-xs pl-2 font-semibold uppercase tracking-[0.2em] text-text-tertiary">
-                Products
-              </p>
-              <div className="flex flex-col gap-0">
-                {PRODUCTS.map((item) => (
-                  <div key={item.href} onClick={closeMenu}>
-                    <NavTile item={item} hostname={hostname} />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 flex-1">
-              <p className="text-xs pl-2 font-semibold uppercase tracking-[0.2em] text-text-tertiary">
-                Tools
-              </p>
-              <div className="flex flex-col gap-0">
-                {TOOLS.map((item) => (
-                  <div key={item.href} onClick={closeMenu}>
-                    <NavTile item={item} hostname={hostname} />
-                  </div>
-                ))}
-              </div>
-            </div>
+    <nav aria-label="Governance apps" className="flex items-center text-sm">
+      {groups.length > 0 && (
+        <>
+          <div className="hidden items-center @min-[80rem]/shell:flex">
+            {groups.map(group => group.links.length === 1 ? (
+              <Link key={group.title} className={cn(linkStyle, group.links[0].current && "bg-surface-secondary text-text-primary")}
+                href={group.links[0].href} prefetch={false}
+                aria-current={group.links[0].current ? "location" : undefined}>
+                {group.links[0].label}
+              </Link>
+            ) : (
+              <DropdownPanel key={group.title} {...panel(group.title)} current={group.links.some(link => link.current)}>
+                <DirectoryLinks groups={[group]} detail />
+              </DropdownPanel>
+            ))}
           </div>
-        </DropdownPanel>
-      </div>
-
-      <div
-        className="relative"
-        onMouseEnter={() => handleHoverMenu("resources")}
-        onMouseLeave={scheduleClose}
-      >
-        <button
-          type="button"
-          onClick={() => toggleMenu("resources")}
-          className={cn("group", navTriggerClass(activeMenu === "resources"))}
-          aria-expanded={activeMenu === "resources"}
-        >
-          <span>Resources</span>
-          <IconChevron
-            className={cn(
-              "size-3 transition-transform group-hover:rotate-180",
-              activeMenu === "resources" ? "rotate-180" : "",
-            )}
-          />
-        </button>
-        <DropdownPanel
-          isOpen={activeMenu === "resources"}
-          onClose={closeMenu}
-          anchor="left"
-          className="w-[520px] max-w-[calc(100vw-2rem)]"
-        >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="flex flex-col gap-3">
-              <p className="text-xs pl-2 font-semibold uppercase tracking-[0.2em] text-text-tertiary">
-                Information
-              </p>
-              <div className="flex flex-col gap-0">
-                {INFO_ITEMS.map((item) => (
-                  <div key={item.href} onClick={closeMenu}>
-                    <NavTile item={item} hostname={hostname} />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <p className="text-xs pl-2 font-semibold uppercase tracking-[0.2em] text-text-tertiary">
-                Community
-              </p>
-              <div className="flex flex-col gap-1">
-                {COMMUNITY.map((item) => (
-                  <div key={item.href} onClick={closeMenu}>
-                    <NavTile item={item} hostname={hostname} />
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="@min-[80rem]/shell:hidden">
+            <DropdownPanel {...panel("Apps")}>
+              <DirectoryLinks groups={groups} />
+            </DropdownPanel>
           </div>
-        </DropdownPanel>
-      </div>
-
-      {governanceLink ? (
-        <Link
-          href={governanceLink.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn("group min-h-10", navTriggerClass(false))}
-          aria-label={`${governanceLink.label} (opens in a new tab)`}
-        >
-          <span>{governanceLink.label}</span>
-          <IconLinkOut
-            className="size-3 text-text-tertiary transition-colors group-hover:text-text-primary"
-            aria-hidden
-          />
+        </>
+      )}
+      {governanceLink && (
+        <Link className={cn(linkStyle, groups.length > 0 && "@min-[80rem]/shell:hidden")} href={governanceLink.href}>
+          {governanceLink.label}
         </Link>
-      ) : null}
-    </div>
+      )}
+      <DropdownPanel {...panel("Resources")} wide>
+        <div className="grid grid-cols-2 gap-3 p-1">
+          {resources(groups.length > 0).map(([label, items]) => (
+            <div key={label}>
+              <p className="px-2 py-1 text-sm font-medium text-text-secondary">{label}</p>
+              {items.map(item => <NavTile key={item.href} item={item} hostname={hostname} />)}
+            </div>
+          ))}
+        </div>
+      </DropdownPanel>
+    </nav>
   );
 }

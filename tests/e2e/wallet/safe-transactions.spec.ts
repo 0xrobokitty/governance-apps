@@ -116,7 +116,7 @@ test("requires explicit queue review when the original proposal hash was lost", 
   await app.getByLabel("Execution transaction hash (optional)").fill(execution);
   await app.getByRole("button", { name: "Check execution", exact: true }).click();
   await expect(app.getByRole("status").filter({ hasText: "cannot identify" })).toBeVisible();
-  const finish = app.getByRole("button", { name: "Finish queue reconciliation", exact: true });
+  const finish = app.getByRole("button", { name: "Clear local record", exact: true });
   await expect(finish).toBeDisabled();
   await app.getByRole("checkbox", { name: /checked the wallet queue/ }).check();
   await finish.click();
@@ -130,7 +130,7 @@ test("keeps uncertain-call review usable on mobile and permits neutral review wi
   await app.getByText("Review original call", { exact: true }).click();
   await expect(app.getByText(data, { exact: true })).toBeVisible();
   await app.getByRole("button", { name: "Review uncertain submission", exact: true }).click();
-  const finish = app.getByRole("button", { name: "Finish queue reconciliation", exact: true });
+  const finish = app.getByRole("button", { name: "Clear local record", exact: true });
   await expect(finish).toBeDisabled();
   expect(await app.locator("body").evaluate(body => body.ownerDocument.documentElement.scrollWidth <= body.ownerDocument.defaultView!.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("safe-recovery-mobile.png"), fullPage: true });

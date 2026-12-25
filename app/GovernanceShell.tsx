@@ -8,6 +8,7 @@ import { resolveHeaderAppKey } from "@/lib/header-nav";
 import { useHostname } from "@/lib/hooks/useHostname";
 import { isGovernanceAppEnabled } from "@/lib/app-discovery";
 import { isDaoEnabled, isGovernanceDiscoveryEnabled } from "@/lib/runtime/features";
+import { governanceDirectory } from "./_shared/directory";
 import { governanceShellCopy } from "./messages";
 
 const GovernanceVotingNotice = dynamic(() => import("./GovernanceVotingNotice"), { ssr: false });
@@ -24,20 +25,13 @@ export function GovernanceAppFooter() {
   const { app, hostname, visible } = useGovernanceShellRoute();
   if (!visible) return null;
   const copy = governanceShellCopy.directory;
-  const groups = copy.groups.map(group => ({
-    title: group.title,
-    links: group.links.filter(link => isGovernanceAppEnabled(link.app)).map(link => ({
-      ...link,
-      href: resolveGovernanceAppPathHref(link.app, link.path, hostname),
-      current: link.app === app,
-    })),
-  })).filter(group => group.links.length > 0);
+  const groups = governanceDirectory(hostname, app);
   return <AppDirectoryFooter {...copy} groups={groups} />;
 }
 
 export function GovernanceAppNotice({ placement = "shell" }: { placement?: "shell" | "after-stats" }) {
   const { app, hostname, visible } = useGovernanceShellRoute();
-  if (!visible || app === "dao" || !isDaoEnabled()) return null;
+  if (!visible || app === "pulse" || app === "dao" || !isDaoEnabled()) return null;
   const afterStats = app === "styfi" || app === "veyfi";
   if (afterStats !== (placement === "after-stats")) return null;
   return <GovernanceVotingNotice href={resolveGovernanceAppPathHref("dao", "/", hostname)} />;
