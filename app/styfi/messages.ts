@@ -1,7 +1,26 @@
 export const styfiCopy = {
   accountSummary: {
+    title: "Stake YFI",
+    positions: "Your positions",
+    compare: "Who should vote?",
+    terms: "To change how an existing stake votes, unstake and stake again.",
+    manage: "Manage",
+    withdraw: "View withdrawal",
+    total: "Total position",
+    equivalent: "YFI equivalent",
+    active: "Active",
+    unstaking: "Unstaking",
+    ready: "Ready to withdraw",
+    included: "Included in unstaking",
+    unlock: "Unlock date",
+    status: "Status",
+    locked: "Locked",
+    unlocked: "Unlocked",
+    boost: "Boost",
+    unavailable: "We couldn’t load your staking balance. Refresh to try again.",
+    otherUnavailable: "We couldn’t load your locks and liquid lockers.",
     ybc: {
-      section: "Other Governance Positions",
+      section: "Other positions",
       title: "Yearn Builders Collective",
       symbol: "YBC",
       open: "View YBC membership",
@@ -18,6 +37,8 @@ export const styfiCopy = {
       "This address is restricted from making token transfers or making governance proposals. Voting or unstaking is still allowed.",
   },
   page: {
+    switchNetwork: "Switch network",
+    retry: "Retry balances",
     stats: {
       totalSupply: { label: "Total Supply" },
       staked: { label: "Staked" },
@@ -34,7 +55,7 @@ export const styfiCopy = {
   },
   modeSelector: {
     kicker: "Your position",
-    compareLabel: "Compare modes",
+    compareLabel: "Compare voting and rewards",
     compareAria: {
       expand: "Expand mode drawer",
       collapse: "Collapse mode drawer",
@@ -56,10 +77,10 @@ export const styfiCopy = {
     cards: {
       styfi: {
         title: "stYFI",
-        badge: "Vote-dependent APR",
+        badge: "Direct vote",
         kicker: "For active governance participants",
         description:
-          "Keep your vote. Your participation determines your Vote Boost.",
+          "Vote yourself. Your rewards depend on your participation.",
       },
       x: {
         title: "stYFIx",
@@ -67,7 +88,7 @@ export const styfiCopy = {
         recommended: "Recommended",
         kicker: "For delegated governance",
         description:
-          "Delegate your vote to YBC to earn maximum APR.",
+          "YBC votes for you. This estimate assumes full participation by YBC.",
       },
     },
   },
@@ -125,8 +146,8 @@ export const styfiCopy = {
   stakeManage: {
     kicker: (modeLabel: string) => `Manage ${modeLabel.toUpperCase()}`,
     description: {
-      styfi: "Manage stYFI and vote to boost your rewards.",
-      x: "Manage stYFIx with voting delegated to YBC.",
+      styfi: "You vote directly. Participation affects your rewards.",
+      x: "YBC votes for you. Estimated at full participation.",
     },
     tabs: {
       stake: "Stake",
@@ -135,10 +156,12 @@ export const styfiCopy = {
   },
   stakeTab: {
     amountLabel: "Amount to stake",
+    approvalHint: "Approval allows this amount. You’ll confirm the stake separately.",
+    selected: (asset: string) => `Stake with ${asset}`,
     balanceLabel: (balance: string) => `Balance: ${balance} YFI`,
     insufficientBalance: "Insufficient balance",
     approve: "Approve YFI",
-    stake: "Stake YFI",
+    stake: (mode: string) => "Stake YFI for " + mode,
   },
   stakingApr: {
     label: "Estimated APR",
@@ -170,7 +193,7 @@ export const styfiCopy = {
     startCta: "Start new cooldown",
   },
   rewards: {
-    title: "Yield & Rewards",
+    title: "Rewards",
     apr: {
       portfolioLabel: "Current APR",
       portfolioTooltip:
@@ -206,18 +229,20 @@ export const styfiCopy = {
         `Current rewards: epoch ${currentEpoch}. Vote Boost uses participation through epoch ${rewardEpoch}.`,
     },
     token: {
-      label: "Reward Token",
+      label: "Reward token",
       desc: "Auto-compounding vault",
       tooltip: (symbol: string) =>
         `Rewards are paid in ${symbol}, which earns its own yield automatically.`,
     },
     claim: {
-      label: "Available to claim",
-      button: "Claim Rewards",
+      label: "Claimable rewards",
+      button: "Claim rewards",
       empty: "No rewards yet",
     },
     epochZeroNotice:
       "Rewards will begin flowing from Epoch 1 and onward.",
-    disconnected: "Connect wallet to view rewards.",
+    disconnected: "Connect your wallet to see claimable rewards.",
+    missingValue: "USD value unavailable",
+    vaultYield: (rate: string) => `Vault APY ${rate}`,
   },
 } as const;

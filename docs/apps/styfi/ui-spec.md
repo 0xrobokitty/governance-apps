@@ -2,7 +2,7 @@
 
 **Status:** Final
 **Applies to:** `styfi.yearn.fi` (and `/styfi` route)
-**Last updated:** 2026-10-23
+**Last updated:** 2026-12-25
 
 ---
 
@@ -13,7 +13,7 @@ It specifically addresses:
 
 - **State-driven dashboard:** One flat surface that unifies education and utility.
 - **Account Summary split:** New users see mode education; returning users see positions.
-- **Always-visible cockpit:** Stake/Unstake is always available; no layout thrashing.
+- **Account-specific actions** appear on the connected network.
 - **Clear cooldown semantics:** Explicit Unstaking, Withdrawable, and safety copy.
 
 ---
@@ -33,7 +33,7 @@ It specifically addresses:
 ### 2.2 Data Flow
 - `StyfiPageClient` derives `selectedAsset` and `isNewUser`.
 - `StyfiPageClient` also reads `VeyfiAccountState` and derives normalized `externalPositions` (veYFI + staked LLYFI totals in YFI units).
-- `AccountSummary` receives balances + external positions and applies the Active/Hybrid/Newbie matrix.
+- `AccountSummary` receives local balances. `OtherPositions` receives external positions and membership.
 - `StyfiCockpit` receives `selectedAsset` and `onSelectAsset`.
 - `useStyfiApr` supplies the reward rates and portfolio contributions. Page components only format these values.
 
@@ -41,59 +41,21 @@ It specifically addresses:
 
 ## 3. Page Structure
 
-1. **Global Header** (standard Yearn header) with a stYFI-only **Voting & Proposals** link to the DAO app on desktop and mobile.
-2. **Protocol Stats Bar** (Total Supply, Staked, stYFIx APR). The APR includes the delegated pool's recorded Vote Boost rewards. **Staked** uses `styfi.staked` and excludes cooldown balances.
-3. **Shared DAO Voting Notice** below the header when a decision vote is open.
-4. **AccountSummary** (Hero for new users, positions list for returning users)
-5. **Cockpit** (StakeManageCard + Rewards)
-6. **Contracts Footer** (`<details>` disclosure with Etherscan links for YFI, stYFI, stYFIx, Reward Claimer, and reward token)
+1. Shared navigation, protocol stats and DAO voting notice
+2. Stake YFI and either a direct/delegated choice or the wallet's positions
+3. Connected management and rewards
+4. Other positions and the cross-app notice
+5. Contracts disclosure
 
-Personal voting power appears on the DAO front page, beside the proposal board.
+## 4. Account summary
 
----
+- Before connecting, compare both routes and connect from one prompt. Keep an explicit voting choice across connection. Switching wallets resets the choice and drafts. On the wrong network, explain how to switch.
+- Loading the main account is independent of the locker request. A failed read is distinct from a zero balance.
+- First stake and locker-only wallets use one comparison. Select stYFIx by default. Show the cost of switching before requesting a stake.
+- Holders see local positions first. Total YFI is active plus the amount leaving, which includes the ready amount. Selecting a released position opens Unstake with the withdrawal controls first. Changing assets clears the amount.
+- Other positions follow management. Asset rows show native units alongside the YFI equivalent. A locker’s remaining stream includes any released portion. Count it once, even after the whole stream unlocks. Open the corresponding veYFI row using the host-aware locker link. A migrated lock shows date, status and boost.
 
-## 4. AccountSummary
-
-### 4.1 Loading State
-- If connected and account data is loading, show a compact skeleton row.
-- Hero/portfolio matrix is only shown once balances are loaded.
-
-### 4.2 State Matrix
-
-#### A. Active (`stYFI/stYFIx > 0`)
-1. Section: **Staked YFI**
-2. Interactive local rows (`<PositionRow />`) for `stYFI` / `stYFIx`.
-3. Optional section: **Other Governance Positions** when external positions or YBC membership exist.
-4. Read-only external rows (`<ExternalPositionRow />`) link to `/veyfi` in a new tab.
-
-#### B. Hybrid (`stYFI/stYFIx = 0` and external > 0)
-1. Section: **Your Governance Positions**.
-2. Read-only external rows (`<ExternalPositionRow />`).
-3. Section: **Choose How to Stake**.
-4. Inline `<ModeComparison />` cards remain available for onboarding into stYFI/x.
-
-#### C. Newbie (`stYFI/stYFIx = 0` and external = 0)
-1. Section: **Compare stYFI and stYFIx**.
-2. Inline `<ModeComparison />` grid only.
-
-### 4.3 Local Position Row (`<PositionRow />`)
-
-- **Icon:** Asset logo.
-- **Name:** `stYFI` or `stYFIx`.
-- **Balance:** `{amount} Active`.
-- **Status:** `{amount} Unstaking` (grey when 0).
-- **Actionable:** `{amount} Withdrawable` (brand accent, no green).
-
-### 4.4 External Position Row (`<ExternalPositionRow />`)
-
-- Read-only row implemented as external `<a>` (`target="_blank"`, `rel="noopener noreferrer"`).
-- Hostname-aware link resolution uses `resolveGovernanceAppHref("veyfi", hostname)` so local/preprod/prod route correctly.
-- **Left column:** Placeholder token icon + token name + symbol.
-- **Middle column:** Normalized YFI-equivalent amount (`balanceYfi`) with status (`Locked` or `Staked`).
-- **Right column:** Boost display (`{multiplier}x Boost`) + link-out icon.
-- External rows are visually distinct from interactive stYFI/x rows to indicate route-away behavior.
-
-### 4.5 YBC Membership Row
+### YBC membership
 
 - YBC appears in the governance positions section alongside external token positions.
 - The identity uses the app registry's blue Yearn glyph, **Yearn Builders Collective**, and **YBC**.
@@ -107,38 +69,14 @@ Personal voting power appears on the DAO front page, beside the proposal board.
 
 ## 5. ModeComparison (Shared)
 
-- **Layout:** Equal-height cards in two desktop columns, stacked on mobile. Headers, descriptions, and APR footers use matching rows.
-- **stYFI card:**
-  - Badge: "Vote-dependent APR"
-  - Description: "Keep your vote. Your participation determines your Vote Boost."
-  - Estimated APR range: current base rate through the full configured Vote Boost rate.
-- **stYFIx card:**
-  - Badges: "Delegated" + "Recommended" on one line (brand blue)
-  - Description: "Delegate your vote to YBC to earn maximum APR."
-  - Estimated APR at full YBC participation, adjusted for the delegated pool's backing and active supply.
-  - The estimated APR value uses Yearn blue.
-- **Interaction:** Cards function as buttons to call `onSelectAsset`.
+- The recommended stYFIx option appears first. The two options stack on phones and align their rate footers on desktop. Labels and badges can wrap.
+- stYFI lets the holder vote directly. Its estimate ranges from base rewards to full participation.
+- Recommended stYFIx delegates voting to YBC. Its blue estimate assumes full YBC participation and reflects pool backing and active supply. The actual recorded pool rate appears in the protocol stats bar.
+- The estimates are neither forecasts nor guarantees. Missing prices produce unavailable values.
 
-The onboarding cards and compare modal place the APR label above its value in both modes.
-Both card footers align even when the stYFI range includes decimal places.
-The full-participation estimates are not next-epoch forecasts or guaranteed returns.
-Unavailable valuation produces an unavailable value. The cards omit repeated multiplier captions and freshness notices.
+## 6. StakeManageCard
 
----
-
-## 6. StakeManageCard (Control Panel)
-
-Always visible and owns all write interactions.
-
-### 6.1 Header
-- **Segmented toggle:** `[ stYFI | stYFIx ]` bound to `selectedAsset`.
-- **Compare modes:** Text link opens a modal with `<ModeComparison />`.
-
-### 6.2 Context Banner
-- The selected mode's **Estimated APR** appears beside its value at the top of the banner.
-- The estimate uses the same range or rate as the comparison cards. It stays visible in both tabs.
-- **stYFI:** "Manage stYFI and vote to boost your rewards."
-- **stYFIx:** "Manage stYFIx with voting delegated to YBC."
+A new holder sees the selected asset next to the amount. Existing holders can switch assets, see the estimate, and compare voting and rewards in a scrollable dialog. Choosing a route closes the dialog and restores focus. The estimate stays visible in both tabs.
 
 ### 6.3 Tabs
 - **Variant:** Line tabs (text + underline) to differentiate action from scope.
@@ -147,7 +85,7 @@ Always visible and owns all write interactions.
 
 ### 6.4 Rewards Card (Yield & Rewards)
 
-The card shows one rate: **Current APR** for an active portfolio, or **stYFIx APR** when no position is active.
+The card shows **Current APR** for an active portfolio. Inactive wallets can see the recorded pool rate in the stats bar.
 The total includes base rewards, delegated rewards, external positions, Vote Boost, and YBC income.
 
 Hover, keyboard focus, or a tap on the APR opens its calculation tooltip.
@@ -165,7 +103,7 @@ This multiplier applies to stYFI reward weight, not to the total portfolio APR.
 Tooltip labels use dotted text underlines. Escape dismisses a focused tooltip.
 
 The reward-token symbol links to its Yearn vault. Its APY badge stays separate from the staking APR.
-The payout section retains the claimable USD value, token amount, and **Claim Rewards** button.
+The payout section retains the claimable USD value, token amount, and **Claim rewards** button.
 
 | State | Display |
 | --- | --- |
@@ -239,8 +177,9 @@ See [Vote Boost APR derivation](vote-boost-apr.md) for contract sources and calc
 
 ## 11. DAO Governance Discovery
 
-- **Permanent access:** The stYFI header links to `Voting & Proposals` after `Resources` on desktop and below `Tools` on mobile.
-- **Destination:** The link opens the DAO app in a new tab. It respects the current host environment and the DAO release flag.
+The shared app directory offers the same enabled destinations on desktop and mobile.
+The DAO voting link opens in the same window and preserves the current host environment.
+
 - **Active notice:** The shared notice appears immediately below the Total Supply, Staked, and APR stats bar during an open DAO decision vote. stYFI no longer requests Snapshot proposals.
 - **Closing time:** The notice shows the proposal count and the earliest closing time. It disappears at the deadline without a page reload.
 - **Dismissal:** The browser remembers each dismissed deployment and voting period. A later period can show the notice again.
@@ -255,5 +194,5 @@ It also links to the public governance-apps GitHub repository.
 Half a viewport of bottom padding lets users scroll the last footer links to the middle of the window.
 
 In production, the footer and notice require `NEXT_PUBLIC_ENABLE_GOVERNANCE_DISCOVERY=true`.
-The header correction does not depend on that discovery flag.
+The app directory remains independent of the notice flag.
 See [shared discovery delivery notes](../../shared/discovery-20261013.md) for rollout details.

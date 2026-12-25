@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AccountSummary } from "@/app/styfi/components/AccountSummary";
+import { AccountSummary, OtherPositions } from "@/app/styfi/components/AccountSummary";
 import type { ExternalPosition } from "@/app/styfi/external-positions";
 import type { StyfiYbcMembership } from "@/lib/clients/styfi/apr-types";
 
@@ -46,7 +46,7 @@ const externalPositions: ExternalPosition[] = [
     activeYfi: 40n * 10n ** 18n,
     unstakingYfi: 5n * 10n ** 18n,
     withdrawableYfi: 3n * 10n ** 18n,
-    balanceYfi: 48n * 10n ** 18n,
+    balanceYfi: 45n * 10n ** 18n,
     activeBalanceYfi: 40n * 10n ** 18n,
     boostMultiplier: 1.95,
     effectiveApr: 0.52,
@@ -88,17 +88,17 @@ function renderSummary(
   ybcMembership?: StyfiYbcMembership,
 ) {
   return render(
-    <AccountSummary
-      now={now}
-      selectedAsset="stYFIx"
-      onSelectAsset={vi.fn()}
-      balances={balances}
-      externalPositions={external}
-      ybcMembership={ybcMembership}
-      isLoading={false}
-      isConnected
-      isWrongNetwork={false}
-    />
+    <>
+      <AccountSummary
+        selectedAsset="stYFIx"
+        onSelectAsset={vi.fn()}
+        balances={balances}
+        isLoading={false}
+        isConnected
+        isWrongNetwork={false}
+      />
+      <OtherPositions now={now} externalPositions={external} ybcMembership={ybcMembership} />
+    </>
   );
 }
 
@@ -113,8 +113,8 @@ describe("AccountSummary", () => {
   it("renders ModeComparison only when balances are zero and no external positions exist", () => {
     renderSummary(emptyBalances, []);
 
-    expect(screen.getByText("Compare stYFI and stYFIx")).toBeInTheDocument();
-    expect(screen.getByText("Vote-dependent APR")).toBeInTheDocument();
+    expect(screen.getByText("Who should vote?")).toBeInTheDocument();
+    expect(screen.getByText("Direct vote")).toBeInTheDocument();
     expect(screen.getByText("Delegated")).toBeInTheDocument();
     expect(screen.queryByTestId("styfi-position-row")).not.toBeInTheDocument();
     expect(screen.queryByTestId("external-position-row")).not.toBeInTheDocument();
@@ -123,14 +123,14 @@ describe("AccountSummary", () => {
   it("renders external rows and ModeComparison in hybrid state", () => {
     renderSummary(emptyBalances, externalPositions);
 
-    expect(screen.getByText("Your Governance Positions")).toBeInTheDocument();
+    expect(screen.getByText("Other positions")).toBeInTheDocument();
     expect(screen.getAllByTestId("external-position-row")).toHaveLength(2);
     expect(screen.getByText("Migrated lock")).toBeInTheDocument();
     expect(screen.getByText("StakeDAO")).toBeInTheDocument();
     expect(screen.getByText("Status")).toBeInTheDocument();
     expect(screen.getByText("Locked")).toBeInTheDocument();
-    expect(screen.getByText("Choose How to Stake")).toBeInTheDocument();
-    expect(screen.getByText("Vote-dependent APR")).toBeInTheDocument();
+    expect(screen.getByText("Who should vote?")).toBeInTheDocument();
+    expect(screen.getByText("Direct vote")).toBeInTheDocument();
     expect(screen.getByText("Delegated")).toBeInTheDocument();
     expect(screen.queryByTestId("styfi-position-row")).not.toBeInTheDocument();
   });
@@ -138,14 +138,32 @@ describe("AccountSummary", () => {
   it("renders stYFI rows and external rows in active state", () => {
     renderSummary(activeBalances, externalPositions);
 
-    expect(screen.getByText("Staked YFI")).toBeInTheDocument();
-    expect(screen.getByText("Other Governance Positions")).toBeInTheDocument();
-    expect(screen.getAllByText("Total Position")).toHaveLength(3);
+    expect(screen.getByText("Your positions")).toBeInTheDocument();
+    expect(screen.getByText("Other positions")).toBeInTheDocument();
+    expect(screen.getAllByText("Total position")).toHaveLength(2);
+    expect(screen.getByText("YFI equivalent")).toBeVisible();
+    expect(screen.getByText("45 YFI")).toBeVisible();
+    expect(screen.getByText("Included in unstaking")).toBeVisible();
     expect(screen.getAllByTestId("styfi-position-row")).toHaveLength(1);
     expect(screen.getAllByTestId("external-position-row")).toHaveLength(2);
     expect(
-      screen.queryByText("Compare stYFI and stYFIx")
+      screen.queryByText("Who should vote?")
     ).not.toBeInTheDocument();
+  });
+
+  it("selects the withdrawal without starting a new cooldown", () => {
+    const select = vi.fn();
+    const unit = 10n ** 18n;
+    const balances = { ...activeBalances, styfi: {
+      active: 2n * unit, unstaking: 1n * unit, withdrawable: unit / 2n, total: 3n * unit,
+    }};
+    render(<AccountSummary selectedAsset="stYFIx" onSelectAsset={select} balances={balances}
+      isLoading={false} isConnected isWrongNetwork={false} />);
+    const row = screen.getByRole("button", { name: /View withdrawal/ });
+    expect(row).toHaveTextContent("0.5 YFI");
+    expect(row).toHaveTextContent("Included in unstaking");
+    fireEvent.click(row);
+    expect(select).toHaveBeenCalledWith("stYFI", true);
   });
 
   it("renders supYFI with compact unstaking metrics", () => {
@@ -166,9 +184,9 @@ describe("AccountSummary", () => {
     ]);
 
     expect(screen.getByText("supYFI")).toBeInTheDocument();
-    expect(screen.getByText("4.7M")).toBeInTheDocument();
-    expect(screen.getByText("1.2M")).toBeInTheDocument();
-    expect(screen.getByText("300K")).toBeInTheDocument();
+    expect(screen.getByText("4.7M supYFI")).toBeInTheDocument();
+    expect(screen.getByText("1.2M supYFI")).toBeInTheDocument();
+    expect(screen.getByText("300K supYFI")).toBeInTheDocument();
   });
 
   it("groups a single YBC backing metric with other positions and explains the calculation on focus", async () => {
@@ -182,7 +200,7 @@ describe("AccountSummary", () => {
       rewardsEnabled: true,
     });
     const row = within(screen.getByTestId("ybc-membership-row"));
-    expect(screen.getAllByText("Other Governance Positions")).toHaveLength(1);
+    expect(screen.getAllByText("Other positions")).toHaveLength(1);
     expect(screen.queryByText("Collective rewards")).not.toBeInTheDocument();
     expect(row.getByText("Yearn Builders Collective")).toBeInTheDocument();
     expect(row.getByText("YBC", { exact: true })).toBeInTheDocument();

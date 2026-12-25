@@ -7,7 +7,7 @@ test("connects and defaults to stYFIx", async ({ page }) => {
   await resetBridge(page);
 
   await expect(
-    page.getByText("Compare stYFI and stYFIx")
+    page.getByText("Who should vote?")
   ).toBeVisible();
 
   await expect(page.getByText("Wallet not connected")).toHaveCount(0);

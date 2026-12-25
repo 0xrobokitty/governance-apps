@@ -18,7 +18,7 @@ test("stake, cooldown, and withdraw via bridge controls", async ({ page }) => {
   await setBalance(page, "YFI", "100");
   await setAllowance(page, "YFI", SPENDER_STYFI, "1000");
   await setAllowance(page, "YFI", SPENDER_STYFIX, "1000");
-  await page.getByRole("button", { name: /^stYFI$/i }).click();
+  await page.getByRole("button", { name: /^stYFI Direct vote/i }).click();
 
   const stakeInput = page.getByPlaceholder("0.00").first();
   await expect(stakeInput).toBeEnabled();

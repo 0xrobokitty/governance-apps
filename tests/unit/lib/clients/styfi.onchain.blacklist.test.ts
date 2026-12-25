@@ -32,6 +32,12 @@ function createPublicClient(options: {
 }
 
 describe("OnchainStyfiClient blacklist probing", () => {
+  it("rejects a failed balance read instead of fabricating an empty wallet", async () => {
+    const rpc = createPublicClient({ readContract: async () => false });
+    vi.mocked(rpc.multicall).mockRejectedValueOnce(new Error("RPC unavailable"));
+    await expect(new OnchainStyfiClient(rpc, null).getAccountState(USER)).rejects.toThrow("Unable to load stYFI balances");
+  });
+
   it("starts independent account reads before the balance batch finishes", async () => {
     const publicClient = createPublicClient({ readContract: async ({ functionName }) => functionName === "decimals" ? 18 : false });
     let release!: (value: unknown) => void;

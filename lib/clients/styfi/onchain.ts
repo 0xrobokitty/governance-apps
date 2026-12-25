@@ -174,52 +174,6 @@ export class OnchainStyfiClient implements StyfiClient {
     return "unknown";
   }
 
-  private buildFallbackAccountState(
-    address: Address,
-    nowSecondsValue: number
-  ): StyfiAccountState {
-    const { currentEpoch, epochEnd } = getEpochInfoFromGenesis(
-      GENESIS,
-      EPOCH_LENGTH,
-      nowSecondsValue
-    );
-
-    return {
-      address,
-      isBlacklisted: false,
-      blacklistStatus: "unknown",
-      yfiBalance: 0n,
-      styfiActive: 0n,
-      styfiInCooldown: 0n,
-      styfiUnlocked: 0n,
-      styfiWithdrawable: 0n,
-      styfiCooldown: null,
-      styfiX: {
-        sharesActive: 0n,
-        sharesInCooldown: 0n,
-        assetsActive: 0n,
-        assetsInCooldown: 0n,
-        assetsUnlocked: 0n,
-        assetsWithdrawable: 0n,
-        cooldown: null,
-      },
-      claimableGenericRewards: 0n,
-      claimableBoostedRewards: 0n,
-      accruingGenericRewards: 0n,
-      accruingBoostedRewards: 0n,
-      allowances: {
-        yfiToStyfi: 0n,
-        yfiToStyfiX: 0n,
-      },
-      epoch: {
-        currentEpoch,
-        epochEnd,
-        nextEpochStart: epochEnd,
-      },
-      rewardToken: REWARD_TOKEN_CONFIG,
-    };
-  }
-
   async getAccountState(address: Address): Promise<StyfiAccountState> {
     if (!this.publicClient) {
       throw new Error("Wallet public client not available");
@@ -360,9 +314,9 @@ export class OnchainStyfiClient implements StyfiClient {
           decimals: rewardTokenDecimals,
         },
       };
-    } catch {
-      console.warn("Failed to fetch stYFI account state; using fallback data.");
-      return this.buildFallbackAccountState(address, nowSeconds());
+    } catch (cause) {
+      // A failed read must never look like a new wallet with zero positions.
+      throw new Error("Unable to load stYFI balances", { cause });
     }
   }
 

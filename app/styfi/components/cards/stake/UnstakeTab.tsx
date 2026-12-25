@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { isPositionPending, usePositionAmount } from "@/lib/hooks/usePositionAmount";
 import { useIdentity } from "@/state/identity";
 import { parseAmount } from "@/lib/parse";
 import {
@@ -23,7 +24,7 @@ export function UnstakeTab({ asset }: Props) {
     useStyfiStartCooldown();
   const { write: withdraw, state: withdrawState } = useStyfiWithdraw();
 
-  const [input, setInput] = useState<string>("");
+  const [input, setInput] = usePositionAmount(cooldownState);
   const { amount, isValid } = useMemo(() => parseAmount(input || "0"), [input]);
 
   const styfixActive =
@@ -40,11 +41,11 @@ export function UnstakeTab({ asset }: Props) {
 
   const totalExiting =
     (asset === "stYFI"
-      ? data?.styfiInCooldown
-      : data?.styfiX.assetsInCooldown !== undefined &&
+      ? (data?.styfiInCooldown ?? 0n) + (data?.styfiUnlocked ?? 0n)
+      : (data?.styfiX.assetsUnlocked ?? 0n) + (data?.styfiX.assetsInCooldown !== undefined &&
           data.styfiX.assetsInCooldown > 0n
         ? data.styfiX.assetsInCooldown
-        : data?.styfiX.sharesInCooldown) ?? 0n;
+        : (data?.styfiX.sharesInCooldown ?? 0n)));
 
   // Contract truth for withdrawable amount
   const contractWithdrawable =
@@ -59,11 +60,7 @@ export function UnstakeTab({ asset }: Props) {
       : 0n;
 
   const insufficient = isValid && amount > available;
-  const isSubmitting =
-    cooldownState.status === "mining" ||
-    cooldownState.status === "signing" ||
-    withdrawState.status === "mining" ||
-    withdrawState.status === "signing";
+  const isSubmitting = isPositionPending(cooldownState, withdrawState);
 
   const blacklistStatus = data?.blacklistStatus ?? "unknown";
 
@@ -85,7 +82,6 @@ export function UnstakeTab({ asset }: Props) {
   const handleStart = async (amt: bigint) => {
     if (!isValid || amt <= 0n) return;
     await startCooldown(asset, amt);
-    setInput("");
   };
 
   const handleWithdraw = async () => {

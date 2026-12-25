@@ -108,7 +108,7 @@ describe("RewardsCard reward token link", () => {
     });
     render(<RewardsCard />);
 
-    expect(screen.getByRole("button", { name: "Claim Rewards" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Claim rewards" })).toBeEnabled();
     expect(screen.getByTestId("styfi-total-apr")).toHaveTextContent("Unavailable");
     expect(screen.getByRole("status")).toHaveTextContent("Current APR data is unavailable");
   });

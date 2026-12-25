@@ -137,7 +137,7 @@ describe("deriveExternalPositions", () => {
     expect(positions).toHaveLength(0);
   });
 
-  it("aggregates staked+cooldown+withdrawable and filters zero-balance tokens", () => {
+  it("counts the remaining stream once and filters zero-balance tokens", () => {
     const account = buildAccount({
       veYfi: {
         legacyBalance: 0n,
@@ -179,7 +179,7 @@ describe("deriveExternalPositions", () => {
     expect(sdYfi?.activeYfi).toBe(40n * 10n ** 18n);
     expect(sdYfi?.unstakingYfi).toBe(5n * 10n ** 18n);
     expect(sdYfi?.withdrawableYfi).toBe(3n * 10n ** 18n);
-    expect(sdYfi?.balanceYfi).toBe(48n * 10n ** 18n);
+    expect(sdYfi?.balanceYfi).toBe(45n * 10n ** 18n);
     expect(sdYfi?.activeBalanceYfi).toBe(40n * 10n ** 18n);
     expect(coveYfi?.symbol).toBe("coveYFI");
     expect(coveYfi?.subLabel).toBe("Cove");
@@ -188,6 +188,20 @@ describe("deriveExternalPositions", () => {
     expect(coveYfi?.withdrawableYfi).toBe(0n);
     expect(coveYfi?.balanceYfi).toBe(2n * 10n ** 18n);
     expect(upYfi).toBeUndefined();
+  });
+
+  it.each([0n, 3n, 5n])("keeps the scaled total fixed with %s released shares", (released) => {
+    const unit = UPYFI_SCALE * 10n ** 18n;
+    const token = {
+      ...buildAccount().llyfiTokens[1],
+      stakedBalance: 40n * unit,
+      cooldownBalance: 5n * unit,
+      withdrawable: released * unit,
+    };
+    const [position] = deriveExternalPositions(buildAccount({ llyfiTokens: [token] }), 1, null);
+    expect(position.balanceYfi).toBe(45n * 10n ** 18n);
+    expect(position.withdrawableYfi).toBe(released * unit);
+    expect(position.href).toContain("locker=upYFI");
   });
 
   it("converts supYFI totals to YFI equivalents using scale", () => {

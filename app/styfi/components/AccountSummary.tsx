@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import { formatUnits } from "viem";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -12,9 +11,8 @@ import { LogoStyfix } from "@/components/icons/LogoStyfix";
 import { LogoYearnGlyph } from "@/components/icons/LogoYearnGlyph";
 import { IconLinkOut } from "@/components/icons/IconLinkOut";
 import { IconPlaceholderToken } from "@/components/icons/IconPlaceholderToken";
-import { cn } from "@/lib/cn";
 import { formatTokenAmount } from "@/lib/format";
-import { resolveGovernanceAppHref } from "@/lib/governance-links";
+import { resolveGovernanceAppHref, resolveGovernanceAppPathHref } from "@/lib/governance-links";
 import { getLlyfiDisplaySymbol } from "@/lib/clients/veyfi/display";
 import { ModeComparison } from "./ModeComparison";
 import type { StyfiAsset } from "./types";
@@ -44,7 +42,7 @@ function formatUnlockDate(timestamp: number) {
 
 function formatCompactTokenAmount(amount: bigint, decimals = 18): string {
   const asNumber = Number.parseFloat(formatUnits(amount, decimals));
-  if (!Number.isFinite(asNumber)) return "0";
+  if (!Number.isFinite(asNumber) || asNumber < 1) return formatTokenAmount(amount, decimals);
   return asNumber.toLocaleString("en-US", {
     notation: "compact",
     maximumFractionDigits: 1,
@@ -74,173 +72,116 @@ export type AccountBalances = {
 };
 
 type AccountSummaryProps = {
-  now: number;
-  selectedAsset?: StyfiAsset;
-  onSelectAsset: (asset: StyfiAsset) => void;
-  balances?: AccountBalances | null;
-  externalPositions: ExternalPosition[];
-  ybcMembership?: StyfiYbcMembership | null;
-  hostname?: string | null;
+  selectedAsset: StyfiAsset;
+  onSelectAsset: (asset: StyfiAsset, withdraw?: boolean) => void;
+  balances: AccountBalances | null;
   isLoading: boolean;
   isConnected: boolean;
   isWrongNetwork: boolean;
   onConnect?: () => void;
-  connectLabel?: string;
-  connectBody?: string;
-  wrongNetworkBody?: string;
 };
 
+const copy = styfiCopy.accountSummary;
+
 export function AccountSummary({
-  now,
   selectedAsset,
   onSelectAsset,
   balances,
-  externalPositions,
-  ybcMembership,
-  hostname,
   isLoading,
   isConnected,
   isWrongNetwork,
   onConnect,
-  connectLabel,
-  connectBody,
-  wrongNetworkBody,
 }: AccountSummaryProps) {
-  if (isLoading && isConnected && !isWrongNetwork) {
-    return (
-      <Card>
-        <div className="space-y-4">
-          <p className="text-sm font-bold uppercase tracking-wide text-neutral-500">
-            Account Summary
-          </p>
-          <div className="space-y-3">
-            <div className="flex items-center gap-4 rounded-lg border border-border bg-surface/50 p-4">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3 w-32" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </Card>
-    );
+  if (isWrongNetwork) {
+    return <p role="status" className="text-sm text-amber-800">{styfiCopy.page.connectBanner.wrongNetwork}</p>;
+  }
+  if (isConnected && isLoading) return <Skeleton className="h-20 w-full" />;
+  if (isConnected && !balances) {
+    return <p role="status" className="text-sm text-amber-800">{copy.unavailable}</p>;
   }
 
-  const rows = [
-    balances?.styfi &&
-    (balances.styfi.total > 0n || balances.styfi.withdrawable > 0n)
-      ? {
-          asset: "stYFI" as const,
-          ...balances.styfi,
-        }
-      : null,
-    balances?.styfix &&
-    (balances.styfix.total > 0n || balances.styfix.withdrawable > 0n)
-      ? {
-          asset: "stYFIx" as const,
-          ...balances.styfix,
-        }
-      : null,
-  ].filter(
-    (row): row is {
-      asset: StyfiAsset;
-      active: bigint;
-      unstaking: bigint;
-      withdrawable: bigint;
-      total: bigint;
-    } => Boolean(row)
-  );
-  const hasInternalPositions = rows.length > 0;
-  const hasExternalPositions = externalPositions.length > 0;
-  const hasOtherPositions = hasExternalPositions || !!ybcMembership;
-  const veyfiBaseHref = resolveGovernanceAppHref("veyfi", hostname);
+  const rows = isConnected && balances ? [
+    { asset: "stYFI" as const, ...balances.styfi },
+    { asset: "stYFIx" as const, ...balances.styfix },
+  ].filter(row => row.total > 0n || row.withdrawable > 0n) : [];
 
   return (
-    <Card>
-      <div className="space-y-4">
-        <p className="text-sm font-bold uppercase tracking-wide text-neutral-500">
-          Account Summary
-        </p>
-
-        <div className="space-y-3">
-          {!isConnected ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface/50 p-4">
-              <p className="text-sm text-neutral-600">
-                {connectBody ?? "Connect your wallet to view positions."}
-              </p>
-              {onConnect && (
-                <Button size="sm" variant="primary" onClick={onConnect}>
-                  {connectLabel ?? "Connect wallet"}
-                </Button>
-              )}
-            </div>
-          ) : isWrongNetwork ? (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-              <p className="text-sm text-amber-800">
-                {wrongNetworkBody ??
-                  "Wrong network. Switch your wallet to Ethereum Mainnet to manage positions."}
-              </p>
-            </div>
-          ) : hasInternalPositions ? (
-            <>
-              <SummarySectionTitle title="Staked YFI" />
-              {rows.map((row) => (
-                <PositionRow
-                  key={row.asset}
-                  asset={row.asset}
-                  active={row.active}
-                  unstaking={row.unstaking}
-                  withdrawable={row.withdrawable}
-                  total={row.total}
-                  onClick={() => onSelectAsset(row.asset)}
-                />
-              ))}
-              {hasOtherPositions ? (
-                <>
-                  <SummarySectionTitle title={styfiCopy.accountSummary.ybc.section} />
-                  {externalPositions.map((position) => (
-                    <ExternalPositionRow
-                      key={position.id}
-                      position={position}
-                      now={now}
-                      href={resolveVeyfiHref(position.href, veyfiBaseHref)}
-                    />
-                  ))}
-                  {ybcMembership && <YbcMembershipRow membership={ybcMembership} href={resolveGovernanceAppHref("ybc", hostname)} />}
-                </>
-              ) : null}
-            </>
-          ) : hasOtherPositions ? (
-            <>
-              <SummarySectionTitle title="Your Governance Positions" />
-              {externalPositions.map((position) => (
-                <ExternalPositionRow
-                  key={position.id}
-                  position={position}
-                  now={now}
-                  href={resolveVeyfiHref(position.href, veyfiBaseHref)}
-                />
-              ))}
-              {ybcMembership && <YbcMembershipRow membership={ybcMembership} href={resolveGovernanceAppHref("ybc", hostname)} />}
-              <SummarySectionTitle title="Choose How to Stake" />
-              <ModeComparison
-                selectedAsset={selectedAsset}
-                onSelectAsset={onSelectAsset}
-              />
-            </>
-          ) : (
-            <>
-              <SummarySectionTitle title="Compare stYFI and stYFIx" />
-              <ModeComparison
-                selectedAsset={selectedAsset}
-                onSelectAsset={onSelectAsset}
-              />
-            </>
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold text-neutral-900">
+        {rows.length ? copy.positions : copy.compare}
+      </h2>
+      {rows.length ? rows.map(row => {
+        const Logo = row.asset === "stYFI" ? LogoStyfi : LogoStyfix;
+        const hasReleased = row.withdrawable > 0n;
+        return (
+          <button
+            type="button"
+            key={row.asset}
+            onClick={() => onSelectAsset(row.asset, hasReleased)}
+            data-testid="styfi-position-row"
+            className={rowClass}
+          >
+            <span className="flex items-center gap-2 font-semibold text-neutral-900">
+              <Logo className="size-8 shrink-0" aria-hidden />
+              <span>{row.asset}
+                <span className="block text-sm font-medium text-yearn-blue">{hasReleased ? copy.withdraw : copy.manage}</span>
+              </span>
+            </span>
+            <BalanceDetails
+              total={formatTokenAmount(row.total)}
+              active={formatTokenAmount(row.active)}
+              unstaking={formatTokenAmount(row.unstaking)}
+              withdrawable={formatTokenAmount(row.withdrawable)}
+              hasReleased={hasReleased}
+            />
+          </button>
+        );
+      }) : (
+        <>
+          <ModeComparison selectedAsset={selectedAsset} onSelectAsset={onSelectAsset} />
+          <p className="text-sm text-neutral-600">{copy.terms}</p>
+          {!isConnected && onConnect && (
+            <Button className="w-full sm:w-auto" onClick={onConnect}>
+              {styfiCopy.page.connectBanner.cta}
+            </Button>
           )}
-        </div>
-      </div>
-    </Card>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function OtherPositions({
+  now,
+  externalPositions,
+  ybcMembership,
+  hostname,
+  isLoading,
+  unavailable,
+}: {
+  now: number;
+  externalPositions: ExternalPosition[];
+  ybcMembership?: StyfiYbcMembership | null;
+  hostname?: string | null;
+  isLoading?: boolean;
+  unavailable?: boolean;
+}) {
+  if (!isLoading && !unavailable && !externalPositions.length && !ybcMembership) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold text-neutral-900">{copy.ybc.section}</h2>
+      {isLoading && <Skeleton className="h-16 w-full" />}
+      {unavailable && <p role="status" className="text-sm text-amber-800">{copy.otherUnavailable}</p>}
+      {externalPositions.map(position => (
+        <ExternalPositionRow
+          key={position.id}
+          position={position}
+          now={now}
+          href={resolveGovernanceAppPathHref("veyfi", `/${position.href.slice("/veyfi".length)}`, hostname)}
+        />
+      ))}
+      {ybcMembership && <YbcMembershipRow membership={ybcMembership} href={resolveGovernanceAppHref("ybc", hostname)} />}
+    </section>
   );
 }
 
@@ -271,7 +212,7 @@ function YbcMembershipRow({ membership, href }: { membership: StyfiYbcMembership
         }>
           <button type="button" aria-label={copy.backing} className="flex min-h-12 cursor-help flex-col items-end justify-center gap-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900" onClick={event => event.currentTarget.focus()} onKeyDown={event => { if (event.key === "Escape") event.currentTarget.blur(); }}>
             <span className="font-number text-xl font-bold tabular-nums text-neutral-900" data-testid="ybc-estimated-backing">{backing} YFI</span>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-500 underline decoration-dotted underline-offset-4">{copy.backing}</span>
+            <span className="text-xs font-semibold text-neutral-600 underline decoration-dotted underline-offset-4">{copy.backing}</span>
           </button>
         </Tooltip>
       </div>
@@ -279,259 +220,78 @@ function YbcMembershipRow({ membership, href }: { membership: StyfiYbcMembership
   );
 }
 
-function SummarySectionTitle({ title }: { title: string }) {
+const rowClass = "grid w-full min-w-0 grid-cols-1 items-center gap-3 rounded-box border border-border bg-surface p-4 text-left transition-colors [overflow-wrap:anywhere] hover:bg-surface-secondary/40 focus-visible:outline-2 focus-visible:outline-yearn-blue md:grid-cols-[minmax(9rem,1fr)_minmax(0,4fr)]";
+const metricsClass = "grid min-w-0 grid-cols-1 gap-2 text-sm sm:grid-cols-4 sm:text-right";
+
+function Metric({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">
-      {title}
-    </p>
+    <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 sm:flex-col sm:items-end">
+      <span className="text-neutral-600">{label}</span>
+      <span className={highlight ? "font-number font-semibold text-yearn-blue" : "font-number font-semibold text-neutral-900"}>
+        {value}
+      </span>
+    </span>
   );
 }
 
-function resolveVeyfiHref(href: string, veyfiBaseHref: string): string {
-  return veyfiBaseHref.startsWith("https://") && href.startsWith("/veyfi")
-    ? veyfiBaseHref + href
-    : href;
-}
-
-function PositionRow({
-  asset,
-  active,
-  unstaking,
-  withdrawable,
-  total,
-  onClick,
-}: {
-  asset: StyfiAsset;
-  active: bigint;
-  unstaking: bigint;
-  withdrawable: bigint;
-  total: bigint;
-  onClick: () => void;
+function BalanceDetails({ total, active, unstaking, withdrawable, hasReleased, symbol }: {
+  total: string;
+  active: string;
+  unstaking: string;
+  withdrawable: string;
+  hasReleased: boolean;
+  symbol?: string;
 }) {
-  const Logo = asset === "stYFI" ? LogoStyfi : LogoStyfix;
-  const activeClass = active > 0n ? "text-neutral-900" : "text-neutral-300";
-  const unstakingClass =
-    unstaking > 0n ? "text-neutral-900" : "text-neutral-300";
-  const withdrawableClass =
-    withdrawable > 0n
-      ? "text-sunset-600 bg-sunset-50/50 rounded-md px-2"
-      : "text-neutral-300";
-  const metricValueClass =
-    "font-number inline-flex h-8 items-center justify-end text-lg font-bold leading-none";
-
+  const unit = symbol || "YFI";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid="styfi-position-row"
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 md:flex-row md:items-center"
-    >
-      <div className="flex w-full shrink-0 items-center justify-between md:w-52 lg:w-56">
-        <div className="flex items-center gap-3">
-          <Logo className="h-8 w-8 shrink-0" aria-hidden />
-          <p className="text-base font-bold text-neutral-900">{asset}</p>
-        </div>
-        <div className="flex flex-col items-end md:hidden">
-          <span className="font-number font-bold text-lg text-neutral-900">
-            {formatTokenAmount(total)} YFI
-          </span>
-        </div>
-      </div>
-
-      <div className="flex w-full justify-between md:flex-1 md:justify-end md:gap-8 lg:gap-12">
-        <div className="flex w-24 flex-col items-start md:items-end">
-          <span className={cn(metricValueClass, activeClass)}>
-            {formatTokenAmount(active)}
-          </span>
-          <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-            Active
-          </span>
-        </div>
-
-        <div className="flex w-24 flex-col items-center md:items-end">
-          <span className={cn(metricValueClass, unstakingClass)}>
-            {formatTokenAmount(unstaking)}
-          </span>
-          <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-            Unstaking
-          </span>
-        </div>
-
-        <div className="flex w-24 flex-col items-end">
-          <span
-            className={cn(
-              metricValueClass,
-              "transition-colors",
-              withdrawableClass
-            )}
-          >
-            {formatTokenAmount(withdrawable)}
-          </span>
-          <span
-            className={cn(
-              "mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide",
-              withdrawable > 0n ? "text-sunset-600" : "text-neutral-500"
-            )}
-          >
-            Withdrawable
-          </span>
-        </div>
-      </div>
-
-      <div className="hidden shrink-0 flex-col items-end md:flex md:w-52 lg:w-56">
-        <span className="font-number font-bold text-xl text-neutral-900">
-          {formatTokenAmount(total)} YFI
-        </span>
-        <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-          Total Position
-        </span>
-      </div>
-    </button>
+    <span className={metricsClass}>
+      <Metric label={symbol ? copy.equivalent : copy.total} value={`${total} YFI`} />
+      <Metric label={copy.active} value={`${active} ${unit}`} />
+      <Metric label={copy.unstaking} value={`${unstaking} ${unit}`} />
+      <span>
+        <Metric label={copy.ready} value={`${withdrawable} ${unit}`} highlight={hasReleased} />
+        {hasReleased && <span className="block text-xs text-neutral-600">{copy.included}</span>}
+      </span>
+    </span>
   );
 }
 
-function ExternalPositionRow({
-  now,
-  position,
-  href,
-}: {
+function ExternalPositionRow({ now, position, href }: {
   now: number;
   position: ExternalPosition;
   href: string;
 }) {
-  const displaySymbol = getLlyfiDisplaySymbol(position.symbol);
+  const symbol = getLlyfiDisplaySymbol(position.symbol);
   const isVeYfi = position.symbol === "veYFI";
-  const isVeYfiUnlocked =
-    isVeYfi &&
-    typeof position.unlockTime === "number" &&
-    position.unlockTime <= now;
-  const activeClass =
-    position.activeYfi > 0n ? "text-neutral-900" : "text-neutral-300";
-  const unstakingClass =
-    position.unstakingYfi > 0n ? "text-neutral-900" : "text-neutral-300";
-  const withdrawableClass =
-    position.withdrawableYfi > 0n
-      ? "text-disco-700 bg-disco-50/60 rounded-md px-2"
-      : "text-neutral-300";
-  const metricValueClass =
-    "font-number inline-flex h-8 items-center justify-end text-lg font-bold leading-none";
-
+  const total = formatTokenAmount(position.balanceYfi);
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-testid="external-position-row"
-      className="group flex w-full flex-col gap-4 rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 md:flex-row md:items-center"
-    >
-      <div className="flex w-full shrink-0 items-center justify-between md:w-52 lg:w-56">
-        <div className="flex items-center gap-3">
-          <ExternalTokenIcon symbol={position.symbol} />
-          <div>
-            <p className="flex items-center gap-1.5 text-base font-bold text-neutral-900">
-              {displaySymbol}
-              <IconLinkOut className="size-3.5 text-neutral-400 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100" />
-            </p>
-            <p className="text-xs font-medium text-neutral-500">{position.subLabel}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-end md:hidden">
-          <span className="font-number font-bold text-lg text-neutral-900">
-            {formatTokenAmount(position.balanceYfi)} YFI
+    <a href={href} target="_blank" rel="noopener noreferrer" data-testid="external-position-row" className={rowClass}>
+      <span className="flex items-center gap-2">
+        <ExternalTokenIcon symbol={position.symbol} />
+        <span>
+          <span className="flex items-center gap-1 font-semibold text-neutral-900">
+            {symbol}<IconLinkOut className="size-3.5 text-neutral-500" aria-hidden />
           </span>
-        </div>
-      </div>
-
-      <div className="flex w-full justify-between md:flex-1 md:justify-end md:gap-8 lg:gap-12">
-        <div className="flex w-24 flex-col items-start md:items-end">
-          {isVeYfi && position.unlockTime ? (
-            <>
-              <span className={cn(metricValueClass, "text-neutral-900")}>
-                {formatUnlockDate(position.unlockTime)}
-              </span>
-              <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-                Unlock Date
-              </span>
-            </>
-          ) : (
-            <>
-              <span className={cn(metricValueClass, activeClass)}>
-                {formatExternalMetricAmount(position, position.activeYfi)}
-              </span>
-              <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-                Active
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex w-24 flex-col items-center md:items-end">
-          {isVeYfi ? (
-            <>
-              <span className={cn(metricValueClass, "text-neutral-900")}>
-                {isVeYfiUnlocked ? "Unlocked" : "Locked"}
-              </span>
-              <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-                Status
-              </span>
-            </>
-          ) : (
-            <>
-              <span className={cn(metricValueClass, unstakingClass)}>
-                {formatExternalMetricAmount(position, position.unstakingYfi)}
-              </span>
-              <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-                Unstaking
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex w-24 flex-col items-end">
-          {isVeYfi ? (
-            <>
-              <span className={cn(metricValueClass, "text-neutral-900")}>
-                {position.boostMultiplier.toFixed(2)}x
-              </span>
-              <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-                Boost
-              </span>
-            </>
-          ) : (
-            <>
-              <span
-                className={cn(
-                  metricValueClass,
-                  "transition-colors",
-                  withdrawableClass
-                )}
-              >
-                {formatExternalMetricAmount(position, position.withdrawableYfi)}
-              </span>
-              <span
-                className={cn(
-                  "mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide",
-                  position.withdrawableYfi > 0n
-                    ? "text-disco-700"
-                    : "text-neutral-500"
-                )}
-              >
-                Withdrawable
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="hidden shrink-0 flex-col items-end md:flex md:w-52 lg:w-56">
-        <span className="font-number font-bold text-xl text-neutral-900">
-          {formatTokenAmount(position.balanceYfi)} YFI
+          <span className="text-sm text-neutral-600">{position.subLabel}</span>
         </span>
-        <span className="mt-0.5 text-[10px] font-sans font-bold uppercase tracking-wide text-neutral-500">
-          Total Position
+      </span>
+      {isVeYfi ? (
+        <span className={metricsClass}>
+          <Metric label={copy.total} value={`${total} YFI`} />
+          <Metric label={copy.unlock} value={position.unlockTime ? formatUnlockDate(position.unlockTime) : "—"} />
+          <Metric label={copy.status} value={!position.unlockTime ? "—" : position.unlockTime <= now ? copy.unlocked : copy.locked} />
+          <Metric label={copy.boost} value={`${position.boostMultiplier.toFixed(2)}×`} />
         </span>
-      </div>
+      ) : (
+        <BalanceDetails
+          symbol={symbol}
+          total={total}
+          active={formatExternalMetricAmount(position, position.activeYfi)}
+          unstaking={formatExternalMetricAmount(position, position.unstakingYfi)}
+          withdrawable={formatExternalMetricAmount(position, position.withdrawableYfi)}
+          hasReleased={position.withdrawableYfi > 0n}
+        />
+      )}
     </a>
   );
 }

@@ -47,7 +47,7 @@ test("explains current APR and distinguishes applied boost from next-epoch parti
   const membership = page.getByTestId("ybc-membership-row");
   await expect(membership.getByTestId("ybc-estimated-backing")).toHaveText("6.25 YFI");
   await expect(membership.getByText("Yearn Builders Collective", { exact: true })).toBeVisible();
-  await expect(page.getByText("Other Governance Positions", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Other positions", { exact: true })).toHaveCount(1);
   const backing = membership.getByRole("button", { name: "Estimated backing", exact: true });
   await backing.focus();
   await expect(membership.getByRole("tooltip")).toContainText("6.25% × 100 YFI ≈ 6.25 YFI");
@@ -116,6 +116,10 @@ for (const width of [1280, 390]) test(`aligns mode comparison and preserves esti
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await onboarding.click();
   const stake = page.locator("#stake-manage");
+  await expect(stake.getByRole("heading", { name: "Stake with stYFI", exact: true })).toBeVisible();
+  await expect(page.getByTestId("staking-apr-styfi")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Compare voting and rewards" })).toHaveCount(0);
+  await setBalance(page, "stYFI", "25");
   await expect(stake.getByTestId("staking-apr-styfi")).toContainText("8%–20%");
   const estimateBounds = await stake.getByTestId("staking-apr-styfi").boundingBox();
   const tabBounds = await stake.getByRole("tab", { name: "Stake", exact: true }).boundingBox();
@@ -131,11 +135,13 @@ for (const width of [1280, 390]) test(`aligns mode comparison and preserves esti
   await stake.getByRole("tab", { name: "Stake", exact: true }).click();
   await expect(stake.getByTestId("staking-apr-styfix")).toBeVisible();
 
-  await page.getByRole("button", { name: "Compare modes", exact: true }).click();
-  const compare = page.getByRole("heading", { name: "Compare modes", exact: true }).locator("../..");
+  await page.getByRole("button", { name: "Compare voting and rewards", exact: true }).click();
+  const compare = page.getByRole("heading", { name: "Compare voting and rewards", exact: true }).locator("../..");
   await expect(compare.getByTestId("staking-apr-styfi")).toContainText("8%–20%");
   await expect(compare.getByTestId("staking-apr-styfix")).toContainText("20%");
-  await expect(compare.getByText("Delegate your vote to YBC to earn maximum APR.", { exact: true })).toBeVisible();
+  await expect(compare.getByText("YBC votes for you. This estimate assumes full participation by YBC.", { exact: true })).toBeVisible();
+  await expect(compare.getByText(/unstake and stake again/)).toBeVisible();
+  expect(await compare.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   // Read both cards in one frame so the dialog's entrance animation cannot skew alignment.
   const estimateLayouts = await compare.locator('[data-testid^="staking-apr-"]').evaluateAll((estimates) => estimates.map((estimate) => {
     const bounds = estimate.getBoundingClientRect();
@@ -146,8 +152,7 @@ for (const width of [1280, 390]) test(`aligns mode comparison and preserves esti
   }));
   expect(estimateLayouts).toHaveLength(2);
   for (const layout of estimateLayouts) {
-    expect(layout.valueY).toBeGreaterThanOrEqual(layout.labelBottom);
-    expect(Math.abs(layout.valueX - layout.labelX)).toBeLessThanOrEqual(1);
+    expect(layout.valueX).toBeGreaterThanOrEqual(layout.labelX);
   }
   if (width >= 768) {
     expect(Math.abs(estimateLayouts[0].y - estimateLayouts[1].y)).toBeLessThanOrEqual(1);

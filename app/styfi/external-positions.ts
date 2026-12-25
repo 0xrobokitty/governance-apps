@@ -43,8 +43,8 @@ export function deriveExternalPositions(
   const isEpochZero = currentEpoch === 0;
 
   for (const token of veyfiAccount.llyfiTokens) {
-    const totalStaked =
-      token.stakedBalance + token.cooldownBalance + token.withdrawable;
+    // The remaining stream already includes the part that can be withdrawn now.
+    const totalStaked = token.stakedBalance + token.cooldownBalance;
 
     if (totalStaked <= 0n) continue;
 
@@ -70,7 +70,7 @@ export function deriveExternalPositions(
       activeBalanceYfi,
       boostMultiplier: token.veyfiBoost ?? 1,
       effectiveApr: llyfiApr.effectiveApr ?? 0,
-      href: "/veyfi?focus=manage#llyfi-ledger",
+      href: `/veyfi?focus=manage&locker=${encodeURIComponent(token.symbol)}#llyfi-ledger`,
     });
   }
 

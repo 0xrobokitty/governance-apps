@@ -1,8 +1,9 @@
 "use client";
 
 import { GovernanceAppNotice } from "../GovernanceShell";
-import { useConnectModal } from "@/web3/wallet-ui";
+import { useChainModal, useConnectModal } from "@/web3/wallet-ui";
 import { useIdentity } from "@/state/identity";
+import { Button } from "@/components/ui/Button";
 import { StatsBar } from "@/components/ui/StatsBar";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { formatPercent, formatTokenAmount } from "@/lib/format";
@@ -13,7 +14,7 @@ import {
 import { useStyfiApr } from "@/lib/hooks/useStyfiApr";
 import { useVeyfiAccount, useVeyfiStats } from "@/lib/hooks/useVeyfi";
 import { StyfiCockpit } from "./components/StyfiCockpit";
-import { AccountSummary } from "./components/AccountSummary";
+import { AccountSummary, OtherPositions } from "./components/AccountSummary";
 import type { StyfiAsset } from "./components/types";
 import { styfiCopy as copy } from "./messages";
 import { MockControls } from "./components/MockControls";
@@ -37,22 +38,22 @@ import {
 
 function deriveBalances(account: StyfiAccountState) {
   const styfiActive = account.styfiActive;
-  const styfiUnstaking = account.styfiInCooldown;
+  const styfiUnstaking = account.styfiInCooldown + account.styfiUnlocked;
   const styfiWithdrawable = account.styfiWithdrawable;
-  const styfiTotalRaw = styfiActive + styfiUnstaking + account.styfiUnlocked;
+  const styfiTotalRaw = styfiActive + styfiUnstaking;
   const styfiTotal = styfiTotalRaw > 0n ? styfiTotalRaw : styfiWithdrawable;
 
   const styfixActive =
     account.styfiX.assetsActive > 0n
       ? account.styfiX.assetsActive
       : account.styfiX.sharesActive;
-  const styfixUnstaking =
+  const styfixUnstaking = account.styfiX.assetsUnlocked + (
     account.styfiX.assetsInCooldown > 0n
       ? account.styfiX.assetsInCooldown
-      : account.styfiX.sharesInCooldown;
+      : account.styfiX.sharesInCooldown);
   const styfixWithdrawable = account.styfiX.assetsWithdrawable;
   const styfixTotalRaw =
-    styfixActive + styfixUnstaking + account.styfiX.assetsUnlocked;
+    styfixActive + styfixUnstaking;
   const styfixTotal = styfixTotalRaw > 0n ? styfixTotalRaw : styfixWithdrawable;
 
   return {
@@ -76,27 +77,41 @@ type StyfiPageClientProps = {
 };
 
 export function StyfiPageClient({ hostname }: StyfiPageClientProps) {
+  const { address } = useIdentity();
   const { usesMockBackend } = useProtocol();
+  const [lastAddress, setLastAddress] = useState(address);
+  const [initialAsset, setInitialAsset] = useState<StyfiAsset>();
+  // Carry an explicit voting choice across connection only. Every wallet
+  // gets a fresh form and switching or disconnecting resets the preference.
+  if (address !== lastAddress) {
+    setLastAddress(address);
+    if (lastAddress) setInitialAsset(undefined);
+  }
 
   return (
     <>
-      <StyfiPageShell hostname={hostname} />
+      <StyfiPageShell key={address} hostname={hostname} initialAsset={initialAsset} onChooseBeforeConnect={setInitialAsset} />
       {usesMockBackend && <MockControls />}
     </>
   );
 }
 
-function StyfiPageShell({ hostname }: StyfiPageClientProps) {
+function StyfiPageShell({ hostname, initialAsset, onChooseBeforeConnect }: StyfiPageClientProps & {
+  initialAsset?: StyfiAsset;
+  onChooseBeforeConnect: (asset: StyfiAsset) => void;
+}) {
   const { isConnected, isWrongNetwork } = useIdentity();
+  const { openChainModal } = useChainModal();
   const { openConnectModal } = useConnectModal();
   const { data: apr } = useStyfiApr();
   const { data: stats } = useStyfiStats();
-  const { data: account, isLoading: isAccountLoading } = useStyfiAccount();
-  const { data: veyfiAccount, isLoading: isVeyfiLoading } = useVeyfiAccount();
+  const staking = useStyfiAccount();
+  const account = staking.isError ? null : staking.data;
+  const { data: veyfiAccount, isLoading: isVeyfiLoading, isError: isVeyfiError } = useVeyfiAccount();
   const { data: veyfiStats } = useVeyfiStats();
   const { globalData } = useProtocol();
   const { epochInfo, now } = useEpochClock({ tickMs: 60_000 });
-  const [selectedAsset, setSelectedAsset] = useState<StyfiAsset>();
+  const [selectedAsset, setSelectedAsset] = useState<StyfiAsset | undefined>(initialAsset);
   const cockpitRef = useRef<HTMLDivElement>(null);
   const { nudge, dismiss } = useCrossChainNudge({
     currentApp: "styfi",
@@ -107,15 +122,19 @@ function StyfiPageShell({ hostname }: StyfiPageClientProps) {
     setSelectedAsset(asset);
   }, []);
 
-  const handleHeroSelect = useCallback((asset: StyfiAsset) => {
+  const [activeTab, setActiveTab] = useState<"stake" | "unstake">("stake");
+  const handleHeroSelect = useCallback((asset: StyfiAsset, withdraw = false) => {
     setSelectedAsset(asset);
-    setTimeout(() => {
-      cockpitRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }, 100);
-  }, []);
+    setActiveTab(withdraw ? "unstake" : "stake");
+    if (!isConnected) {
+      onChooseBeforeConnect(asset);
+      return;
+    }
+    const target = cockpitRef.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }, [isConnected, onChooseBeforeConnect]);
 
   // Resolve the initial selection once, without an effect-driven render.
   if (selectedAsset === undefined && account) {
@@ -217,14 +236,14 @@ function StyfiPageShell({ hostname }: StyfiPageClientProps) {
     <Tooltip content={stakedTooltipContent} side="bottom">
       <button
         type="button"
-        className="cursor-help border-b border-dotted border-neutral-400 transition-colors hover:text-neutral-700 focus:outline-none focus-visible:text-neutral-700"
+        className="min-h-10 min-w-10 cursor-help border-b border-dotted border-neutral-400 transition-colors hover:text-neutral-700 focus:outline-none focus-visible:text-neutral-700"
         aria-label="View ecosystem staking breakdown"
       >
         {globalStakedLabel} ({stakedPercentage}%)
       </button>
     </Tooltip>
   ) : "-- YFI";
-  const isSummaryLoading = isAccountLoading || isVeyfiLoading;
+  const hasStake = !!balances && (balances.styfi.total > 0n || balances.styfix.total > 0n);
 
   return (
     <div className="space-y-0">
@@ -259,34 +278,50 @@ function StyfiPageShell({ hostname }: StyfiPageClientProps) {
       />
       <GovernanceAppNotice placement="after-stats" />
 
-      <main className="container mx-auto px-4 md:px-6 pt-8 space-y-6 pb-24">
-        <CrossAppNudge nudge={nudge} onDismiss={dismiss} />
-
+      <div className="container mx-auto px-4 md:px-6 pt-6 space-y-6 pb-16">
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 md:text-3xl">
+          {copy.accountSummary.title}
+        </h1>
         <AccountSummary
-          now={now}
           selectedAsset={activeAsset}
           onSelectAsset={handleHeroSelect}
           balances={balances}
-          externalPositions={externalPositions}
-          ybcMembership={apr?.account?.ybcMembership}
-          hostname={hostname}
-          isLoading={isSummaryLoading}
+          isLoading={staking.isLoading}
           isConnected={isConnected}
           isWrongNetwork={isWrongNetwork}
           onConnect={openConnectModal}
-          connectLabel={copy.page.connectBanner.cta}
-          connectBody={copy.page.connectBanner.body}
-          wrongNetworkBody={copy.page.connectBanner.wrongNetwork}
         />
 
+        {isWrongNetwork && openChainModal && (
+          <Button variant="secondary" onClick={openChainModal}>{copy.page.switchNetwork}</Button>
+        )}
+        {isConnected && !isWrongNetwork && staking.isError && (
+          <Button variant="secondary" disabled={staking.isFetching} onClick={() => void staking.refetch()}>{copy.page.retry}</Button>
+        )}
 
-        <div id="stake-manage" ref={cockpitRef} className="scroll-mt-8">
-          <StyfiCockpit
-            selectedAsset={activeAsset}
-            onSelectAsset={handleSelectAsset}
-          />
+        <div id="stake-manage" ref={cockpitRef} tabIndex={-1} className="scroll-mt-24 rounded-box focus-visible:outline-2 focus-visible:outline-yearn-blue">
+          {isConnected && !isWrongNetwork && !!balances && (
+            <StyfiCockpit
+              selectedAsset={activeAsset}
+              onSelectAsset={handleSelectAsset}
+              hasStake={hasStake}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+            />
+          )}
         </div>
 
+        {isConnected && !isWrongNetwork && (
+          <OtherPositions
+            now={now}
+            externalPositions={externalPositions}
+            ybcMembership={apr?.account?.ybcMembership}
+            hostname={hostname}
+            isLoading={isVeyfiLoading}
+            unavailable={isVeyfiError}
+          />
+        )}
+        <CrossAppNudge nudge={nudge} onDismiss={dismiss} />
         <ContractsFooter
           contracts={[
             { label: "YFI Token", address: YFI_ADDRESS },
@@ -299,7 +334,7 @@ function StyfiPageShell({ hostname }: StyfiPageClientProps) {
             },
           ]}
         />
-      </main>
+      </div>
     </div>
   );
 }

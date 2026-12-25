@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { isPositionPending, usePositionAmount } from "@/lib/hooks/usePositionAmount";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIdentity } from "@/state/identity";
 import { Button } from "@/components/ui/Button";
@@ -33,9 +34,10 @@ export function StakeTab({ asset }: Props) {
   const { data: styfiData, isLoading: isStyfiLoading } = useStyfiAccount();
 
   const { write: stake, state: stakeState } = useStyfiStake();
-  const { write: approve, isLoading: approveLoading } = useTokenApprove();
+  const { write: approve, isLoading: approving, state: approval } = useTokenApprove();
+  const approveLoading = approving || (approval && isPositionPending(approval));
 
-  const [input, setInput] = useState<string>("");
+  const [input, setInput] = usePositionAmount(stakeState);
   const { amount, isValid } = useMemo(() => parseAmount(input || "0"), [input]);
 
   const spender = asset === "stYFI" ? SPENDER_STYFI : SPENDER_STYFIX;
@@ -49,10 +51,7 @@ export function StakeTab({ asset }: Props) {
   const needsApproval = isValid && amount > allowance;
   const insufficientBalance = isValid && amount > yfiBalance;
 
-  const isSubmitting =
-    stakeState.status === "signing" ||
-    stakeState.status === "submitted" ||
-    stakeState.status === "mining";
+  const isSubmitting = isPositionPending(stakeState);
 
   const isLoading = isIdentityLoading || isStyfiLoading;
 
@@ -90,14 +89,13 @@ export function StakeTab({ asset }: Props) {
       return;
     }
     await stake(asset, amount);
-    setInput("");
   };
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-neutral-600">{copy.stakeTab.amountLabel}</p>
-        <div className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+        <div className="flex flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] font-medium text-neutral-600">
           <span className="">{formatTokenAmount(outputAmount)} YFI</span>
           <span className="text-lg text-neutral-400">&rarr;</span>
           <span className="">
@@ -107,6 +105,7 @@ export function StakeTab({ asset }: Props) {
       </div>
 
       <AmountInput
+        aria-label={copy.stakeTab.amountLabel}
         value={input}
         onChange={setInput}
         onMaxClick={onMax}
@@ -119,18 +118,13 @@ export function StakeTab({ asset }: Props) {
         disabled={isLoading || approveLoading || isSubmitting}
       />
 
+      {needsApproval && !insufficientBalance && <p className="text-sm text-neutral-600">{copy.stakeTab.approvalHint}</p>}
       <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-3 sm:justify-end">
         {needsApproval ? (
           <Button
             variant="secondary"
             onClick={handleApprove}
-            disabled={
-              !canTransact ||
-              blacklistStatus === "blocked" ||
-              !isValid ||
-              amount <= 0n ||
-              approveLoading
-            }
+            disabled={isDisabled}
             isLoading={approveLoading}
           >
             {copy.stakeTab.approve}
@@ -142,7 +136,7 @@ export function StakeTab({ asset }: Props) {
             disabled={isDisabled}
             isLoading={isSubmitting}
           >
-            {copy.stakeTab.stake}
+            {copy.stakeTab.stake(modeLabel(asset))}
           </Button>
         )}
 

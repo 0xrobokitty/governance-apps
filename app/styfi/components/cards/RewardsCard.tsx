@@ -1,5 +1,7 @@
 "use client";
 
+import { isPositionPending } from "@/lib/hooks/usePositionAmount";
+
 import { useMemo } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -45,16 +47,14 @@ export function RewardsCard() {
     !data ||
     blacklistStatus === "blocked" ||
     claimable === 0n ||
-    state.status === "signing" ||
-    state.status === "submitted" ||
-    state.status === "mining";
+    isPositionPending(state);
 
   if (isLoading) {
     return (
       <Card className="h-full flex flex-col justify-between min-h-[300px] p-0 overflow-hidden border border-border">
         <div className="p-6 space-y-6">
           <Skeleton className="h-6 w-32" />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Skeleton className="h-4 w-20" />
               <Skeleton className="h-10 w-24" />
@@ -80,9 +80,8 @@ export function RewardsCard() {
 
   if (!data) {
     return (
-      <Card className="h-full min-h-[300px] space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-neutral-500">{copy.rewards.title}</h3>
-        <AprBreakdown snapshot={apr} isLoading={isAprLoading} />
+      <Card className="min-w-0 space-y-4">
+        <h2 className="text-lg font-semibold text-neutral-900">{copy.rewards.title}</h2>
         <div className="flex items-center gap-3 border-t border-border pt-4">
           <IconWallet className="h-5 w-5 shrink-0 text-neutral-400" />
           <p className="text-sm text-neutral-500">
@@ -94,12 +93,12 @@ export function RewardsCard() {
   }
 
   return (
-    <Card className="h-full flex flex-col p-0 border border-border bg-surface">
+    <Card className="min-w-0 flex flex-col p-0 border border-border bg-surface">
       <div className="p-6 space-y-6 flex-1">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-neutral-500">
+          <h2 className="text-lg font-semibold text-neutral-900">
             {copy.rewards.title}
-          </h3>
+          </h2>
         </div>
 
         {blacklistStatus === "blocked" && (
@@ -108,10 +107,12 @@ export function RewardsCard() {
           </Banner>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
-          <AprBreakdown snapshot={apr} isLoading={isAprLoading} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {(isAprLoading || !apr || apr.status !== "available" || (apr.account && apr.account.totalActive > 0n)) && (
+            <AprBreakdown snapshot={apr} isLoading={isAprLoading} />
+          )}
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Tooltip
               content={copy.rewards.token.tooltip(data.rewardToken.symbol)}
               side="top"
@@ -120,7 +121,7 @@ export function RewardsCard() {
                 type="button"
                 onClick={event => event.currentTarget.focus()}
                 onKeyDown={event => { if (event.key === "Escape") event.currentTarget.blur(); }}
-                className="relative cursor-help text-xs font-bold text-neutral-500 underline decoration-dotted decoration-neutral-400 underline-offset-4 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+                className="relative min-h-10 cursor-help text-xs font-bold text-neutral-500 underline decoration-dotted decoration-neutral-400 underline-offset-4 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
               >
                 {copy.rewards.token.label}
               </button>
@@ -140,9 +141,9 @@ export function RewardsCard() {
                 {rewardApy && (
                   <Badge
                     variant="success"
-                    className="text-[10px] h-5 px-1.5 font-bold"
+                    className="text-xs px-1.5 font-semibold"
                   >
-                    +{rewardApy} APY
+                    {copy.rewards.vaultYield(rewardApy)}
                   </Badge>
                 )}
               </div>
@@ -162,16 +163,16 @@ export function RewardsCard() {
 
       <div className="bg-neutral-50 border-t border-border p-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between rounded-b-[calc(var(--radius-box)-2px)]">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-neutral-400">
+          <p className="text-sm font-semibold text-neutral-600">
             {copy.rewards.claim.label}
           </p>
           <div className="flex flex-col">
             <span
-              className={`text-3xl font-number font-bold tracking-tight ${
+              className={`font-number font-semibold tracking-tight [overflow-wrap:anywhere] ${rewardValueLabel ? "text-3xl" : "text-sm"} ${
                 claimable > 0n ? "text-neutral-900" : "text-neutral-400"
               }`}
             >
-              {rewardValueLabel ?? "$0.00"}
+              {rewardValueLabel ?? copy.rewards.missingValue}
             </span>
             <span className="text-sm font-number text-neutral-500 font-medium">
               {`${formatTokenAmount(
@@ -187,11 +188,7 @@ export function RewardsCard() {
           size="lg"
           className="w-full sm:w-auto min-w-[140px] shadow-sm font-bold"
           disabled={isDisabled}
-          isLoading={
-            state.status === "signing" ||
-            state.status === "submitted" ||
-            state.status === "mining"
-          }
+          isLoading={isPositionPending(state)}
           onClick={() => write()}
         >
           {state.status === "success" ? (

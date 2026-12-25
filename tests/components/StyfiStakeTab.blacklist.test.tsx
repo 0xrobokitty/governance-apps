@@ -69,6 +69,18 @@ describe("stYFI StakeTab blacklist behavior", () => {
     });
   });
 
+  it("preserves rejected and pending stake amounts, then clears on success", () => {
+    const { rerender } = renderWithProviders(<StakeTab asset="stYFI" />);
+    const input = screen.getByPlaceholderText("0.00");
+    fireEvent.change(input, { target: { value: "2" } });
+    for (const status of ["pending", "error", "signing", "success"]) {
+      mockUseStyfiStake.mockReturnValue({ write: vi.fn(), state: { status } });
+      rerender(<StakeTab asset="stYFI" />);
+      expect(input).toHaveValue(status === "success" ? "" : "2");
+      if (status === "pending") expect(input).toBeDisabled();
+    }
+  });
+
   it("keeps staking enabled when blacklist status is unknown", () => {
     renderWithProviders(<StakeTab asset="stYFI" />);
 

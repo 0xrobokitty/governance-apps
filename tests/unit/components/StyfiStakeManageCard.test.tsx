@@ -28,7 +28,8 @@ vi.mock("@/app/styfi/components/cards/stake/UnstakeTab", () => ({
 
 function Subject() {
   const [asset, setAsset] = useState<StyfiAsset>("stYFI");
-  return <StakeManageCard selectedAsset={asset} onSelectAsset={setAsset} />;
+  const [tab, setTab] = useState<"stake" | "unstake">("stake");
+  return <StakeManageCard hasStake activeTab={tab} onTabChange={setTab} selectedAsset={asset} onSelectAsset={setAsset} />;
 }
 
 describe("stYFI management APR", () => {

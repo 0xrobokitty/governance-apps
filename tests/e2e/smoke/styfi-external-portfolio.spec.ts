@@ -17,12 +17,12 @@ test("shows external portfolio and opens veYFI in a new tab", async ({
   await setBalance(page, "stYFI", "25");
 
   await expect(
-    page.getByText(/other governance positions/i)
+    page.getByRole("heading", { name: "Other positions" })
   ).toBeVisible();
 
   const veyfiRow = page
     .getByTestId("external-position-row")
-    .filter({ hasText: /veyfi/i });
+    .filter({ hasText: "Migrated lock" });
   await expect(veyfiRow).toBeVisible();
 
   const [newPage] = await Promise.all([

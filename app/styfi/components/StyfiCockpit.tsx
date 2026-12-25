@@ -9,28 +9,16 @@ import { resetMockStyfiStore } from "@/lib/clients/styfi/mock";
 import { resetMockVeyfiStore } from "@/lib/clients/veyfi/mock";
 import { useProtocol } from "@/state/protocol";
 import { RewardsCard } from "./cards/RewardsCard";
-import { StakeManageCard } from "./cards/StakeManageCard";
+import { StakeManageCard, type StakeManageProps } from "./cards/StakeManageCard";
 import { styfiCopy as copy } from "../messages";
-import type { StyfiAsset } from "./types";
 
-type Props = {
-  selectedAsset: StyfiAsset;
-  onSelectAsset: (asset: StyfiAsset) => void;
-};
-
-export function StyfiCockpit({
-  selectedAsset,
-  onSelectAsset,
-}: Props) {
+export function StyfiCockpit(props: StakeManageProps) {
   const { usesMockBackend } = useProtocol();
 
   return (
     <div className="space-y-6">
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <StakeManageCard
-          selectedAsset={selectedAsset}
-          onSelectAsset={onSelectAsset}
-        />
+        <StakeManageCard {...props} />
         <div id="rewards" className="scroll-mt-8">
           <RewardsCard />
         </div>
