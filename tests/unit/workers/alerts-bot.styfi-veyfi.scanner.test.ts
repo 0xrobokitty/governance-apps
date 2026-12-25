@@ -29,6 +29,7 @@ import {
   scanChunkForActionsWithProgress as scanCanonicalChunkForActionsWithProgress,
   type ChunkScanOptions,
 } from "@/workers/alerts-bot/src/domains/styfi-veyfi/scanner";
+import { RpcRequestError } from "@/workers/alerts-bot/src/rpc";
 import type {
   RpcBlock,
   RpcClient,
@@ -1566,6 +1567,30 @@ describe("stYFI/veYFI strict scanner", () => {
       true,
     );
     expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a rejected direct stYFI exit transaction batch as an RPC lookup failure", async () => {
+    const blockNumber = 549;
+    const owner = addressOf(blockNumber);
+    const txHash = hashOf(blockNumber);
+    const result = await scanChunkForActionsWithProgress(
+      createRpc({
+        logs: [
+          burnLog({ blockNumber, logIndex: 0, txHash, owner, shares: 4n * ONE }),
+          withdrawLog({ blockNumber, logIndex: 1, txHash, owner, assets: 10n * ONE, shares: 10n * ONE }),
+        ],
+        getTransactionByHash: async () => {
+          throw new RpcRequestError("unavailable", "batch", undefined, undefined, 503, false, "http");
+        },
+      }),
+      blockNumber,
+      blockNumber,
+      { domainId: "styfi" },
+    );
+    expect(result).toMatchObject({
+      lastProcessedBlock: blockNumber - 1,
+      failure: { code: "lookup_failed", blockNumber },
+    });
   });
 
   it.each(DIRECT_STYFI_EXIT_CASES)(

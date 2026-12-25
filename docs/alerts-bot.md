@@ -24,6 +24,148 @@ Worker name.
 No command in this document should be run against production until the code
 review and local verification gates pass.
 
+## Recover an existing six-stream deployment
+
+Use this procedure for a delivery gap. The private five-stream rollout below is historical.
+Keep `governance-alerts-bot-v2`, the existing `ALERT_STATE` namespace, object names,
+`state:v1`, `sent:` receipts and all Telegram destinations. Website deployments do
+not update this Worker. Do not start a new generation or move a cursor.
+
+### Diagnose before changing production
+
+From a clean, reviewed checkout with the pinned Node and npm versions, use fish.
+Verify the Cloudflare account, existing deployment, one-minute schedule, flags,
+`DAO_APP` service binding and secret names. Record the current version and any
+intentional production overrides. If the account or Worker is wrong, stop.
+
+```fish
+npm ci
+set cfg wrangler.alerts.jsonc
+npx wrangler whoami
+npx wrangler deployments status --config $cfg
+npx wrangler secret list --config $cfg
+read --prompt-str 'Existing v2 HTTPS origin without trailing slash: ' alerts_url
+read --silent --prompt-str 'Existing ADMIN_TOKEN: ' alerts_admin_token
+function read_alerts_status
+    printf 'Authorization: Bearer %s\n' "$alerts_admin_token" |
+        curl -q --proto '=https' --max-time 20 --fail --silent --show-error --header @- "$alerts_url/status" |
+        jq '.domains[] | {domain, objectName, enabled, status, stale, caughtUp,
+            lastRunAt, lastSuccessAt, cursorBlock, lastObservedHead, lastErrorCode,
+            lastFailure, rpcSource, rpcFallbackUntil, rpcNotice, telegramRetryAfterUntil,
+            messagingVersion, messagingPendingBlock}'
+end
+read_alerts_status
+sleep 75
+read_alerts_status
+```
+
+Get the exact origin from the existing Worker's dashboard. Keep the token local.
+Use a second terminal for `npx wrangler tail --config wrangler.alerts.jsonc --format pretty`.
+Look for `alert_dispatch_failed` and `alert_run_failed`. The latter includes the
+stage, method and controlled failure details. Older versions can report successful
+cron invocations even if all streams failed, and lack the newer status fields.
+Timestamps are Unix seconds. Compare at least two samples with the public chain head.
+
+| Observation | Recovery |
+| --- | --- |
+| No fresh runs across enabled streams | Check Cloudflare Cron Events, exceptions, billing and limits. Restore the existing `* * * * *` trigger if missing. Check dispatch errors and the existing Durable Object binding. |
+| RPC head, cursor validation or historical read failure | Check quota, allowlists and archive access. Restore `RPC_URL` using the existing approved Ethereum mainnet archive service. Verify exact block-hash reads at the backlog, log ranges, batches and YBC tracing. A working latest head alone is insufficient. |
+| Telegram HTTP 401 | Verify the existing bot credential. Restore `TELEGRAM_BOT_TOKEN` only if invalid. |
+| Telegram HTTP 403 or 400 | Verify membership, posting rights and the original chat for that stream. For 400 also check message formatting. Respect any persisted 429 backoff. |
+| Queue advancing or `message_cap_reached` | Allow the scheduled runs to drain it. Check the original chats. Some delayed events still post, while stale yETH daily prompts are suppressed. |
+| Reorg, invalid state, evidence or accounting error | Preserve the cursor, error code, block and redacted logs. Stop and investigate the specific failure. Never skip the event. |
+
+A repaired provider, permission or trigger can restore service on the current version.
+Secret changes create deployments. Only update confirmed bad values via the interactive
+`npx wrangler secret put NAME --config $cfg` prompt, then check status again.
+
+### Replace a retired RPC
+
+The six streams share the alerts Worker's private `RPC_URL`. In the verified
+account, update it first to let the current release resume from its saved cursors.
+Enter the full approved HTTPS Ethereum mainnet archive URL at the hidden prompt.
+This command immediately deploys a new version of the existing Worker. Record
+that version for rollback before releasing code. If Wrangler proposes creating a
+Worker, cancel and recheck the account and name.
+
+```fish
+npx wrangler secret put RPC_URL --config $cfg
+npx wrangler deployments status --config $cfg
+sleep 75
+read_alerts_status
+```
+
+Check any configured backup separately. Never reuse the retired endpoint.
+A website build, a change to `NEXT_PUBLIC_RPC_URLS`, or a local dotenv edit
+will not rotate this secret. Keep private provider keys out of browser builds.
+
+### Telegram outage and recovery notices
+
+After this code release, the first blocking RPC failure in an enabled stream
+sends a warning directly to that stream's existing chat. This includes missing
+RPC configuration, rejected requests, failed lookups, and a stalled or lagging
+chain head. Successful retries inside a scan and optional enrichment failures
+do not trigger announcements. The message uses fixed copy and a stream label.
+There is no new bot, destination, secret, or migration.
+
+Each object persists `rpcNotice` across restarts. `since` is the incident start,
+`announced` indicates an acknowledged warning, and `retryAt` limits retries of
+failed sends to one attempt per five minutes. Telegram's longer `retry_after`
+also applies. Check `alert_rpc_notice_failed` in logs if a notice cannot post.
+The original scan result, cursor and event receipts are independent of notices.
+An unacknowledged send can still duplicate on retry.
+
+A successful backup can deliver events while the incident remains open.
+The bot sends one recovery after a warned stream catches up on the primary
+with room under the send cap. It then clears the incident. A rotation completed
+before this code release will not generate a retrospective incident.
+Cron outages, missing Telegram access or a failing Durable Object can prevent
+notices entirely. Monitor run age and scheduled errors independently.
+
+### Optional RPC recovery
+
+The primary remains required. A separate operator-approved HTTPS mainnet archive RPC
+can be configured as the secret `RPC_FALLBACK_URL`. It must support the same reads
+and traces. Use a distinct URL without userinfo or a fragment. No default provider
+is added. An absent, duplicate or invalid backup is ignored.
+
+For a stream with a saved cursor hash, a direct RPC timeout, network failure,
+HTTP 401/402/403/408/429/5xx, recognized missing historical state, or frozen or
+lagging head schedules the backup for the next run for up to ten minutes.
+The Worker validates the saved cursor number and hash before scanning and uses
+one provider for the whole run. A failed backup scan returns to primary on the
+next run. No retry is performed inside a Telegram send. Scanner errors that have
+lost their underlying transport classification still require inspection.
+
+### Deploy in place
+
+Run the local release gates below. Check all six flags, the DAO vote flag and
+the yETH messaging upgrade. Preserve intentional flag overrides explicitly with
+`--var KEY:value` on both commands. Configured values still take precedence over
+additional remote variables retained by `--keep-vars`.
+
+```fish
+npx wrangler deploy --dry-run --config $cfg --keep-vars
+npx wrangler deploy --config $cfg --keep-vars
+npx wrangler deployments status --config $cfg
+```
+
+If adding a verified backup, use `npx wrangler secret put RPC_FALLBACK_URL --config $cfg`
+after deploying the code. Verify the resulting version again. Check the same
+status function across multiple ticks, with `enabled: true`, `stale: false`, moving
+cursors, then `caughtUp: true` and no errors. Verify yETH stays on messaging
+version 2 and its pending block clears. Check Telegram for an expected event.
+A cursor alone does not establish that a specific post arrived.
+
+```fish
+set -e alerts_admin_token
+functions -e read_alerts_status
+```
+
+For a regression, use Cloudflare Deployments to restore the recorded compatible
+v2 version. Check secret bindings and cron separately, then repeat the checks.
+Never run an older scanner without auction support against enabled upgraded yETH.
+
 ## Production shape
 
 | Worker | Purpose during rollout | Destination |
@@ -172,7 +314,10 @@ confirmed head, caught-up state, last run and success times, last error code,
 and Telegram backoff expiry. A saved run error makes `caughtUp` false. Failures
 after fetching the chain head retain that head without advancing the cursor.
 
-There is no automatic health monitor in this release. During replay and the
+A missing run or one older than five minutes is stale. A disabled or stale stream
+cannot report caught up. A failed dispatch rejects the scheduled task after all
+enabled streams settle. A frozen confirmed head at the cursor for more than five
+minutes also reports a failure. No external monitor is installed. During replay and the
 first production week, check status and structured logs manually. A scanner,
 context, rendering, cursor-hash, RPC, or Telegram failure leaves the domain at
 its saved cursor for retry. Unknown monitored data is never silently skipped.
@@ -218,15 +363,15 @@ npx wrangler deploy --dry-run --config wrangler.alerts.jsonc
 git diff --check master...
 ```
 
-The dry run must not deploy. Confirm that all five enable flags remain false
-and that the working tree is clean after the release commit.
+The dry run must not deploy. Confirm the configured flags match the intended
+production rollout and that the working tree is clean after the release commit.
 
 The Worker compatibility date was reviewed and advanced on 3 September 2026.
 Review it at least quarterly. Before each update, inspect the Cloudflare
 compatibility changes since the pinned date. Run this complete gate before
 deployment and repeat the private replay before public enablement.
 
-## Bounded rollout
+## Historical five-stream rollout
 
 Run the private rollout from the clean `agent/data` worktree. Do not merge the
 rebuild into `master` until all five replay histories and the private live

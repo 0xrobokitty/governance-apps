@@ -45,7 +45,7 @@ import type {
   RpcLog,
   RpcTransaction,
 } from "../../rpc";
-import { isRpcRangeTooLargeError } from "../../rpc";
+import { isRpcRangeTooLargeError, RpcRequestError } from "../../rpc";
 import {
   decodeAttributedProtocolCall,
   UnsupportedProtocolCallEnvelopeError,
@@ -2068,7 +2068,9 @@ export async function scanChunkForActionsWithProgress(
           ? "budget_exhausted"
           : elapsedTimeExceeded
             ? "elapsed_time"
-            : (stageError?.code ?? "attribution_failed"),
+            : underlyingError instanceof RpcRequestError
+              ? "lookup_failed"
+              : (stageError?.code ?? "attribution_failed"),
         blockNumber: failureBlock,
       },
     };

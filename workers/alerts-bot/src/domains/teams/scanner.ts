@@ -46,6 +46,7 @@ import type {
 } from "../../product-types";
 import {
   isRpcRangeTooLargeError,
+  RpcRequestError,
   type RpcBlock,
   type RpcClient,
 } from "../../rpc";
@@ -90,7 +91,7 @@ export interface TeamsState {
 }
 
 export interface TeamsScanFailure {
-  readonly code: "range_too_large" | "scan_failed";
+  readonly code: "range_too_large" | "rpc_failed" | "scan_failed";
   readonly reason: string;
   readonly contract: string | null;
   readonly blockNumber: number | null;
@@ -1233,8 +1234,10 @@ export async function scanTeamsBlocks(params: {
       state: params.state,
       actions: Object.freeze([]),
       failure: {
-        code: isRpcRangeTooLargeError(error) ? "range_too_large" : "scan_failed",
-        reason: error instanceof Error ? error.message : "unknown",
+        code: isRpcRangeTooLargeError(error) ? "range_too_large"
+          : error instanceof RpcRequestError ? "rpc_failed" : "scan_failed",
+        reason: error instanceof RpcRequestError ? "rpc_request_failed"
+          : error instanceof Error ? error.message : "unknown",
         ...failureEvidence,
       },
     };

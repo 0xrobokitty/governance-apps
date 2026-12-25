@@ -6,6 +6,7 @@ import {
   createRpcClient,
   isRpcBatchPayloadTooLargeError,
   isRpcRangeTooLargeError,
+  isRpcUnavailable,
 } from "@/workers/alerts-bot/src/rpc";
 
 function jsonRpcResponse(result: unknown): Response {
@@ -697,7 +698,7 @@ describe("RPC transport bounds", () => {
       .mockResolvedValueOnce(Response.json({ jsonrpc: "2.0", id: 2, result: "0x2" }));
     const rpc = createRpcClient("https://rpc.example", fetcher as typeof fetch);
     const assertion = expect(rpc.getBlockNumber()).rejects.toMatchObject({
-      name: "RpcRequestError", message: "RPC request timed out", kind: "local",
+      name: "RpcRequestError", message: "RPC request timed out", kind: "timeout",
     });
     await vi.advanceTimersByTimeAsync(ALERT_RPC_REQUEST_TIMEOUT_MS);
     await assertion;
@@ -714,6 +715,23 @@ describe("RPC transport bounds", () => {
     const rpc = createRpcClient("https://rpc.example", fetcher as typeof fetch);
     await expect(rpc.getBlockNumber()).rejects.toMatchObject({ name: "RpcRequestError", kind: "protocol" });
   });
+  it.each([
+    ["state not available: historical state 0x1234", true],
+    ["missing trie node 0x1234", true],
+    ["execution reverted: missing trie node", false],
+    ["invalid params", false],
+  ])("recognizes unavailable archive state without disclosing provider text (%s)", async (message, retry) => {
+    const rpc = createRpcClient("https://rpc.invalid", async () => Response.json([{
+      jsonrpc: "2.0", id: 1, error: { code: -32000, message },
+    }]));
+    const error = await rpc.call([{ to: "0x" + "1".repeat(40), data: "0x" }], {
+      blockHash: "0x" + "a".repeat(64), requireCanonical: true,
+    }).catch((value: unknown) => value);
+    expect(error).toMatchObject({ method: "eth_call", kind: retry ? "archive" : "provider" });
+    expect(isRpcUnavailable(error)).toBe(retry);
+    expect(JSON.stringify(error)).not.toContain(message);
+  });
+
   it("preserves caller cancellation and forwards it to the transport", async () => {
     const controller = new AbortController();
     const reason = new Error("scanner stopped");
