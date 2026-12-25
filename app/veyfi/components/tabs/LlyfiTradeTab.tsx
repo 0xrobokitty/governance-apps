@@ -1,5 +1,7 @@
 "use client";
 
+import { isPositionPending } from "@/lib/hooks/usePositionAmount";
+
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIdentity } from "@/state/identity";
@@ -19,7 +21,8 @@ import { LlyfiTokenState } from "@/lib/clients/veyfi";
 import { RadioGroup } from "@/components/ui/RadioGroup";
 import { YFI_ADDRESS, SPENDER_REDEMPTION } from "@/lib/constants";
 import { getLlyfiDisplaySymbol } from "@/lib/clients/veyfi/display";
-import { computeTradeQuote } from "@/lib/clients/veyfi/trade-quote";
+import { veyfiCopy as copy } from "../../messages";
+import { lockerTradePreview } from "@/lib/clients/veyfi/trade-quote";
 
 export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
   const { canTransact, yfiBalance, blacklistStatus, address } = useIdentity();
@@ -32,7 +35,8 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
 
   const { write: redeem, state: redeemState } = useLlyfiRedeem();
   const { write: mint, state: mintState } = useLlyfiMint();
-  const { write: approve, isLoading: approveLoading } = useTokenApprove();
+  const { write: approve, isLoading: approving, state: approval } = useTokenApprove();
+  const approveLoading = approving || (approval && isPositionPending(approval));
 
   const { data: yfiAllowance = 0n, refetch: refetchYfiAllowance } =
     useTokenAllowance(YFI_ADDRESS, SPENDER_REDEMPTION);
@@ -46,59 +50,18 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
   const sourceSymbol = isSell ? displaySymbol : "YFI";
   const targetSymbol = isSell ? "YFI" : displaySymbol;
 
-  const exchangeRate = token.exchangeRate;
-  const { hasValidExchangeRate, yfiValue, llyfiValue } = computeTradeQuote({
-    amount,
-    exchangeRate,
-    isSell,
-  });
-  const ONE_E18 = 10n ** 18n;
-
   const feePercent = token.redemption.fee;
-  const feeAmountYfi = (yfiValue * feePercent) / ONE_E18;
-
-  const netOutput = isSell
-    ? yfiValue > feeAmountYfi
-      ? yfiValue - feeAmountYfi
-      : 0n
-    : llyfiValue;
-
-  const remainingCapacityYfi =
-    token.redemption.capacity - token.redemption.used;
-
-  // --- Logic for Constraints & Instructive Errors ---
-  let capExceeded = false;
-  let inventoryExceeded = false;
-  let maxProtocolInput = 0n;
-
-  if (!hasValidExchangeRate) {
-    maxProtocolInput = 0n;
-  } else if (isSell) {
-    // Selling LLYFI. Constraints are on the YFI Output side.
-    const availableGlobalYfi = data?.inventory.availableYfi ?? 0n;
-
-    // The bottleneck is the tighter of (Capacity Remaining) or (Inventory Remaining)
-    const limitYfi =
-      remainingCapacityYfi < availableGlobalYfi
-        ? remainingCapacityYfi
-        : availableGlobalYfi;
-
-    // Convert that YFI limit back to LLYFI input
-    maxProtocolInput = limitYfi * exchangeRate;
-
-    if (yfiValue > remainingCapacityYfi) capExceeded = true;
-    if (yfiValue > availableGlobalYfi) inventoryExceeded = true;
-  } else {
-    // Buying LLYFI (Minting). Constraint is on the LLYFI Inventory.
-    // Input is YFI.
-    // Max LLYFI we can buy is token.redemption.inventory.
-    // Max YFI we can input is inventory / exchangeRate.
-
-    maxProtocolInput = token.redemption.inventory / exchangeRate;
-
-    // Use llyfiValue calculated above
-    if (llyfiValue > token.redemption.inventory) inventoryExceeded = true;
-  }
+  const {
+    hasValidExchangeRate, netOutput, feeAmountYfi, maxProtocolInput, maxTrade,
+    capExceeded, inventoryExceeded,
+  } = lockerTradePreview({
+    amount,
+    exchangeRate: token.exchangeRate,
+    isSell,
+    availableYfi: data?.inventory.availableYfi ?? 0n,
+    wallet: userBalance,
+    redemption: token.redemption,
+  });
 
   const currentAllowance = isSell ? llyfiAllowance : yfiAllowance;
   const needsApproval =
@@ -117,13 +80,7 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
     });
   };
 
-  const isSubmitting =
-    redeemState.status === "signing" ||
-    redeemState.status === "submitted" ||
-    redeemState.status === "mining" ||
-    mintState.status === "signing" ||
-    mintState.status === "submitted" ||
-    mintState.status === "mining";
+  const isSubmitting = isPositionPending(redeemState, mintState);
 
   const transactionStatuses = `${redeemState.status}:${mintState.status}`;
   const [previousStatuses, setPreviousStatuses] = useState(transactionStatuses);
@@ -152,18 +109,10 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
     if (!hasValidExchangeRate) {
       errorMsg =
         "Trading is temporarily unavailable because the token exchange rate is invalid.";
-    } else if (capExceeded) {
-      errorMsg = `Exceeds capacity (Max: ${formatTokenAmount(
-        maxProtocolInput,
-        18,
-        2
-      )} ${sourceSymbol})`;
-    } else if (inventoryExceeded) {
-      errorMsg = `Exceeds inventory (Max: ${formatTokenAmount(
-        maxProtocolInput,
-        18,
-        2
-      )} ${sourceSymbol})`;
+    } else if (capExceeded || inventoryExceeded) {
+      errorMsg = capExceeded ? copy.manage.trade.redeem.capExceeded : copy.manage.row.insufficientInventory;
+    } else if (isValid && amount > 0n && netOutput <= 0n) {
+      errorMsg = copy.manage.row.tooSmall;
     } else if (isValid && amount > userBalance) {
       errorMsg = "Insufficient balance";
     }
@@ -173,9 +122,11 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
     <div className="space-y-4">
       <div className="pb-2 border-b border-neutral-100">
         <RadioGroup
+          className="flex-wrap gap-x-4 gap-y-0"
           name={`trade-${token.symbol}`}
           value={mode}
           onChange={(nextMode) => {
+            if (isSubmitting || approveLoading) return;
             setMode(nextMode);
             setInput("");
           }}
@@ -186,27 +137,29 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
         />
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-sm">
-        <p className="text-neutral-600">{isSell ? "You sell" : "You buy"}</p>
-        <div className="flex items-center gap-2 font-medium text-neutral-600">
-          <span className="">
-            {formatTokenAmount(isValid ? amount : 0n)} {sourceSymbol}
-          </span>
-          <span className="text-lg text-neutral-400">&rarr;</span>
-          <span className="">
-            {formatTokenAmount(netOutput)} {targetSymbol}
-          </span>
-        </div>
+      <div className="space-y-2 text-sm text-neutral-600 [overflow-wrap:anywhere]">
+        <p>{copy.manage.row.wallet} · {formatTokenAmount(userBalance)} {sourceSymbol}</p>
+        <p>{copy.manage.row.tradeLimit} · {hasValidExchangeRate
+          ? `${formatInputAmount(maxProtocolInput)} ${sourceSymbol}` : "—"}</p>
       </div>
-
       <AmountInput
+        aria-label={copy.manage.row.tradeAmount(sourceSymbol)}
         value={input}
         onChange={setInput}
         tokenSymbol={sourceSymbol}
-        maxLabel={`Balance: ${formatTokenAmount(userBalance)}`}
-        onMaxClick={() => setInput(formatInputAmount(userBalance))}
+        maxLabel={`${copy.manage.row.maxTrade} · ${formatTokenAmount(maxTrade)} ${sourceSymbol}`}
+        onMaxClick={() => setInput(formatInputAmount(maxTrade))}
+        disabled={isSubmitting || approveLoading}
         error={errorMsg}
       />
+
+      {isValid && amount > 0n && !errorMsg && (
+        <div className="space-y-1 text-sm text-neutral-600 [overflow-wrap:anywhere]">
+          <p>{copy.manage.row.estimate} · <strong>{formatTokenAmount(netOutput)} {targetSymbol}</strong></p>
+          <p>{copy.manage.row.tradeWarning}</p>
+          {needsApproval && <p>{copy.manage.row.tradeApproval}</p>}
+        </div>
+      )}
 
       {isSell && isValid && amount > 0n && !capExceeded && (
         <div className="flex items-center justify-between px-3 py-2 bg-neutral-50 rounded-md border border-neutral-200 text-xs text-neutral-600">
@@ -224,6 +177,8 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
             disabled={
               !canTransact ||
               !hasValidExchangeRate ||
+              !!errorMsg ||
+              isSubmitting ||
               blacklistStatus === "blocked" ||
               approveLoading
             }
@@ -242,6 +197,7 @@ export function LlyfiTradeTab({ token }: { token: LlyfiTokenState }) {
               !canTransact ||
               !hasValidExchangeRate ||
               blacklistStatus === "blocked" ||
+              approveLoading ||
               isSubmitting
             }
             isLoading={isSubmitting}

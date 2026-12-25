@@ -7,29 +7,29 @@ describe("VeyfiRewardsCard", () => {
     render(<VeyfiRewardsCard hostname="veyfi.yearn.fi" />);
 
     const ctaLink = screen
-      .getByRole("button", { name: /Go to stYFI Dashboard/i })
+      .getByRole("link", { name: /View rewards in stYFI/i })
       .closest("a");
 
-    expect(ctaLink).toHaveAttribute("href", "https://styfi.yearn.fi");
+    expect(ctaLink).toHaveAttribute("href", "https://styfi.yearn.fi/?focus=rewards");
   });
 
   it("keeps a path-scoped stYFI link on shared dev hosts", () => {
     render(<VeyfiRewardsCard hostname="app.dao-ops.com" />);
 
     const ctaLink = screen
-      .getByRole("button", { name: /Go to stYFI Dashboard/i })
+      .getByRole("link", { name: /View rewards in stYFI/i })
       .closest("a");
 
-    expect(ctaLink).toHaveAttribute("href", "/styfi");
+    expect(ctaLink).toHaveAttribute("href", "/styfi?focus=rewards");
   });
 
   it("links to the stYFI beta domain on preprod hosts", () => {
     render(<VeyfiRewardsCard hostname="veyfi-beta.dao-ops.com" />);
 
     const ctaLink = screen
-      .getByRole("button", { name: /Go to stYFI Dashboard/i })
+      .getByRole("link", { name: /View rewards in stYFI/i })
       .closest("a");
 
-    expect(ctaLink).toHaveAttribute("href", "https://styfi-beta.dao-ops.com");
+    expect(ctaLink).toHaveAttribute("href", "https://styfi-beta.dao-ops.com/?focus=rewards");
   });
 });

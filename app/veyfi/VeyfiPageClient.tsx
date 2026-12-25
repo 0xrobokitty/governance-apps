@@ -1,6 +1,7 @@
 "use client";
 
 import { GovernanceAppNotice } from "../GovernanceShell";
+import { veyfiCopy as copy } from "./messages";
 import { useEffect } from "react";
 import { VeyfiStatsBar } from "./components/VeyfiStatsBar";
 import { VeyfiCockpit } from "./components/VeyfiCockpit";
@@ -50,9 +51,10 @@ export function VeyfiPageClient({ hostname }: VeyfiPageClientProps) {
       <VeyfiStatsBar />
       <GovernanceAppNotice placement="after-stats" />
 
-      <main className="container mx-auto px-4 md:px-6 pt-8 space-y-8 pb-24">
-        <CrossAppNudge nudge={nudge} onDismiss={dismiss} />
+      <div className="container mx-auto px-4 md:px-6 pt-6 space-y-6 pb-16">
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 md:text-3xl">{copy.page.title}</h1>
         <VeyfiCockpit hostname={hostname} />
+        <CrossAppNudge nudge={nudge} onDismiss={dismiss} />
         <ContractsFooter
           contracts={[
             { label: "Legacy veYFI", address: VEYFI_ADDRESS },
@@ -66,7 +68,7 @@ export function VeyfiPageClient({ hostname }: VeyfiPageClientProps) {
             },
           ]}
         />
-      </main>
+      </div>
 
       {usesMockBackend && <MockControls />}
     </div>

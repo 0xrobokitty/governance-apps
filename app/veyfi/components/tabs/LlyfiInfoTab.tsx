@@ -14,15 +14,15 @@ export function LlyfiInfoTab({ token }: { token: LlyfiTokenState }) {
       </p>
 
       <ul className="space-y-3 rounded-lg border border-border bg-surface-secondary/30 p-4 text-sm text-text-secondary">
-        <li className="flex items-center justify-between gap-4">
+        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span>{displaySymbol} Token</span>
           <ContractLink address={token.address} />
         </li>
-        <li className="flex items-center justify-between gap-4">
+        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span>Depositor Contract</span>
           <ContractLink address={token.depositorAddress} />
         </li>
-        <li className="flex items-center justify-between gap-4">
+        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span>Global Redemption Facility</span>
           <ContractLink address={LIQUID_LOCKER_REDEMPTION_ADDRESS} />
         </li>

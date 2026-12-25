@@ -411,14 +411,9 @@ export class OnchainVeyfiClient implements VeyfiClient {
           feeBps: Number(redemptionGlobalFee) / 10 ** 14,
         },
       };
-    } catch {
-      console.warn("Failed to fetch veYFI account state; using fallback data.");
-      return {
-        address,
-        veYfi: null,
-        llyfiTokens: [],
-        inventory: { availableYfi: 0n, feeBps: 0 },
-      };
+    } catch (cause) {
+      // A failed read must never look like a new wallet with zero positions.
+      throw new Error("Unable to load veYFI balances", { cause });
     }
   }
 

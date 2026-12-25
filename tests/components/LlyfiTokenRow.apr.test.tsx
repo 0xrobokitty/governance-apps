@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { LlyfiTokenRow } from "@/app/veyfi/components/LlyfiTokenRow";
 import type { LlyfiTokenState } from "@/lib/clients/veyfi";
 
@@ -114,6 +114,19 @@ describe("LlyfiTokenRow APR calculations", () => {
     });
   });
 
+  it("keeps collapsed controls out of focus order and labels released tokens", () => {
+    mockUseProtocol.mockReturnValue({ globalData: buildGlobalData() });
+    render(<LlyfiTokenRow token={{ ...TOKEN, cooldownBalance: 5n * ONE, withdrawable: 2n * ONE }} />);
+    const toggle = screen.getByRole("button", { name: /Manage/ });
+    expect(toggle).toHaveTextContent("Ready to withdraw 2 sdYFI");
+    expect(screen.queryByTestId("row-cockpit")).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("row-cockpit")).toBeVisible();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("row-cockpit")).not.toBeVisible();
+  });
+
   it("uses wallet-specific token boost over global stats max boost", () => {
     mockUseProtocol.mockReturnValue({
       globalData: buildGlobalData(),
@@ -154,7 +167,7 @@ describe("LlyfiTokenRow APR calculations", () => {
     );
 
     const aprNode = container.querySelector(".text-disco-600.text-lg.leading-tight");
-    expect(aprNode?.textContent).toBe("123%");
+    expect(aprNode?.textContent).toBe("123.4%");
     expect(screen.getByText("61.7%")).toBeInTheDocument();
   });
 
@@ -188,7 +201,7 @@ describe("LlyfiTokenRow APR calculations", () => {
     );
 
     const aprNode = container.querySelector(".text-disco-600.text-lg.leading-tight");
-    expect(aprNode?.textContent).toBe("123%");
+    expect(aprNode?.textContent).toBe("123.4%");
     expect(screen.getByText("40%")).toBeInTheDocument();
   });
 });

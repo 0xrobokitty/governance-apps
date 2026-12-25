@@ -16,6 +16,8 @@ export function InventoryCard() {
     </span>
   );
 
+  if (!isLoading && !stats) return <p className="px-4 pb-4 text-sm">{copy.manage.unavailable}</p>;
+
   if (isLoading || !stats) {
     return (
       <div className="h-full rounded-box border border-neutral-200 bg-neutral-50 p-6 space-y-4">
@@ -32,35 +34,32 @@ export function InventoryCard() {
 
   return (
     <div className="h-full flex flex-col rounded-box border border-neutral-200 bg-neutral-50 overflow-hidden">
-      <div className="p-6 border-b border-neutral-200">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-neutral-900">
-          {copy.inventory.title}
-        </h3>
-        <p className="text-xs text-neutral-600 mt-1">
+      <div className="px-4 py-3 border-b border-neutral-200">
+        <p className="text-sm text-neutral-600">
           {copy.inventory.subtitle}
         </p>
       </div>
 
       <div className="flex-1 overflow-x-auto">
-        <table className="w-full text-sm text-left">
+        <table className="w-full table-fixed text-sm text-left [overflow-wrap:anywhere]">
           <thead className="text-xs uppercase text-neutral-500 font-bold tracking-wide border-b border-neutral-200">
             <tr>
-              <th className="px-6 py-3 font-bold">Asset</th>
-              <th className="px-6 py-3 text-right font-bold">
-                Available to Trade
+              <th className="px-2 sm:px-4 py-3 font-bold">Asset</th>
+              <th className="px-2 sm:px-4 py-3 text-right font-bold">
+                Inventory
               </th>
-              <th className="px-6 py-3 text-right font-bold">Swap Fee</th>
+              <th className="px-2 sm:px-4 py-3 text-right font-bold">Fee</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200">
             {/* YFI Inventory: Used for Sell LLYFI */}
             <tr>
-              <td className="px-6 py-4 text-neutral-700">YFI</td>
-              <td className="px-6 py-4 text-right font-number text-neutral-900">
+              <td className="px-2 sm:px-4 py-4 text-neutral-700">YFI</td>
+              <td className="px-2 sm:px-4 py-4 text-right font-number text-neutral-900">
                 {/* Standardize to 2 decimals for all limits/inventory */}
                 {formatTokenAmount(stats.inventory.availableYfi, 18, 2)}
               </td>
-              <td className="px-6 py-4 text-right font-number text-neutral-600">
+              <td className="px-2 sm:px-4 py-4 text-right font-number text-neutral-600">
                 {formatPercent(stats.inventory.feeBps / 10000)}
               </td>
             </tr>
@@ -68,11 +67,11 @@ export function InventoryCard() {
             {/* LLYFI Inventories: Used for Buy LLYFI */}
             {stats.tokens.map((token) => (
               <tr key={token.symbol}>
-                <td className="px-6 py-4 font-medium text-neutral-700">
+                <td className="px-2 sm:px-4 py-4 font-medium text-neutral-700">
                   {getLlyfiDisplaySymbol(token.symbol)}
                 </td>
                 <td
-                  className={`px-6 py-4 text-right ${
+                  className={`px-2 sm:px-4 py-4 text-right ${
                     token.redemption.enabled
                       ? "font-number text-neutral-900"
                       : "text-neutral-500"
@@ -87,7 +86,7 @@ export function InventoryCard() {
                         </Tooltip>
                       )}
                 </td>
-                <td className="px-6 py-4 text-right text-neutral-400">--</td>
+                <td className="px-2 sm:px-4 py-4 text-right text-neutral-400">--</td>
               </tr>
             ))}
           </tbody>

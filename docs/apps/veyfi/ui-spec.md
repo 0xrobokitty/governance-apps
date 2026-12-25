@@ -2,7 +2,7 @@
 
 **Status:** Implemented (Phase 6 Complete)
 **Applies to:** `veyfi.yearn.fi` (and `/veyfi` route)
-**Last updated:** 2026-02-11
+**Last updated:** 2026-12-25
 
 ---
 
@@ -20,7 +20,7 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
 ## 2. Design Principles
 
 1.  **Registry Pattern:** We do not assume a single "primary" balance. Users scan a list of supported tokens to find their positions.
-2.  **Intelligence First:** Redemption is cap-constrained. We show "Global Availability" (Flight Board) _before_ the user tries to transact.
+2.  **Trade limits** reflect protocol inventory and capacity in input units beside each trade.
 3.  **Hub & Spoke Rewards:** All yield is realized in the stYFI Dashboard. This page only directs users there; it does not duplicate claiming logic.
 4.  **Explicit Exit logic:** "Buying" and "Selling" LLYFI is handled within the token's specific context, keeping cap/fee logic tightly coupled to the asset.
 
@@ -36,8 +36,8 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
 2.  **Protocol Stats Bar** (Ecosystem Health)
 3.  **Migration Zone** (Top priority, conditionally visible)
 4.  **LLYFI Ledger** (Main management table)
-5.  **Redemption Intelligence** (Global liquidity context)
-6.  **Rewards Navigation** (Footer/Link)
+5.  **Rewards** link directly to the claim area in stYFI
+6.  **Protocol inventory and fees** disclosure
 
 ---
 
@@ -57,7 +57,7 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
 **Component:** `MigrationCard`
 **States:**
 
-- **Action (Legacy Balance > 0):** "You have X legacy veYFI. Migrate now." (Primary CTA).
+- **Eligible legacy lock** shows the amount, a migration review and a separate migration action. The unlock date belongs to the snapshot. Ineligible locks show the reason the action is absent.
 - **Info (Migrated):** "veYFI Boost Active". Visualizes the linear decay of the boost multiplier (2.0x -> 1.0x) over time.
   - User boost display should be derived from account lock data: `1 + max(0, boost_epochs - current_epoch) / 104`.
   - `boost_epochs` comes from `VotingEscrowRewardDistributor.locks(address)` and reflects the user-specific migrated boost schedule.
@@ -67,7 +67,11 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
 **Component:** `LlyfiTokenTable`
 **Structure:**
 
-- **Header:** Asset | Locker Status | Staked Ratio | Effective APR | Staked Balance.
+- **Header** shows asset, personal position, effective APR, backing and staked ratio. Phones stack personal balances and open the protocol figures with the row.
+- Owned positions come first. A locker link from stYFI takes precedence, expands the named locker, and defaults to Unstake when a stream exists.
+- Each button exposes its expanded state. A collapsed panel keeps drafts and removes them from the tab order. An account change clears drafts.
+- The total includes active and unstaking balances. The latter includes any amount ready to withdraw. Wallet funds are separate. A failed account read leaves the protocol data and contracts available for inspection.
+- Max trade limits input to both wallet and protocol capacity. Invalid amounts disable approval as well as trading. An estimate explains how the output can change. Clearing an approval does not execute the trade.
 - During **epoch 0** (canonical clock), the APR column label switches to **Next Epoch APR** and uses projected APR inputs.
 - **Rows:** Expandable (Accordion).
 - **Expanded State (Cockpit):** Reveals the "Manage" interface for that specific token.
@@ -76,7 +80,7 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
 - Effective APR uses `llyfi[].current.aprBps` (or `projected.aprBps` when `epoch == 0`).
 - Base APR shown in tooltips/cards is back-calculated from the canonical effective APR using the applied boost multiplier and the LLYFI staked ratio; do not source it directly from `styfi.current.aprBps`, which can drift when stYFI stake changes intra-epoch.
 - veYFI migrated-lock boost uses user-specific `boost_epochs` from account lock data with canonical `current_epoch`; do not substitute global max boost values.
-- The APR tooltip shows base stYFI APR, boost multiplier, and the LLYFI staked ratio derived from `llyfi[].staked + llyfi[].unstaking` over capacity.
+- The rate disclosure shows base stYFI APR, boost multiplier, and the LLYFI staked ratio derived from `llyfi[].staked + llyfi[].unstaking` over capacity.
 
 **The Cockpit (Tabs):**
 
@@ -101,20 +105,9 @@ Unlike the single-asset dashboard of stYFI, this is a **Registry & Management To
     - Displays LLYFI token contract, locker depositor contract, and global redemption facility.
     - Address links use the shared `ContractLink` primitive (truncated code format + Etherscan link).
 
-### 4.4 Zone 3: Redemption Intelligence & Rewards
+### 4.4 Rewards and inventory
 
-**Component:** `InventoryCard` ("Flight Board")
-**Purpose:** Inform the user about exit liquidity _before_ they dig into specific tokens.
-**Content:**
-
-- **Global Inventory:** Table of available YFI held by protocol.
-- **Current Fee:** The current exit fee (e.g., "5.0%").
-- **Asset breakdown:** Read-only list showing YFI available per token type.
-
-**Component:** `VeyfiRewardsCard`
-**Purpose:** Reinforce stYFI as the yield hub.
-**Content:** "Rewards are aggregated in the stYFI ecosystem."
-**Action:** "Go to stYFI Dashboard".
+Use a direct, environment-aware link to stYFI with `focus=rewards`. The inventory disclosure shows YFI held by the protocol, available locker tokens and the current exit fee.
 
 **Component:** `ContractsFooter`
 **Purpose:** Keep global contract references discoverable without adding cockpit clutter.
@@ -142,7 +135,7 @@ The frontend requires a new `getGlobalStats()` method from the VeyfiClient to po
 
 ## 6. Copy & Tone
 
-- **Migration:** Urgent but helpful. "Don't lose your boost."
+- **Migration** states the registration effect and separate legacy lock controls.
 - **Redemption:** Transparent. "Subject to dynamic exit fee."
 - **Colors:**
   - **veYFI/LLYFI:** "Disco Salmon" (#CC3767).
@@ -175,6 +168,9 @@ The frontend requires a new `getGlobalStats()` method from the VeyfiClient to po
 - **Scroll reliability:** Deep-link scroll waits for DOM target readiness via `MutationObserver` instead of fixed timers.
 
 ## Shared app discovery
+
+The shared app directory offers the same enabled destinations on desktop and mobile.
+The DAO voting link opens in the same window and preserves the current host environment.
 
 The shared footer groups links to staking, governance, and contributor apps.
 Its heading is “Yearn DAO”. A single “veYFI & Liquid Lockers” link opens `/veyfi` to manage both types of position.

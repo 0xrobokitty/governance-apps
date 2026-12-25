@@ -3,7 +3,7 @@ const redemptionRequirementsTooltip =
 
 export const veyfiCopy = {
   page: {
-    title: "veYFI / LLYFI",
+    title: "Locks and liquid lockers",
     description:
       "Manage your legacy veYFI boost, stake liquid lockers (LLYFI) for rewards, or redeem for YFI.",
     stats: {
@@ -19,20 +19,22 @@ export const veyfiCopy = {
   },
   migration: {
     legacy: {
-      statLabel: "Legacy Position",
-      title: "Legacy veYFI detected",
-      description:
-        "Your legacy locks can be used to boost your yield in the stYFI ecosystem. Opt-in now to participate in the new system.",
-      cta: "Opt-in to stYFI",
+      title: "Your legacy lock",
+      description: "Register your veYFI lock to earn staking rewards. The reward boost declines over time.",
+      cta: "Review migration",
+      confirm: "Migrate veYFI",
+      terms: "Migration registers the lock with the reward distributor. It does not withdraw your YFI.",
+      date: "Snapshot unlock date",
+      unavailable: "This lock is not eligible for migration.",
     },
     boost: {
       title: "veYFI Boost Active",
       description:
-        "Your legacy lock is active and boosting your yield. The multiplier decays linearly over time.",
-      manageLink: "Manage Legacy Lock",
+        "Your lock is registered for rewards. The boost decreases towards 1×.",
+      manageLink: "Manage legacy lock",
       stats: {
-        unlockDate: "Unlock Date",
-        amount: "Lock Amount",
+        unlockDate: "Unlock date",
+        amount: "Lock amount",
         currentBoost: "Current Boost",
         effectiveApr: "Your Effective APR",
         effectiveAprEpoch1: "Next Epoch APR",
@@ -46,24 +48,47 @@ export const veyfiCopy = {
     },
   },
   inventory: {
-    title: "Available Inventory to trade",
+    title: "Protocol inventory and fees",
     subtitle:
-      "Liquidity held by the protocol for instant swaps between YFI and LLYFI tokens.",
+      "Each trade also depends on the token’s remaining capacity and your wallet balance.",
     unavailableTooltip: redemptionRequirementsTooltip,
   },
   manage: {
-    title: "Legacy Liquid Locker Tokens",
+    title: "Liquid lockers",
     columns: {
       asset: "Asset",
-      backing: "Locker Status",
-      ratio: "Staked Ratio",
+      backing: "YFI backing",
+      ratio: "Staked ratio",
       apr: "Effective APR",
       aprEpoch1: "Next Epoch APR",
-      deposits: "Staked Balance",
+      deposits: "Your position",
     },
+    unavailable: "Locker data unavailable. Refresh to try again.",
+    loading: "Loading balances…",
+    balanceError: "We couldn’t verify your balances. Refresh to try again.",
     row: {
+      adjust: "Manage",
+      collapse: "Close",
+      details: "How the rate is calculated",
+      active: "Active",
+      unstaking: "Unstaking",
+      ready: "Ready to withdraw",
+      subset: "Included in unstaking",
+      wallet: "In wallet",
+      unknown: "Unavailable",
+      stakeAmount: "Amount to stake",
+      approval: "Approval allows this amount. Confirm the stake separately.",
+      tradeApproval: "Approval allows this amount. Confirm the trade separately.",
+      tradeAmount: (symbol: string) => `Amount to spend in ${symbol}`,
+      tradeLimit: "Trade limit",
+      maxTrade: "Max trade",
+      insufficientInventory: "Insufficient protocol inventory",
+      estimate: "Estimated output",
+      tradeWarning: "No minimum output is set. The amount can change before execution.",
+      tooSmall: "Amount is too small to receive any tokens.",
+      network: "Switch to Ethereum Mainnet to manage your positions.",
+      unavailable: "Trading is unavailable for this locker.",
       boostLabel: (val: string) => `${val} boost`,
-      availableLabel: (val: string) => `Available: ${val}`,
       connectWalletLabel: "Connect wallet",
       wrongNetworkLabel: "Wrong network",
       boostedBaseLabel: (val: string) => `${val} Boosted Base`,
@@ -103,7 +128,7 @@ export const veyfiCopy = {
         description: "Redeem LLYFI for YFI. Subject to caps and exit fee.",
         cta: "Redeem YFI",
         insufficientLlyfi: "Insufficient LLYFI",
-        capExceeded: "Cap Exceeded",
+        capExceeded: "Cap exceeded",
         feeNote: (fee: string) => `Includes ${fee} exit fee`,
       },
     },
@@ -112,10 +137,10 @@ export const veyfiCopy = {
     title: "Rewards",
     headline: "Claim your yvUSDC",
     amountLabel: "Total Claimable",
-    linkCta: "Go to stYFI Dashboard",
+    linkCta: "View rewards in stYFI",
     claimCta: "Claim here",
     helper:
-      "All governance rewards are aggregated and claimable on the stYFI dashboard.",
+      "Claim rewards from all your governance positions together.",
     empty: "No rewards pending.",
   },
 } as const;

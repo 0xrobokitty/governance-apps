@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, fireEvent, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { LlyfiTradeTab } from "@/app/veyfi/components/tabs/LlyfiTradeTab";
@@ -35,4 +35,20 @@ it("clears a completed trade but retains the next trade through signing and reje
   state.mint.status = "error";
   rerender(page());
   expect(screen.getByPlaceholderText("0.00")).toHaveValue("2");
+});
+
+it("caps Buy in YFI units and blocks approval above the trade limit", () => {
+  const scale = 69420n;
+  const scaled = { ...token, symbol: "upYFI" as const, exchangeRate: scale,
+    redemption: { ...token.redemption, inventory: 50n * scale * 10n ** 18n } };
+  render(<QueryClientProvider client={new QueryClient()}><LlyfiTradeTab token={scaled} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("radio", { name: "Buy supYFI" }));
+  const input = screen.getByLabelText("Amount to spend in YFI");
+  fireEvent.change(input, { target: { value: "101" } });
+  expect(screen.getByRole("button", { name: "Approve YFI" })).toBeDisabled();
+  expect(screen.getByText("Insufficient protocol inventory")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(input).toHaveValue("50");
+  expect(screen.getByRole("button", { name: "Buy supYFI" })).toBeEnabled();
+  expect(screen.getByText(/No minimum output/)).toBeVisible();
 });

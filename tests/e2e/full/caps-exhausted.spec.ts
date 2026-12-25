@@ -25,7 +25,7 @@ test("disables redeem when caps are exhausted", async ({ page }) => {
   const tradeInput = page.getByPlaceholder("0.00").first();
   await tradeInput.fill("1");
 
-  await expect(page.getByText(/Exceeds capacity|Exceeds inventory/i)).toBeVisible();
+  await expect(rowContainer.getByRole("alert")).toHaveText(/Cap exceeded|Insufficient protocol inventory/i);
 
   const sellButton = page.getByRole("button", { name: /Sell sdYFI/i });
   await expect(sellButton).toBeDisabled();

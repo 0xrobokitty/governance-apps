@@ -1,36 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import { veyfiCopy as copy } from "../messages";
-import { resolveGovernanceAppHref } from "@/lib/governance-links";
+import { resolveGovernanceAppPathHref } from "@/lib/governance-links";
 
 type VeyfiRewardsCardProps = {
   hostname?: string | null;
 };
 
 export function VeyfiRewardsCard({ hostname }: VeyfiRewardsCardProps) {
-  const styfiHref = resolveGovernanceAppHref("styfi", hostname);
+  const styfiHref = resolveGovernanceAppPathHref("styfi", "/?focus=rewards", hostname);
 
   return (
-    <Card className="h-full flex flex-col justify-between space-y-6">
-      <div className="space-y-4">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-neutral-500">
-          {copy.rewards.title}
-        </h3>
-        <p className="text-3xl font-bold text-neutral-900 leading-tight">
-          {copy.rewards.headline}
-        </p>
-        <p className="text-sm text-neutral-600">{copy.rewards.helper}</p>
-      </div>
-      <div className="pt-4 border-t border-neutral-100">
-        <Link href={styfiHref} className="block w-full">
-          <Button variant="veyfi" className="w-full">
-            {copy.rewards.linkCta}
-          </Button>
-        </Link>
-      </div>
-    </Card>
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <p className="text-sm text-neutral-600">{copy.rewards.helper}</p>
+      <Link href={styfiHref} className="py-3 text-sm font-semibold text-yearn-blue underline underline-offset-4">
+        {copy.rewards.linkCta}
+      </Link>
+    </div>
   );
 }

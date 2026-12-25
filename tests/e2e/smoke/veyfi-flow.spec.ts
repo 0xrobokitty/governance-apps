@@ -16,8 +16,10 @@ test("migrate legacy veYFI and redeem sdYFI", async ({ page }) => {
   await resetBridge(page);
   await setScenario(page, "legacy_user");
 
-  await expect(page.getByText(/Legacy veYFI detected/i)).toBeVisible();
-  await page.getByRole("button", { name: /Opt-in to stYFI/i }).click();
+  await expect(page.getByText(/Your legacy lock/i)).toBeVisible();
+  await page.getByText("Review migration", { exact: true }).click();
+  await expect(page.getByText(/does not withdraw your YFI/)).toBeVisible();
+  await page.getByRole("button", { name: "Migrate veYFI" }).click();
   await expect(page.getByText(/veYFI Boost Active/i)).toBeVisible();
 
   await setBalance(page, "sdYFI", "100");
@@ -56,4 +58,23 @@ test("migrate legacy veYFI and redeem sdYFI", async ({ page }) => {
     },
     { addr: E2E_ADDRESS, prevYfi: yfiBefore, prevSd: sdBefore }
   );
+});
+
+test("reflows a linked locker, keeps a trade draft on collapse, and keeps closed forms out of tab order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/veyfi?focus=manage&locker=sdYFI#llyfi-ledger");
+  await waitForTestBridge(page);
+  await resetBridge(page);
+  const ledger = page.locator("#llyfi-ledger");
+  const button = ledger.getByRole("button", { name: /sdYFI/ }).first();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await ledger.getByRole("tab", { name: "Trade" }).click();
+  const amount = ledger.getByRole("textbox", { name: "Amount to spend in sdYFI" });
+  await amount.fill("3");
+  await button.click();
+  await expect(ledger.getByRole("textbox")).toHaveCount(0);
+  await button.click();
+  await expect(amount).toHaveValue("3");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

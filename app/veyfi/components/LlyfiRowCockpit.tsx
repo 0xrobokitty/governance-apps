@@ -14,7 +14,7 @@ import { useEpochCountdown } from "@/lib/hooks/useEpochCountdown";
 type TabId = "stake" | "unstake" | "trade" | "info";
 
 export function LlyfiRowCockpit({ token }: { token: LlyfiTokenState }) {
-  const [activeTab, setActiveTab] = useState<TabId>("stake");
+  const [activeTab, setActiveTab] = useState<TabId>(token.cooldownBalance > 0n ? "unstake" : "stake");
   const tradeEnabled = token.redemption.enabled;
   const tradeUnavailableTooltip = (
     <span className="block max-w-[240px] text-left text-neutral-700">
@@ -35,11 +35,13 @@ export function LlyfiRowCockpit({ token }: { token: LlyfiTokenState }) {
   }
 
   return (
-    <div className="space-y-6 max-w-md">
+    <div className="min-w-0 space-y-4">
       <Tabs
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as TabId)}
         variant="line"
+        className="flex-wrap gap-x-4 gap-y-0"
+        aria-label={token.name}
         tabs={[
           { id: "stake", label: copy.manage.cockpit.tabs.stake },
           {
@@ -61,7 +63,8 @@ export function LlyfiRowCockpit({ token }: { token: LlyfiTokenState }) {
         ]}
       />
 
-      <div className="min-h-70">
+      {!tradeEnabled && <p className="text-sm text-neutral-600">{copy.manage.row.unavailable}</p>}
+      <div>
         {activeTab === "stake" && <LlyfiStakeTab token={token} />}
         {activeTab === "unstake" && <LlyfiUnstakeTab token={token} />}
         {activeTab === "trade" && <LlyfiTradeTab token={token} />}

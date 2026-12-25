@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicClient } from "viem";
+import { deriveExternalPositions } from "@/app/styfi/external-positions";
 import { OnchainVeyfiClient } from "@/lib/clients/veyfi/onchain";
 import { EPOCH_LENGTH, GENESIS, LIQUID_LOCKERS } from "@/lib/constants";
 const address = "0x1111111111111111111111111111111111111111";
@@ -27,6 +28,13 @@ function fixture() {
   return { rpc, release, client: new OnchainVeyfiClient(rpc as unknown as PublicClient, null) };
 }
 describe("veYFI independent reads", () => {
+  it("rejects a failed balance read instead of fabricating an empty wallet", async () => {
+    const { client, rpc, release } = fixture();
+    rpc.multicall.mockRejectedValueOnce(new Error("RPC unavailable"));
+    release();
+    await expect(client.getAccountState(address)).rejects.toThrow("Unable to load veYFI balances");
+  });
+
   it("starts account, legacy position, and time reads together", async () => {
     const { client, rpc, release } = fixture();
     const pending = client.getAccountState(address);
@@ -37,6 +45,13 @@ describe("veYFI independent reads", () => {
     expect(result.veYfi?.migrationEligible).toBe(true);
     expect(result.llyfiTokens).toHaveLength(LIQUID_LOCKERS.length);
     expect(result.llyfiTokens[0].walletBalance).toBe(5n);
+    const positions = deriveExternalPositions(result, 2, null);
+    for (const locker of LIQUID_LOCKERS) {
+      const row = positions.find(position => position.symbol === locker.symbol);
+      // 5 active shares + (10 streamed − 2 claimed). maxWithdraw is part of the 8 remaining.
+      expect(row?.balanceYfi).toBe(13n);
+      expect(row?.withdrawableYfi).toBe(5n);
+    }
   });
   it("starts both nudge batches without waiting for either", async () => {
     const { client, rpc, release } = fixture();

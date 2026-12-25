@@ -46,8 +46,8 @@ const GLOBAL_REDEMPTION = {
     },
     upYFI: {
       enabled: true,
-      capacity: 2000000n * 10n ** 18n,
-      used: 100000n * 10n ** 18n,
+      capacity: 199n * 10n ** 18n, // YFI backing, not the upYFI depositor limit
+      used: 10n * 10n ** 18n,
       inventory: 5000n * 10n ** 18n, // LLYFI
     },
     coveYFI: {
@@ -238,8 +238,7 @@ export class MockVeyfiClient implements VeyfiClient {
       llyfiTokens: state.llyfiTokens.map((token) => ({
         symbol: token.symbol,
         walletBalance: token.walletBalance,
-        stakedBalance:
-          token.stakedBalance + token.cooldownBalance + token.withdrawable,
+        stakedBalance: token.stakedBalance,
       })),
     };
   }
@@ -473,7 +472,7 @@ export function resetMockVeyfiStore() {
   GLOBAL_REDEMPTION.inventory = 600n * 10n ** 18n;
   GLOBAL_REDEMPTION.tokens.sdYFI.used = 200n * 10n ** 18n;
   GLOBAL_REDEMPTION.tokens.sdYFI.inventory = 50n * 10n ** 18n;
-  GLOBAL_REDEMPTION.tokens.upYFI.used = 100000n * 10n ** 18n;
+  GLOBAL_REDEMPTION.tokens.upYFI.used = 10n * 10n ** 18n;
   GLOBAL_REDEMPTION.tokens.upYFI.inventory = 5000n * 10n ** 18n;
   GLOBAL_REDEMPTION.tokens.coveYFI.used = 10n * 10n ** 18n;
   GLOBAL_REDEMPTION.tokens.coveYFI.inventory = 20n * 10n ** 18n;

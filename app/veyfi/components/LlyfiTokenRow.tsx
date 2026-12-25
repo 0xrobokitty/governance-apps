@@ -1,23 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LlyfiTokenState } from "@/lib/clients/veyfi";
 import { IconChevron } from "@/components/icons/IconChevron";
 import { formatTokenAmount, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { LlyfiInfoTab } from "./tabs/LlyfiInfoTab";
 import { LlyfiRowCockpit } from "./LlyfiRowCockpit";
 import { useStyfiApy } from "@/lib/hooks/useStyfi";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { veyfiCopy as copy } from "../messages";
 import { useProtocol } from "@/state/protocol";
 import { useIdentity } from "@/state/identity";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useEpochClock } from "@/lib/hooks/useEpochClock";
 import { getLlyfiDisplaySymbol } from "@/lib/clients/veyfi/display";
 import { resolveVeyfiDisplayBoostMultiplier } from "@/lib/clients/veyfi/boost";
 import { deriveLlyfiAprMetrics } from "@/lib/portfolio/governance";
 
+export const lockerGrid = "lg:grid-cols-[1fr_1.65fr_1fr_1fr_1fr_5rem] items-center gap-4 p-4 [overflow-wrap:anywhere]";
+
 type LlyfiTokenRowProps = {
+  accountUnavailable?: boolean;
+  initiallyExpanded?: boolean;
   token: LlyfiTokenState;
   maxBoostMultiplier?: number;
 };
@@ -25,8 +28,12 @@ type LlyfiTokenRowProps = {
 export function LlyfiTokenRow({
   token,
   maxBoostMultiplier,
+  accountUnavailable = false,
+  initiallyExpanded = false,
 }: LlyfiTokenRowProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const id = useId();
+  const [isExpanded, setIsExpanded] = useState(initiallyExpanded);
+  const [visited, setVisited] = useState(initiallyExpanded);
   const { data: baseApyBps } = useStyfiApy();
   const { globalData } = useProtocol();
   const { canTransact, isWrongNetwork } = useIdentity();
@@ -104,7 +111,7 @@ export function LlyfiTokenRow({
   };
 
   const aprTooltipContent = (
-    <div className="w-full min-w-[200px] text-xs leading-tight">
+    <div className="w-full text-sm leading-tight">
       <div className="flex justify-between items-center mb-1">
         <span className="text-neutral-500">{baseApyLabel}</span>
         <span className="font-number font-medium">
@@ -152,124 +159,108 @@ export function LlyfiTokenRow({
     </div>
   );
 
+  const row = copy.manage.row;
+  const hasBalance = canTransact && !accountUnavailable;
+  const apr = llyfiApr.effectiveApr;
+  const ratio = (
+    <span className="block font-number">
+      {utilizationRatioLabel}
+      <span className="block text-xs text-neutral-600">
+        {formatCompact(displayStakedScaled)} / {formatCompact(displayCapacityScaled)}
+      </span>
+    </span>
+  );
+  const backing = (
+    <span className="block font-number">
+      {formatTokenAmount(displayCapacity, 18, 2)} YFI
+      <span className="block text-xs text-neutral-600">{row.boostLabel(boostMultiplier.toFixed(2) + "×")}</span>
+    </span>
+  );
   return (
-    <div className="bg-surface last:rounded-b-box border-b last:border-b-0 border-border">
+    <div>
       <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="group w-full grid grid-cols-[1.5fr_1.2fr_1.2fr_1.2fr_1.5fr_60px] items-center p-4 text-left outline-none transition-colors hover:bg-surface-secondary"
-      >
-        {/* Col 1: Asset */}
-        <div className="font-bold text-neutral-900">
-          {token.name}{" "}
-          <span className="text-neutral-500 font-normal ml-1">
-            ({displaySymbol})
-          </span>
-        </div>
-
-        {/* Col 2: Locker Status */}
-        <div className="text-right">
-          <div className="font-number font-bold text-neutral-900">
-            {formatTokenAmount(displayCapacity, 18, 2)} YFI
-          </div>
-          <div className="text-xs font-medium text-neutral-500">
-            {copy.manage.row.boostLabel(boostMultiplier.toFixed(2) + "x")}
-          </div>
-        </div>
-
-        {/* Col 3: Staked Ratio */}
-        <div className="text-right flex justify-end">
-          <Tooltip
-            content={copy.manage.row.tooltips.ratio}
-            side="top"
-            className="text-right [&_span[role=tooltip]]:text-sm"
-          >
-            <div className="inline-block p-1 -m-1 rounded hover:bg-neutral-100 cursor-help transition-colors">
-              <div className="font-number font-bold text-neutral-900">
-                {utilizationRatioLabel}
-              </div>
-              <div className="text-xs font-medium text-neutral-500 mt-0.5">
-                {formatCompact(displayStakedScaled)} /{" "}
-                {formatCompact(displayCapacityScaled)}
-              </div>
-            </div>
-          </Tooltip>
-        </div>
-
-        {/* Col 4: Effective APR */}
-        <div className="text-right flex justify-end">
-          <Tooltip
-            content={aprTooltipContent}
-            side="left"
-            className="[&_span[role=tooltip]]:text-sm"
-          >
-            <div className="inline-block p-1 -m-1 rounded hover:bg-neutral-100 cursor-help transition-colors text-right">
-              <div className="font-number font-bold text-disco-600 text-lg leading-tight">
-                {formatPercentSmart(effectiveApy, 0)}
-              </div>
-              <div className="text-[10px] font-medium text-neutral-400 uppercase tracking-wide mt-0.5">
-                {copy.manage.row.boostedBaseLabel(
-                  formatPercent(boostedBaseApy, 1)
-                )}
-              </div>
-            </div>
-          </Tooltip>
-        </div>
-
-        {/* Col 5: Your Deposits */}
-        <div className="text-right">
-          {canTransact ? (
-            <>
-              <div className="font-number font-bold text-neutral-900">
-                {formatTokenAmount(staked)}
-              </div>
-              {wallet > 0n && (
-                <div className="text-xs font-medium text-neutral-500">
-                  {copy.manage.row.availableLabel(
-                    formatTokenAmount(wallet, 18, 2)
-                  )}
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="flex justify-end">
-                <Skeleton className="h-5 w-16" />
-              </div>
-              <div className="text-xs font-medium text-neutral-500">
-                {isWrongNetwork
-                  ? copy.manage.row.wrongNetworkLabel
-                  : copy.manage.row.connectWalletLabel}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Col 6: Chevron Action */}
-        <div className="flex justify-end items-center">
-          <div
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-out",
-              // Collapsed State Hover: Darken bg, scale up, black icon
-              !isExpanded &&
-                "text-neutral-400 group-hover:bg-neutral-200 group-hover:text-neutral-900 group-hover:scale-110",
-              // Expanded State: Solid bg, rotated
-              isExpanded && "bg-neutral-100 text-neutral-900 rotate-180"
-            )}
-          >
-            <IconChevron className="w-5 h-5" />
-          </div>
-        </div>
-      </button>
-
-      <div
-        className={cn(
-          "grid transition-[grid-template-rows] duration-300 ease-in-out border-t border-transparent",
-          isExpanded ? "grid-rows-[1fr] border-neutral-100" : "grid-rows-[0fr]"
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={id}
+        onClick={() => {
+          setVisited(true);
+          setIsExpanded(!isExpanded);
+        }}
+        className={cn(lockerGrid,
+          "grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)] text-left hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-yearn-blue",
+          isExpanded && "bg-surface-secondary"
         )}
       >
-        <div className="overflow-hidden bg-surface">
-          <div className="p-4 md:p-6">
-            <LlyfiRowCockpit token={token} />
+        <span className="font-semibold text-neutral-900">
+          {displaySymbol}
+          <span className="block text-sm font-normal text-neutral-600">{token.name}</span>
+        </span>
+        <span className="col-span-2 text-sm lg:col-span-1 lg:text-right">
+          {hasBalance ? (
+            <>
+              <span className="block font-number font-semibold text-neutral-900">
+                <span className="font-sans font-normal text-neutral-600 lg:hidden">{copy.manage.columns.deposits} </span>
+                {formatTokenAmount(staked)} {displaySymbol}
+              </span>
+              {token.withdrawable > 0n && (
+                <span className="block font-medium text-yearn-blue">
+                  {row.ready} {formatTokenAmount(token.withdrawable)} {displaySymbol}
+                </span>
+              )}
+              {wallet > 0n && (
+                <span className="block text-neutral-600">
+                  {row.wallet} {formatTokenAmount(wallet)} {displaySymbol}
+                </span>
+              )}
+            </>
+          ) : isWrongNetwork ? row.wrongNetworkLabel : accountUnavailable ? row.unknown : row.connectWalletLabel}
+        </span>
+        <span className="row-start-1 col-start-2 text-right lg:col-auto lg:row-auto">
+          <span className="block text-xs text-neutral-600 lg:hidden">{effectiveApyLabel}</span>
+          <span className="font-number font-bold text-disco-600 text-lg leading-tight">
+            {apr == null ? "—" : formatPercentSmart(apr, 1)}
+          </span>
+          {llyfiApr.boostedBaseApr != null && (
+            <span className="hidden text-xs text-neutral-600 lg:block">
+              {row.boostedBaseLabel(formatPercent(boostedBaseApy, 1))}
+            </span>
+          )}
+        </span>
+        <span className="hidden text-right lg:block">{backing}</span>
+        <span className="hidden text-right lg:block">{ratio}</span>
+        <span className="col-span-2 flex items-center justify-between gap-1 text-sm font-semibold text-yearn-blue lg:col-span-1">
+          {isExpanded ? row.collapse : row.adjust}
+          <IconChevron className={cn("size-4 shrink-0", isExpanded && "rotate-180")} />
+        </span>
+      </button>
+      <div id={id} hidden={!isExpanded} className="p-4 sm:p-6">
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-10">
+          {visited && (hasBalance ? <LlyfiRowCockpit token={token} /> : <LlyfiInfoTab token={token} />)}
+          <div className="min-w-0 space-y-3 text-sm text-neutral-600 [overflow-wrap:anywhere]">
+            {hasBalance && (
+              <dl className="space-y-2 border-b border-border pb-3">
+                {([
+                  [row.wallet, wallet],
+                  [row.active, token.stakedBalance],
+                  [row.unstaking, token.cooldownBalance],
+                  [row.ready, token.withdrawable],
+                ] as const).map(([label, amount]) => (
+                  <div key={label} className="flex flex-wrap justify-between gap-x-3">
+                    <dt>{label}{label === row.ready && <span className="block text-xs">{row.subset}</span>}</dt>
+                    <dd className="font-number font-medium text-neutral-900">{formatTokenAmount(amount)} {displaySymbol}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <div className="flex flex-wrap justify-between gap-4 lg:hidden">
+              <span>{copy.manage.columns.backing}{backing}</span>
+              <span>{copy.manage.columns.ratio}{ratio}</span>
+            </div>
+            <details>
+              <summary className="cursor-pointer py-3 font-semibold">{row.details}</summary>
+              {apr == null ? row.unknown : aprTooltipContent}
+              <p className="mt-2">{row.tooltips.ratio}</p>
+            </details>
           </div>
         </div>
       </div>

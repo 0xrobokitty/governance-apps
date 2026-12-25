@@ -1,5 +1,7 @@
 "use client";
 
+import { useIdentity } from "@/state/identity";
+import { veyfiCopy as copy } from "../messages";
 import { MigrationCard } from "./MigrationCard";
 import { InventoryCard } from "./InventoryCard";
 import { LlyfiTokenTable } from "./LlyfiTokenTable";
@@ -10,19 +12,18 @@ type VeyfiCockpitProps = {
 };
 
 export function VeyfiCockpit({ hostname }: VeyfiCockpitProps) {
+  const { address, isWrongNetwork } = useIdentity();
   return (
-    <div className="space-y-8">
-      {/* Zone 1: Migration (Conditionally rendered inside) */}
-      <MigrationCard />
-
-      {/* Zone 2: Main Ledger */}
+    <div key={address} className="space-y-6">
+      {isWrongNetwork ? (
+        <p role="status" className="text-sm text-amber-800">{copy.manage.row.network}</p>
+      ) : address && <MigrationCard />}
       <LlyfiTokenTable />
-
-      {/* Zone 3: Redemption Intelligence & Rewards */}
-      <div className="grid gap-6 lg:grid-cols-2 items-start">
+      <VeyfiRewardsCard hostname={hostname} />
+      <details className="group rounded-box border border-border bg-surface">
+        <summary className="cursor-pointer px-4 py-3 font-semibold">{copy.inventory.title}</summary>
         <InventoryCard />
-        <VeyfiRewardsCard hostname={hostname} />
-      </div>
+      </details>
     </div>
   );
 }

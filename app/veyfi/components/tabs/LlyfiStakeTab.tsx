@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { isPositionPending, usePositionAmount } from "@/lib/hooks/usePositionAmount";
 import { useIdentity } from "@/state/identity";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
@@ -11,21 +12,22 @@ import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { formatInputAmount, formatTokenAmount } from "@/lib/format";
 import { parseAmount } from "@/lib/parse";
 import { LlyfiTokenState } from "@/lib/clients/veyfi";
-import { toast } from "@/components/ui/Toast";
+import { veyfiCopy as copy } from "../../messages";
 import { getLlyfiDisplaySymbol } from "@/lib/clients/veyfi/display";
 
 export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
   const { canTransact, blacklistStatus, address } = useIdentity();
   const queryClient = useQueryClient();
-  const [input, setInput] = useState("");
+  const { write: stake, state: stakeState } = useLlyfiStake();
+  const [input, setInput] = usePositionAmount(stakeState);
 
   const { amount, isValid } = useMemo(() => parseAmount(input), [input]);
   const displaySymbol = getLlyfiDisplaySymbol(token.symbol);
   const scale = token.exchangeRate > 0n ? token.exchangeRate : 1n;
   const roundedAmount = isValid ? amount - (amount % scale) : 0n;
   const effectiveAmount = isValid ? roundedAmount : 0n;
-  const { write: stake, state: stakeState } = useLlyfiStake();
-  const { write: approve, isLoading: approveLoading } = useTokenApprove();
+  const { write: approve, isLoading: approving, state: approval } = useTokenApprove();
+  const approveLoading = approving || (approval && isPositionPending(approval));
 
   const { data: currentAllowance = 0n, refetch: refetchAllowance } =
     useTokenAllowance(token.address, token.depositorAddress);
@@ -35,8 +37,7 @@ export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
   const insufficientBalance =
     isValid && effectiveAmount > token.walletBalance;
 
-  const isSubmitting =
-    stakeState.status === "signing" || stakeState.status === "mining";
+  const isSubmitting = isPositionPending(stakeState);
 
   const isDisabled =
     !canTransact ||
@@ -71,10 +72,6 @@ export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
       return;
     }
     await stake(token.symbol, effectiveAmount);
-    setInput("");
-    toast.success(
-      `Successfully staked ${formatTokenAmount(effectiveAmount)} ${displaySymbol}`
-    );
   };
 
   return (
@@ -84,6 +81,8 @@ export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
       </div>
 
       <AmountInput
+        aria-label={copy.manage.row.stakeAmount}
+        disabled={isSubmitting || approveLoading}
         value={input}
         onChange={setInput}
         maxLabel={`Balance: ${formatTokenAmount(token.walletBalance)} ${
@@ -98,19 +97,13 @@ export function LlyfiStakeTab({ token }: { token: LlyfiTokenState }) {
         }
       />
 
+      {needsApproval && !insufficientBalance && <p className="text-sm text-neutral-600">{copy.manage.row.approval}</p>}
       <div className="flex justify-end gap-3">
         {needsApproval ? (
           <Button
             variant="secondary"
             onClick={handleApprove}
-            disabled={
-              !canTransact ||
-              blacklistStatus === "blocked" ||
-              !isValid ||
-              amount <= 0n ||
-              insufficientBalance ||
-              approveLoading
-            }
+            disabled={isDisabled}
             isLoading={approveLoading}
           >
             Approve {displaySymbol}
