@@ -1,6 +1,7 @@
 # yETH Recovery & Auctions bot
 
 For a production delivery gap, use the [six-stream recovery procedure](../../alerts-bot.md#recover-an-existing-six-stream-deployment). Preserve the existing cursor and delivery receipts.
+The shared Worker now posts [RPC outage and recovery notices](../../alerts-bot.md#telegram-outage-and-recovery-notices) in this chat.
 
 Implemented 6 November 2026. Deployment is pending.
 

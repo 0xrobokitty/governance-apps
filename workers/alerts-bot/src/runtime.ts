@@ -72,6 +72,7 @@ import {
   TelegramRateLimitError,
   TelegramSendError,
 } from "./telegram";
+import { isBlockingRpcFailure, rpcNoticeHtml, type RpcNotice } from "./rpc-notices";
 import type { NormalizedAction } from "./types";
 import type { AlertAction } from "./product-types";
 import { createEmptyDaoState, loadDaoState, scanDaoBlocks } from "./domains/dao/scanner";
@@ -92,6 +93,7 @@ const RECEIPT_PREFIX = "sent:";
 const TELEGRAM_SPACING_MS = 1_100;
 const STALE_RUN_SECONDS = 5 * 60;
 const RPC_FALLBACK_SECONDS = 10 * 60;
+const RPC_NOTICE_RETRY_SECONDS = 5 * 60;
 const ZERO_FLOW = Object.freeze({ recoveryNetFlowEth: 0n, yieldNetFlowEth: 0n });
 
 interface StoredDomainState {
@@ -107,6 +109,7 @@ interface StoredDomainState {
   readonly lastFailure?: ReturnType<typeof failureStatus> | null;
   readonly rpcSource?: "primary" | "fallback";
   readonly rpcFallbackUntil?: number | null;
+  readonly rpcNotice?: RpcNotice | null;
   readonly telegramRetryAfterUntil: number | null;
   readonly yethState: StoredYethState | null;
   readonly yethMetrics: StoredYethRepaymentMetrics | null;
@@ -765,6 +768,11 @@ function withRunMetadata(
   return { ...state, ...fields };
 }
 
+async function waitForTelegram(lastSendAt: number): Promise<void> {
+  const wait = TELEGRAM_SPACING_MS - (Date.now() - lastSendAt);
+  if (lastSendAt > 0 && wait > 0) await sleep(wait);
+}
+
 export class AlertState implements DurableObject {
   private running: Promise<Response> | null = null;
 
@@ -815,6 +823,7 @@ export class AlertState implements DurableObject {
       rpcSource: stored.rpcSource ?? null,
       rpcFallbackUntil: stored.rpcFallbackUntil ?? null,
       lastFailure: stored.lastFailure ?? null,
+      rpcNotice: stored.rpcNotice ?? null,
       cursorBlock: stored.cursorBlock,
       cursorHash: stored.cursorHash,
       lastObservedHead: stored.lastObservedHead,
@@ -834,21 +843,75 @@ export class AlertState implements DurableObject {
     });
   }
 
+  // Run only after committing the original outcome. A failed notice must never
+  // overwrite the scan error, undo a checkpoint or create an event receipt.
+  private async updateRpcNotice(
+    stored: StoredDomainState,
+    outage: boolean,
+    lastTelegramSendAt: number,
+  ): Promise<void> {
+    const { domainId, rpcNotice } = stored;
+    if (outage && rpcNotice?.announced) return;
+    if (!outage && (!rpcNotice || stored.rpcSource !== "primary" ||
+        stored.cursorBlock !== stored.lastObservedHead)) return;
+    try {
+      if (!outage && !rpcNotice?.announced) {
+        // The warning never reached Telegram. Do not send an orphan recovery.
+        await this.state.storage.put(STATE_KEY, { ...stored, rpcNotice: null });
+        return;
+      }
+      const now = nowSeconds();
+      if ((stored.telegramRetryAfterUntil ?? 0) > now || (rpcNotice?.retryAt ?? 0) > now) return;
+      const chatId = domainConfigs(this.env).find(d => d.domainId === domainId && d.enabled)?.chatId;
+      const token = this.env.TELEGRAM_BOT_TOKEN?.trim();
+      if (!chatId || !token) return;
+
+      // Persist a cooldown before sending in case delivery is ambiguous.
+      const pending: RpcNotice = {
+        since: rpcNotice?.since ?? now,
+        announced: rpcNotice?.announced ?? false,
+        retryAt: now + RPC_NOTICE_RETRY_SECONDS,
+      };
+      await this.state.storage.put(STATE_KEY, { ...stored, rpcNotice: pending });
+      await waitForTelegram(lastTelegramSendAt);
+      try {
+        await sendMessage(chatId, rpcNoticeHtml(domainId, outage), token);
+      } catch (error) {
+        if (error instanceof TelegramRateLimitError) {
+          await this.state.storage.put(STATE_KEY, {
+            ...stored, rpcNotice: pending,
+            telegramRetryAfterUntil: nowSeconds() + error.retryAfterSeconds,
+          });
+        }
+        throw error;
+      }
+      await this.state.storage.put(STATE_KEY, {
+        ...stored, rpcNotice: outage ? { ...pending, announced: true, retryAt: null } : null,
+      });
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "alert_rpc_notice_failed", domain: domainId, outage,
+        ...(error instanceof TelegramRateLimitError
+          ? { failureKind: "telegram", telegramKind: "rate_limited" }
+          : safeFailureDiagnostic(error)),
+      }));
+    }
+  }
+
   private async recordError(
     stored: StoredDomainState,
     code: string,
     observedHead: number | null = stored.lastObservedHead,
     lastFailure: StoredDomainState["lastFailure"] = null,
-  ): Promise<void> {
-    await this.state.storage.put(
-      STATE_KEY,
-      withRunMetadata(stored, {
-        lastObservedHead: observedHead,
-        lastRunAt: nowSeconds(),
-        lastErrorCode: code,
-        lastFailure,
-      }),
-    );
+  ): Promise<StoredDomainState> {
+    const failed = withRunMetadata(stored, {
+      lastObservedHead: observedHead,
+      lastRunAt: nowSeconds(),
+      lastErrorCode: code,
+      lastFailure,
+    });
+    await this.state.storage.put(STATE_KEY, failed);
+    return failed;
   }
 
   private async run(domainId: ActiveAlertDomainId): Promise<Response> {
@@ -860,6 +923,7 @@ export class AlertState implements DurableObject {
       return Response.json({ domain: domainId, outcome: "failed", code: "stored_state_invalid" }, { status: 500 });
     }
     let stage: AlertRunStage = "configuration";
+    let lastTelegramSendAt = 0;
     try {
       const domain = domainConfigs(this.env).find((entry) => entry.domainId === domainId);
       if (domain === undefined || !domain.enabled) {
@@ -946,12 +1010,12 @@ export class AlertState implements DurableObject {
         });
         stage = "state_commit";
         await this.state.storage.put(STATE_KEY, stored);
+        await this.updateRpcNotice(stored, false, lastTelegramSendAt);
         return Response.json({ domain: domainId, outcome: "caught_up", cursorBlock: stored.cursorBlock });
       }
 
       let messagesSent = 0;
       const daoContent = domainId === "dao" ? new DaoAlertContentReader(this.env.DAO_APP, this.state.storage) : undefined;
-      let lastTelegramSendAt = 0;
       let ranges = 0;
       while (
         stored.cursorBlock < confirmedHead &&
@@ -1027,10 +1091,7 @@ export class AlertState implements DurableObject {
         const remaining = config.maxMessagesPerRun - messagesSent;
         const selected = unsent.slice(0, remaining);
         for (const message of selected) {
-          if (lastTelegramSendAt > 0) {
-            const wait = TELEGRAM_SPACING_MS - (Date.now() - lastTelegramSendAt);
-            if (wait > 0) await sleep(wait);
-          }
+          await waitForTelegram(lastTelegramSendAt);
           stage = "telegram_send";
           await sendMessage(domain.chatId, message.html, config.botToken);
           lastTelegramSendAt = Date.now();
@@ -1086,6 +1147,9 @@ export class AlertState implements DurableObject {
         await this.state.storage.put(STATE_KEY, stored);
         ranges += 1;
       }
+      if (stored.cursorBlock === confirmedHead && messagesSent < config.maxMessagesPerRun) {
+        await this.updateRpcNotice(stored, false, lastTelegramSendAt);
+      }
       return Response.json({
         domain: domainId,
         outcome: stored.cursorBlock >= confirmedHead ? "caught_up" : "progress",
@@ -1121,7 +1185,10 @@ export class AlertState implements DurableObject {
         } else if (stored.rpcSource === "fallback" && stage !== "telegram_send") {
           stored = { ...stored, rpcFallbackUntil: null };
         }
-        await this.recordError(stored, code, stored.lastObservedHead, failureStatus(stage, error));
+        stored = await this.recordError(stored, code, stored.lastObservedHead, failureStatus(stage, error));
+        if (isBlockingRpcFailure(error, code)) {
+          await this.updateRpcNotice(stored, true, lastTelegramSendAt);
+        }
       } catch {
         errorStateRecorded = false;
       }

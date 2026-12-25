@@ -106,6 +106,166 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("RPC notices in the affected Telegram chat", () => {
+  function harness(domain: keyof typeof ALERT_DOMAIN_GENESIS_BLOCKS, overrides: Partial<AlertsEnv> = {}) {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { state, storage } = durableState();
+    const env = baseEnv({
+      DAO_TELEGRAM_CHAT_ID: "dao-chat",
+      [`ALERTS_${domain.toUpperCase()}_ENABLED`]: "true",
+      ...overrides,
+    });
+    const notices: { chat_id: string; text: string }[] = [];
+    let rpc: typeof fetch = async () => new Response("private-provider-body", { status: 401 });
+    let telegram = () => Response.json({ ok: true });
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit) => {
+      if (String(input) !== "https://api.telegram.org/botbot-token/sendMessage") return rpc(input, init);
+      notices.push(JSON.parse(String(init.body)));
+      return Promise.resolve(telegram());
+    });
+    // Reconstruct the Durable Object each time to exercise persisted state.
+    const request = (path: string, method: string) => new AlertState(state, env).fetch(
+      new Request(`https://alerts.internal/${path}?domain=${domain}`, { method }),
+    );
+    return {
+      storage, notices, log,
+      run: () => request("run", "POST"),
+      status: async () => (await request("status", "GET")).json(),
+      setRpc: (handler: typeof fetch) => { rpc = handler; },
+      setTelegram: (handler: typeof telegram) => { telegram = handler; },
+    };
+  }
+
+  it.each(["dao", "yeth", "styfi", "veyfi", "teams", "ybc"] as const)(
+    "warns %s once across retries and sends recovery only after a healthy run", async domain => {
+      const probe = harness(domain);
+      probe.storage.values.set("sent:prior", true);
+      expect((await probe.run()).status).toBe(500);
+      vi.advanceTimersByTime(600_000);
+      expect((await probe.run()).status).toBe(500);
+      expect(probe.notices).toMatchObject([{ chat_id: domain + "-chat", text: expect.stringContaining("RPC") }]);
+      const failed = await probe.status();
+      expect(failed).toMatchObject({
+        rpcNotice: { announced: true, retryAt: null },
+        lastFailure: { failureKind: "rpc", httpStatus: 401 }, caughtUp: false,
+        cursorBlock: ALERT_DOMAIN_GENESIS_BLOCKS[domain] - 1,
+      });
+      expect(JSON.stringify([failed, probe.notices, probe.log.mock.calls]))
+        .not.toMatch(/provider-body|invalid|bot-token|admin-token/);
+      probe.setRpc(rpcFetch({ latest: ALERT_DOMAIN_GENESIS_BLOCKS[domain] + 5 }));
+      expect((await probe.run()).status).toBe(200);
+      await probe.run();
+      expect(probe.notices).toHaveLength(2);
+      expect(probe.notices[1]).toMatchObject({ chat_id: domain + "-chat", text: expect.stringContaining("caught up") });
+      expect(await probe.status()).toMatchObject({ rpcNotice: null, caughtUp: true });
+      expect([...probe.storage.values.keys()].sort()).toEqual(["sent:prior", "state:v1"]);
+      probe.setRpc(async () => { throw new Error("private-provider-body"); });
+      await probe.run();
+      expect(probe.notices).toHaveLength(3);
+    },
+  );
+
+  it.each(["styfi", "veyfi", "teams", "ybc", "yeth", "dao"] as const)(
+    "reports a blocking %s RPC failure inside the scanner", async domain => {
+      const probe = harness(domain);
+      const genesis = ALERT_DOMAIN_GENESIS_BLOCKS[domain];
+      const healthy = rpcFetch({ latest: genesis + 6 });
+      probe.setRpc(async (input, init) => {
+        const payload = JSON.parse(String(init?.body));
+        if (payload.method === "eth_blockNumber") return healthy(input, init);
+        return new Response("private-provider-body", { status: 503 });
+      });
+      expect((await probe.run()).status).toBe(500);
+      expect(await probe.status()).toMatchObject({
+        cursorBlock: genesis - 1, lastFailure: { stage: "scan" }, rpcNotice: { announced: true },
+      });
+      expect(probe.notices).toHaveLength(1);
+    },
+  );
+
+  it("does not mistake a cursor mismatch for an RPC outage", async () => {
+    const probe = harness("styfi");
+    const genesis = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
+    probe.setRpc(rpcFetch({ latest: genesis + 6 }));
+    await probe.run();
+    probe.setRpc(rpcFetch({ latest: genesis + 7, blockHash: n => hashOf(n + 1) }));
+    expect((await probe.run()).status).toBe(500);
+    expect(await probe.status()).toMatchObject({ lastErrorCode: "cursor_reorg_detected", rpcNotice: null });
+    expect(probe.notices).toHaveLength(0);
+  });
+
+  it("can warn about a missing RPC but skips disabled or unconfigured Telegram destinations", async () => {
+    const probe = harness("dao", { RPC_URL: "" });
+    await probe.run();
+    expect(probe.notices).toHaveLength(1);
+    expect(await probe.status()).toMatchObject({ lastErrorCode: "config_rpc_missing" });
+    for (const overrides of [
+      { ALERTS_DAO_ENABLED: "false" }, { DAO_TELEGRAM_CHAT_ID: "" }, { TELEGRAM_BOT_TOKEN: "" },
+    ]) {
+      const inactive = harness("dao", overrides);
+      await inactive.run();
+      expect(inactive.notices).toHaveLength(0);
+    }
+  });
+
+  it("keeps RPC diagnostics and honors Telegram retry_after even across restarts", async () => {
+    const probe = harness("styfi");
+    probe.setTelegram(() => Response.json({ parameters: { retry_after: 400 } }, { status: 429 }));
+    expect((await probe.run()).status).toBe(500);
+    expect(await probe.status()).toMatchObject({
+      lastFailure: { failureKind: "rpc", httpStatus: 401 },
+      rpcNotice: { announced: false, retryAt: expect.any(Number) },
+      telegramRetryAfterUntil: Math.floor(Date.now() / 1000) + 400,
+    });
+    expect(JSON.stringify(probe.log.mock.calls)).toContain("alert_rpc_notice_failed");
+    probe.setTelegram(() => Response.json({ ok: true }));
+    vi.advanceTimersByTime(301_000);
+    expect((await probe.run()).status).toBe(202);
+    expect(probe.notices).toHaveLength(1);
+    vi.advanceTimersByTime(100_000);
+    await probe.run();
+    expect(probe.notices).toHaveLength(2);
+    expect(await probe.status()).toMatchObject({ rpcNotice: { announced: true } });
+  });
+
+  it("does not flood on send errors or announce recovery for an undelivered warning", async () => {
+    const probe = harness("styfi");
+    probe.setTelegram(() => new Response("private-telegram-error", { status: 403 }));
+    await probe.run();
+    vi.advanceTimersByTime(60_000);
+    await probe.run();
+    probe.setRpc(rpcFetch({ latest: ALERT_DOMAIN_GENESIS_BLOCKS.styfi + 6 }));
+    await probe.run();
+    expect(await probe.status()).toMatchObject({ caughtUp: true, rpcNotice: null });
+    expect(probe.notices).toHaveLength(1);
+    expect(JSON.stringify(probe.log.mock.calls)).not.toContain("private-telegram-error");
+  });
+
+  it("waits for the primary backlog to drain, retries a rejected recovery and preserves the cursor", async () => {
+    const probe = harness("styfi", { MAX_RANGES_PER_RUN: "1", LOG_RANGE_SIZE: "100" });
+    const cursor = ALERT_DOMAIN_GENESIS_BLOCKS.styfi;
+    await probe.run();
+    probe.setRpc(rpcFetch({ latest: cursor + 106 }));
+    expect(await (await probe.run()).json()).toMatchObject({ outcome: "progress" });
+    expect(probe.notices).toHaveLength(1);
+    probe.setTelegram(() => new Response("", { status: 502 }));
+    await probe.run();
+    expect(await probe.status()).toMatchObject({
+      cursorBlock: cursor + 100, caughtUp: true,
+      rpcNotice: { announced: true, retryAt: expect.any(Number) },
+    });
+    await probe.run();
+    expect(probe.notices).toHaveLength(2);
+    vi.advanceTimersByTime(301_000);
+    probe.setRpc(rpcFetch({ latest: cursor + 107 }));
+    probe.setTelegram(() => Response.json({ ok: true }));
+    await probe.run();
+    expect(probe.notices).toHaveLength(3);
+    expect(await probe.status()).toMatchObject({ cursorBlock: cursor + 101, rpcNotice: null });
+  });
+});
+
 describe("alerts rebuild registry and configuration", () => {
   it("uses six independent active objects, including DAO", () => {
     expect(ALERT_DOMAIN_OBJECT_NAMES).toEqual({
@@ -273,7 +433,8 @@ describe("minimal durable runtime", () => {
     }));
     const backup = rpcFetch({ latest: cursor + 11 });
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init: RequestInit) =>
-      String(input) === fallback ? backup(input, init) : lagging());
+      String(input) === fallback ? backup(input, init) :
+        String(input) === env.RPC_URL ? lagging() : Response.json({ ok: true }));
     expect((await run()).status).toBe(500);
     expect(storage.values.get("state:v1")).toMatchObject({
       lastErrorCode: "rpc_head_behind_cursor", cursorBlock: cursor, rpcFallbackUntil: expect.any(Number),
@@ -306,8 +467,14 @@ describe("minimal durable runtime", () => {
       expect((await run()).status).toBe(200);
       storage.values.set("sent:prior", true);
       const fetched: string[] = [];
+      const notices: string[] = [];
+      const telegram = async (init: RequestInit) => {
+        notices.push(JSON.parse(String(init.body)).text);
+        return Response.json({ ok: true });
+      };
       const next = rpcFetch({ latest: cursor + 11, blockHash: n => hashOf(mode === "mismatch" ? n + 1 : n) });
       vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit) => {
+        if (String(input).startsWith("https://api.telegram.org/")) return telegram(init);
         fetched.push(String(input));
         if (fetched.length === 1) return mode === "protocol" ? Response.json({}) : new Response("sensitive", { status: 429 });
         return next(input, init);
@@ -324,6 +491,7 @@ describe("minimal durable runtime", () => {
       const useBackup = mode === "healthy" || mode === "mismatch";
       expect(new Set(fetched.slice(1))).toEqual(new Set([useBackup ? fallback : env.RPC_URL]));
       expect(storage.values.get("sent:prior")).toBe(true);
+      expect(notices).toHaveLength(useBackup ? 1 : 2);
       if (mode === "mismatch") {
         expect(response.status).toBe(500);
         expect(await status()).toMatchObject({ cursorBlock: cursor, lastErrorCode: "cursor_reorg_detected", rpcFallbackUntil: null });
@@ -335,11 +503,13 @@ describe("minimal durable runtime", () => {
       vi.advanceTimersByTime(601_000);
       const refreshed = rpcFetch({ latest: cursor + 21 });
       vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit) => {
+        if (String(input).startsWith("https://api.telegram.org/")) return telegram(init);
         fetched.push(String(input));
         return refreshed(input, init);
       });
       expect((await run()).status).toBe(200);
       expect(fetched.at(-1)).toBe(env.RPC_URL);
+      expect(notices).toHaveLength(2);
     },
   );
 
@@ -620,7 +790,8 @@ describe("minimal durable runtime", () => {
     vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { state, storage } = durableState();
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) =>
+      String(input).startsWith("https://api.telegram.org/") ? Response.json({ ok: true }) : new Promise<Response>(() => undefined)));
     const object = new AlertState(state, baseEnv({ ALERTS_STYFI_ENABLED: "true" }));
     const run = () => object.fetch(new Request("https://alerts.internal/run?domain=styfi", { method: "POST" }));
     const pending = run();

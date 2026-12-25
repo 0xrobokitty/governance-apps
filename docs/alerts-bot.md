@@ -51,7 +51,7 @@ function read_alerts_status
         curl -q --proto '=https' --max-time 20 --fail --silent --show-error --header @- "$alerts_url/status" |
         jq '.domains[] | {domain, objectName, enabled, status, stale, caughtUp,
             lastRunAt, lastSuccessAt, cursorBlock, lastObservedHead, lastErrorCode,
-            lastFailure, rpcSource, rpcFallbackUntil, telegramRetryAfterUntil,
+            lastFailure, rpcSource, rpcFallbackUntil, rpcNotice, telegramRetryAfterUntil,
             messagingVersion, messagingPendingBlock}'
 end
 read_alerts_status
@@ -78,6 +78,49 @@ Timestamps are Unix seconds. Compare at least two samples with the public chain 
 A repaired provider, permission or trigger can restore service on the current version.
 Secret changes create deployments. Only update confirmed bad values via the interactive
 `npx wrangler secret put NAME --config $cfg` prompt, then check status again.
+
+### Replace a retired RPC
+
+The six streams share the alerts Worker's private `RPC_URL`. In the verified
+account, update it first to let the current release resume from its saved cursors.
+Enter the full approved HTTPS Ethereum mainnet archive URL at the hidden prompt.
+This command immediately deploys a new version of the existing Worker. Record
+that version for rollback before releasing code. If Wrangler proposes creating a
+Worker, cancel and recheck the account and name.
+
+```fish
+npx wrangler secret put RPC_URL --config $cfg
+npx wrangler deployments status --config $cfg
+sleep 75
+read_alerts_status
+```
+
+Check any configured backup separately. Never reuse the retired endpoint.
+A website build, a change to `NEXT_PUBLIC_RPC_URLS`, or a local dotenv edit
+will not rotate this secret. Keep private provider keys out of browser builds.
+
+### Telegram outage and recovery notices
+
+After this code release, the first blocking RPC failure in an enabled stream
+sends a warning directly to that stream's existing chat. This includes missing
+RPC configuration, rejected requests, failed lookups, and a stalled or lagging
+chain head. Successful retries inside a scan and optional enrichment failures
+do not trigger announcements. The message uses fixed copy and a stream label.
+There is no new bot, destination, secret, or migration.
+
+Each object persists `rpcNotice` across restarts. `since` is the incident start,
+`announced` indicates an acknowledged warning, and `retryAt` limits retries of
+failed sends to one attempt per five minutes. Telegram's longer `retry_after`
+also applies. Check `alert_rpc_notice_failed` in logs if a notice cannot post.
+The original scan result, cursor and event receipts are independent of notices.
+An unacknowledged send can still duplicate on retry.
+
+A successful backup can deliver events while the incident remains open.
+The bot sends one recovery after a warned stream catches up on the primary
+with room under the send cap. It then clears the incident. A rotation completed
+before this code release will not generate a retrospective incident.
+Cron outages, missing Telegram access or a failing Durable Object can prevent
+notices entirely. Monitor run age and scheduled errors independently.
 
 ### Optional RPC recovery
 
