@@ -88,7 +88,9 @@ test("keeps the action panel reachable, responsive, and keyboard safe", async ({
     await expect(yea).toBeFocused();
 
     if (viewport.width < 1_024) {
-      expect(actionBox!.y).toBeLessThan(contentBox!.y);
+      expect(actionBox!.y).toBeGreaterThan(contentBox!.y);
+      await page.getByRole("link", { name: "Jump to vote" }).click();
+      await expect(page.locator("#dao-proposal-actions")).toBeInViewport();
     } else {
       expect(actionBox!.x).toBeGreaterThan(contentBox!.x);
     }
@@ -330,7 +332,7 @@ test("shows exact account, timing, and execution guard reasons", async ({
   await expect(
     page.getByRole("button", { name: "Execute proposal" })
   ).toHaveCount(0);
-  await expect(page.getByText("No executable actions").first()).toBeVisible();
+  await expect(page.locator("aside").getByText("No executable actions", { exact: true })).toBeVisible();
 });
 
 const lifecycleScenarios: Array<{

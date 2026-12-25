@@ -52,7 +52,7 @@ test("scans and filters the proposal board at every review viewport", async ({
     await expect(
       page.getByRole("link", { name: /Approve the contributor charter/ })
     ).toBeVisible();
-    await expect(page.getByText("No executable actions").first()).toBeVisible();
+    await expect(page.getByRole("article").getByText("No executable actions").first()).toBeVisible();
     await expectNoDocumentOverflow(page, viewport.name);
   }
 });
@@ -268,7 +268,7 @@ test("contains proposed script and technical values at every review viewport", a
     expect(immutableBox).not.toBeNull();
     expect(resultsBox).not.toBeNull();
     if (viewport.width < 1_024) {
-      expect(resultsBox!.y).toBeLessThan(immutableBox!.y);
+      expect(resultsBox!.y).toBeGreaterThan(immutableBox!.y);
     } else {
       expect(resultsBox!.x).toBeGreaterThan(immutableBox!.x);
     }
@@ -392,7 +392,7 @@ test("renders every terminal fixture with explicit status and vote rule copy", a
 
   await page.goto("/dao/proposals/4");
   await expect(page.getByText("Approved", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("No executable actions").first()).toBeVisible();
+  await expect(page.locator("aside").getByText("No executable actions", { exact: true })).toBeVisible();
 
   await page.goto("/dao/proposals/11");
   await openDetailSection(page, "lifecycle");
@@ -576,7 +576,7 @@ async function expectMinimumHitArea(locator: Locator) {
 async function expectHeadingFactsOrder(facts: Locator) {
   await expect(facts).toBeVisible();
   expect((await facts.innerText()).replace(/\s+/g, " ").trim()).toBe(
-    "Execution blocked Approved Executable Stored script hash does not match the proposed event script."
+    "Execution blocked Approved Onchain actions Stored script hash does not match the proposed event script."
   );
 }
 

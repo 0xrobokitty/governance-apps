@@ -36,6 +36,7 @@ export function ProposalBoard({
   hostname,
   now,
   onSelectGroup,
+  onSearch,
   proposals,
   currentHref,
   snapshotNotice = null,
@@ -43,6 +44,7 @@ export function ProposalBoard({
 }: {
   hostname?: string;
   now: number;
+  onSearch?: (value: string) => void;
   onSelectGroup?: (group: DaoDisplayGroup) => void;
   proposals: DaoProposal[];
   currentHref?: string;
@@ -67,35 +69,56 @@ export function ProposalBoard({
     if (currentHref === undefined) setLocalGroup(group);
     onSelectGroup?.(group);
   };
+  const [localSearch, setLocalSearch] = useState("");
+  const search = onSearch && currentHref ? new URL(currentHref, "https://dao.yearn.fi").searchParams.get("q") ?? "" : localSearch;
+  const query = search.trim().toLowerCase();
+  const setSearch = onSearch ?? setLocalSearch;
   const filteredProposals = useMemo(
-    () => proposals.filter(proposal => proposal.displayGroup === filter)
+    () => proposals.filter(proposal => {
+      if (proposal.displayGroup !== filter) return false;
+      if (!query) return true;
+      const title = proposal.content.value ? parseDaoProposalContent(proposal.content.value).title : undefined;
+      const displayTitle = getDaoDisplayTitle(proposal.ref, proposal.content.digest, title);
+      return [displayTitle, title, proposal.proposer, "#" + proposal.ref.proposalId.toString()]
+        .some(value => value?.toLowerCase().includes(query));
+    })
       .sort((left, right) => left.ref.proposalId > right.ref.proposalId ? -1 : 1),
-    [filter, proposals]
+    [filter, proposals, query]
   );
 
   return (
     <section aria-label={daoCopy.board.title} className="space-y-5">
-      <div className="max-w-full overflow-x-auto pb-1">
-        <Tabs
-          aria-label={daoCopy.board.filterLabel}
-          activeTab={filter}
-          onChange={(nextFilter) => {
-            if (DAO_BOARD_GROUPS.some((group) => group === nextFilter)) {
-              selectGroup(nextFilter as DaoDisplayGroup);
-            }
-          }}
-          getPanelId={(id) => `dao-proposals-${id}`}
-          getTabId={(id) => `dao-proposals-${id}-tab`}
-          className={styles.filterTabs}
-          tabs={DAO_BOARD_GROUPS.map((group) => ({
-            id: group,
-            label: daoCopy.board.filters[group],
-            badge: (
-              <span className="font-number text-[11px] tabular-nums">
-                {counts[group]}
-              </span>
-            ),
-          }))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-full overflow-x-auto pb-1">
+          <Tabs
+            aria-label={daoCopy.board.filterLabel}
+            activeTab={filter}
+            onChange={(nextFilter) => {
+              if (DAO_BOARD_GROUPS.some((group) => group === nextFilter)) {
+                selectGroup(nextFilter as DaoDisplayGroup);
+              }
+            }}
+            getPanelId={(id) => `dao-proposals-${id}`}
+            getTabId={(id) => `dao-proposals-${id}-tab`}
+            className={styles.filterTabs}
+            tabs={DAO_BOARD_GROUPS.map((group) => ({
+              id: group,
+              label: daoCopy.board.filters[group],
+              badge: (
+                <span className="font-number text-[11px] tabular-nums">
+                  {counts[group]}
+                </span>
+              ),
+            }))}
+          />
+        </div>
+        <input
+          type="search"
+          aria-label={daoCopy.board.search}
+          placeholder={daoCopy.board.search}
+          value={search}
+          onChange={event => setSearch(event.currentTarget.value)}
+          className="min-h-11 w-full min-w-0 rounded-box border border-border bg-surface px-3 text-base focus-visible:ring-2 sm:w-72"
         />
       </div>
 
@@ -125,6 +148,12 @@ export function ProposalBoard({
               />
             ))}
             {snapshotNotice ? <div className="px-4 py-2 md:px-5">{snapshotNotice}</div> : null}
+          </Card>
+        ) : query ? (
+          <Card className="space-y-3">
+            <p>{daoCopy.board.noMatches(daoCopy.board.filters[filter])}</p>
+            <Button variant="secondary" size="sm" onClick={() => setSearch("")}>{daoCopy.board.clearSearch}</Button>
+            {snapshotNotice}
           </Card>
         ) : (
           <FilteredEmptyState
@@ -212,7 +241,7 @@ function ProposalBoardRow({
         <DaoWalletAction participation={participation} votingOpen={isDaoVoteReviewOpen(proposal, now)} href={`${proposalHref}#dao-proposal-actions`} />
         <div data-testid="dao-proposal-results" className={cn("min-w-0 space-y-3 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0", participation && "lg:col-start-3")}>
           <ProposalTiming now={now} proposal={proposal} />
-          <ProposalVoteSummary compact proposal={proposal} />
+          {proposal.displayStatus !== "discussion" && <ProposalVoteSummary compact proposal={proposal} />}
           {proposal.type === "signal" &&
           proposal.displayStatus === "approved" ? (
             <p className="text-pretty text-xs font-bold text-text-secondary">

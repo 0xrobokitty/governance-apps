@@ -206,7 +206,7 @@ describe("DAO proposal detail tabs", () => {
     const input = within(aside).getByRole("textbox", { name: "Vote amount" });
     fireEvent.change(input, { target: { value: "42" } });
     expect(aside.closest('[role="tabpanel"]')).toBeNull();
-    expect(aside.compareDocumentPosition(screen.getByTestId("dao-proposal-detail-tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("dao-proposal-detail-panels").compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const name of [/^Votes/, "Details", "Proposal"]) {
       fireEvent.click(screen.getByRole("tab", { name }));
       expect(aside).toBeVisible();
@@ -228,7 +228,9 @@ describe("DAO proposal detail tabs", () => {
     await navigate("#dao-proposal-actions");
     selectedTab(/^Votes/);
     expect(screen.getByRole("button", { name: "Cast vote" })).toBeVisible();
-    expect(scrollIntoView.mock.contexts).not.toContain(document.getElementById("dao-proposal-actions"));
+    const target = document.getElementById("dao-proposal-actions");
+    await waitFor(() => expect(target).toHaveFocus());
+    expect(scrollIntoView.mock.contexts).toContain(target);
   });
 
   it("waits for a decoded Markdown heading to mount before scrolling without replacing its fragment", async () => {

@@ -81,6 +81,22 @@ describe("DAO proposal action panel", () => {
     expect(handlers.onVote).not.toHaveBeenCalled();
   });
 
+  it("blocks confirmation when eligibility changes during review", () => {
+    const { account, proposal, rerender } = renderFixture("voting");
+    openYeaVote();
+    const confirm = screen.getByRole("button", { name: "Vote Yea" });
+    expect(confirm).toBeEnabled();
+    rerender(<DaoProposalActionPanelView
+      account={{ ...account, capabilities: { ...account.capabilities, canVote: false } }}
+      accountError={false} accountLoading={false} activeAction={null}
+      executionGuard="guarded" pendingAction={null} proposal={proposal}
+      txState={{ status: "idle" }} {...handlers}
+    />);
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(handlers.onVote).not.toHaveBeenCalled();
+  });
+
   it("requires an explicit direction and confirms proposal, weight, and Voter irreversibility", async () => {
     const { account } = renderFixture("voting");
     const yea = screen.getByRole("radio", { name: "Yea" });
@@ -285,11 +301,9 @@ describe("DAO proposal action panel", () => {
   it("confirms only eligible executable proposals and never gives a signal an execute CTA", () => {
     const votingView = renderFixture("voting");
     expect(
-      screen.getByRole("button", { name: "Execute proposal" })
-    ).toBeDisabled();
-    expect(
-      screen.getByText(DAO_BLOCKED_REASONS.executeLifecycle)
-    ).toBeVisible();
+      screen.queryByRole("button", { name: "Execute proposal" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review vote" })).toBeVisible();
     votingView.unmount();
 
     const executionView = renderFixture("permissionless-execution");

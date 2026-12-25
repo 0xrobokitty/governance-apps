@@ -56,6 +56,9 @@ for (const width of [390, 1280]) {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/dao\/proposals\/2.*#dao-proposal-actions$/);
     await expect(page.getByRole("heading", { name: "Fund protocol research", level: 1 })).toBeVisible();
+    const actions = page.locator("#dao-proposal-actions");
+    await expect(actions).toBeInViewport();
+    await expect(actions).toBeFocused();
     await page.goBack();
     await page.getByRole("link", { name: /Open proposal #3:/ }).click();
     await expect(page.getByText("Vote recorded: Yea", { exact: true })).toBeVisible();

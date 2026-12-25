@@ -142,7 +142,7 @@ test("authors, reviews, publishes, and submits a Signal proposal", async ({
   const ready = page.getByRole("heading", { name: "Proposal ready" });
   await expect(ready).toBeVisible();
   await expect(ready).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("Proposal ready");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Proposal ready");
   await expect(
     page.getByText(/indexed at the same proposal address/i)
   ).toBeVisible();

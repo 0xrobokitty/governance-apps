@@ -38,6 +38,7 @@ import { getDaoDisplayTitle } from "@/lib/clients/dao/title-overrides";
 import { ProposalTitleCorrection } from "../../components/ProposalTitleCorrection";
 import { getDaoSummaryNodeIndex } from "@/lib/clients/dao/content";
 import { ProposalVoters } from "../../components/ProposalVoters";
+import { isDaoVoteReviewOpen } from "@/lib/clients/dao/participation";
 import { ProposalDetailTabs } from "../../components/ProposalDetailTabs";
 import { deriveDaoVoterTable } from "@/lib/clients/dao/votes";
 import { getDaoCollectiveVoteAddresses } from "@/lib/clients/dao/voter-accounts";
@@ -119,13 +120,13 @@ export function ProposalDetail({
             <ProposalHeadingFacts proposal={proposal} />
           </div>
           <div className="flex min-w-0 items-start">
-            <h1 className="min-w-0 text-balance text-2xl font-bold md:text-3xl">
+            <h1 className="min-w-0 text-balance text-2xl font-semibold tracking-tight md:text-3xl">
               {title}
             </h1>
             <ProposalTitleCorrection proposal={proposal} originalTitle={parsedContent?.title} />
           </div>
           {summary ? (
-            <p className="max-w-4xl text-pretty text-sm leading-6 text-text-secondary">
+            <p className="max-w-[72ch] text-pretty text-base leading-6 text-text-secondary">
               {summary}
             </p>
           ) : null}
@@ -150,6 +151,11 @@ export function ProposalDetail({
             >
               {daoCopy.voters.viewVotes}
             </a>
+            {actionPanel && isDaoVoteReviewOpen(proposal, now) && (
+              <a href="#dao-proposal-actions" className="inline-flex min-h-11 items-center rounded text-sm font-bold text-yearn-blue hover:underline focus-visible:ring-2 dark:text-blue-300">
+                {daoCopy.voters.jumpToVote}
+              </a>
+            )}
             <DiscussionLink proposal={proposal} />
           </div>
         </div>
@@ -271,10 +277,7 @@ function ImmutableContent({
   const content = proposal.content.value;
   return (
     <Card className="min-w-0 space-y-5">
-      <SectionHeading
-        title={daoCopy.detail.immutableContent}
-        description={daoCopy.detail.immutableContentDescription}
-      />
+      <h2 className="sr-only">{daoCopy.detail.immutableContent}</h2>
 
       {content && parsed && parsed.errors.length === 0 ? (
         <div className="min-w-0 space-y-6">
@@ -1176,23 +1179,6 @@ function TechnicalFact({
       >
         {value}
       </dd>
-    </div>
-  );
-}
-
-function SectionHeading({
-  description,
-  title,
-}: {
-  description: string;
-  title: string;
-}) {
-  return (
-    <div className="space-y-2">
-      <h2 className="text-balance text-xl font-bold md:text-2xl">{title}</h2>
-      <p className="max-w-3xl text-pretty text-sm leading-6 text-text-secondary">
-        {description}
-      </p>
     </div>
   );
 }

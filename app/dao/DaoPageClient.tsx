@@ -2,6 +2,8 @@
 
 import { type ReactNode, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { resolveGovernanceAppPathHref } from "@/lib/governance-links";
+import { isYbcEnabled, isGovernanceDiscoveryEnabled } from "@/lib/runtime/features";
 import { useAccount } from "wagmi";
 import { IconLinkOut } from "@/components/icons/IconLinkOut";
 import { Card } from "@/components/ui/Card";
@@ -115,6 +117,13 @@ export function DaoPageClient({
         participation={participation}
         hostname={hostname}
         currentHref={currentHref}
+        onSearch={value => {
+          const url = new URL(window.location.href);
+          if (value) url.searchParams.set("q", value);
+          else url.searchParams.delete("q");
+          window.history.replaceState(window.history.state, "", url);
+          window.dispatchEvent(new Event(DAO_LOCATION_CHANGE_EVENT));
+        }}
         onSelectGroup={selectGroup}
         state={state}
       />
@@ -135,6 +144,7 @@ export function DaoBoardView({
   hostname,
   currentHref,
   onSelectGroup,
+  onSearch,
   state,
   participation = {},
 }: {
@@ -148,6 +158,7 @@ export function DaoBoardView({
   proposals: DaoProposal[];
   hostname?: string;
   currentHref?: string;
+  onSearch?: (value: string) => void;
   onSelectGroup?: (group: DaoDisplayGroup) => void;
   state: DaoBoardState;
   participation?: DaoParticipationMap;
@@ -212,6 +223,7 @@ export function DaoBoardView({
           proposals={proposals}
           hostname={hostname}
           currentHref={currentHref}
+          onSearch={onSearch}
           onSelectGroup={onSelectGroup}
           snapshotNotice={snapshotNotice}
           participation={participation}
@@ -235,12 +247,15 @@ function DaoBoardHeader({
   return (
     <header className="flex min-w-0 flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0 flex-1 space-y-2">
-        <h1 className="text-balance text-3xl font-bold md:text-4xl">
+        <h1 className="text-balance text-2xl font-semibold tracking-tight md:text-3xl">
           {daoCopy.board.title}
         </h1>
-        <p className="max-w-2xl text-pretty text-sm leading-6 text-text-secondary">
-          {daoCopy.board.description}
-        </p>
+        {isYbcEnabled() && isGovernanceDiscoveryEnabled() && (
+          <Link className="inline-flex min-h-10 items-center rounded text-sm text-yearn-blue hover:underline focus-visible:ring-2 dark:text-blue-300"
+            href={resolveGovernanceAppPathHref("ybc", "/#proposals", hostname)}>
+            {daoCopy.board.membershipVotes}
+          </Link>
+        )}
         {showCount ? (
           <p className="font-number text-xs tabular-nums text-text-secondary">
             {daoCopy.board.available(proposalCount)}

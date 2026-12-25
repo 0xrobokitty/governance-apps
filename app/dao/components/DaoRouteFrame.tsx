@@ -15,7 +15,7 @@ const ROUTE_CONTROL_CLASS_NAME =
 export function DaoRouteFrame({ children }: DaoRouteFrameProps) {
   return (
     <div className="min-w-0 bg-app text-text-primary">
-      <div className="container mx-auto min-w-0 space-y-5 px-4 py-8 md:px-6 md:py-10">
+      <div className="container mx-auto min-w-0 space-y-5 px-4 pt-6 pb-10 md:px-6">
         {children}
       </div>
     </div>

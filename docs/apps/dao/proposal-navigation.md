@@ -1,6 +1,8 @@
 # Proposal navigation
 
 Proposal pages use three tabs: **Proposal**, **Votes**, and **Details**.
+The board searches titles, proposal numbers and proposer addresses in the selected group. Browser history restores the group and search. Discussion rows omit empty vote bars.
+
 New proposal links open Proposal, regardless of voting status. A direct section link opens its matching tab.
 Feed updates do not change the selected tab.
 
@@ -12,7 +14,7 @@ Details groups Lifecycle, Proposed script, and Technical details into expandable
 The title, status, content warnings, results, and action panel remain outside the tabs.
 Switching tabs preserves the selected vote and voter search. Hidden panels remain mounted, but their controls leave keyboard navigation.
 On desktop, the tab bar spans both columns. Content and vote results start at the same height below it.
-On mobile, results and voting stay above the tabs. The active panel follows the tab bar.
+On mobile, the active panel comes first. Results and voting follow it. During voting, Jump to vote takes a returning reader directly to the action panel.
 The tab bar stays below the measured global header while scrolling through the proposal.
 The header and tab heights adjust to screen size and text scaling.
 

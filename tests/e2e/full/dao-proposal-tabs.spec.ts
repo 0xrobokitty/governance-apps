@@ -192,7 +192,8 @@ for (const { width, textScale } of [{ width: 390, textScale: 100 }, { width: 128
       const sidebar = page.getByRole("complementary", { name: "Proposal actions and vote results", exact: true });
       const sidebarBox = (await sidebar.boundingBox())!;
       const layout = await readCardLayout(page);
-      expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(layout.strip.top + 1);
+      const reading = (await page.getByTestId("dao-proposal-detail-panels").boundingBox())!;
+      expect(sidebarBox.y).toBeGreaterThanOrEqual(reading.y + reading.height - 1);
       expect(layout.strip.bottom).toBeLessThanOrEqual(layout.content.top + 1);
     }
     await strip.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY + 200));

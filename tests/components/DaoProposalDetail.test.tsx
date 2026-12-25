@@ -338,7 +338,7 @@ describe("DAO proposal detail", () => {
     expectTextOrder(facts, [
       "Execution blocked",
       "Approved",
-      "Executable",
+      "Onchain actions",
       "Stored script hash does not match the proposed event script.",
     ]);
     expect(

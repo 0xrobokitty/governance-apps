@@ -7,6 +7,19 @@ import { DAO_MOCK_FEED, type DaoDisplayGroup } from "@/lib/clients/dao";
 const now = DAO_MOCK_FEED.canonicalBlock.timestamp;
 
 describe("DAO proposal board", () => {
+  it("searches within the selected lifecycle group without hiding empty results", () => {
+    render(<ProposalBoard now={now} proposals={DAO_MOCK_FEED.proposals} />);
+    const field = screen.getByRole("searchbox");
+    fireEvent.change(field, { target: { value: "FUND PROTOCOL" } });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: /Upcoming/ }));
+    expect(screen.getByText(/No matches in Upcoming/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(field).toHaveValue("");
+    expect(screen.getAllByRole("article")).toHaveLength(countFor("upcoming"));
+    expect(screen.queryByTestId("dao-canonical-vote-totals")).not.toBeInTheDocument();
+  });
+
   it("renders domain-provided active proposals with scanning facts", () => {
     render(<ProposalBoard now={now} proposals={DAO_MOCK_FEED.proposals} />);
 
@@ -23,7 +36,7 @@ describe("DAO proposal board", () => {
       name: /Fund protocol research/,
     });
     expect(within(proposal).getByText("Voting", { exact: true })).toBeVisible();
-    expect(within(proposal).getByText("Executable", { exact: true })).toBeVisible();
+    expect(within(proposal).getByText("Onchain actions", { exact: true })).toBeVisible();
     expect(within(proposal).getByText("Voting ends in 6 hours")).toBeVisible();
     expect(within(proposal).getByText("68.2% Yea · 31.8% Nay")).toBeVisible();
     expect(
@@ -47,7 +60,7 @@ describe("DAO proposal board", () => {
     expectTextOrder(facts, [
       "Execution blocked",
       "Approved",
-      "Executable",
+      "Onchain actions",
       "Stored script hash does not match the proposed event script.",
     ]);
     expect(

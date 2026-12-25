@@ -46,6 +46,8 @@ including direct navigation between the proposal board and proposal details.
 
 ## 3. Proposal list
 
+Search within the displayed group by proposal title, number or proposer address. The URL keeps the group and the query. Clearing a query leaves the group unchanged.
+
 ### Header
 
 - Title: `Proposals`
@@ -176,8 +178,7 @@ the footer or technical details.
 └─────────────────────────────────────┴──────────────────────┘
 ```
 
-On mobile, the action panel follows the header and precedes the long proposal
-body. Users should not have to read to the bottom before finding an open vote.
+On phones, show the selected proposal content and proposed calls before the results and account actions. A header shortcut jumps directly to the action and moves keyboard focus there, including after a delayed load. The desktop sidebar retains both results and actions. A changed wallet or network resets review. Recheck current eligibility before enabling confirmation.
 
 ### Vote results
 
@@ -543,9 +544,7 @@ that rule as an alert.
 
 ## 12. M2 mock action behavior
 
-The detail sidebar now places `Your action` before vote results. On phone and
-tablet widths the whole sidebar precedes immutable content; on desktop it stays
-in the right column without becoming a height-obscuring sticky panel.
+The detail sidebar places results before Your action. On phones and tablets the active tab content precedes the sidebar. On desktop it stays in the right column. Onchain actions identifies a proposal type. Execution controls appear for approved proposals or when the client reports execution capability. Signals have no execution control.
 
 The action panel renders only account facts and capability reasons supplied by
 the DAO client. Yea and Nay start unselected. A vote review repeats the selected

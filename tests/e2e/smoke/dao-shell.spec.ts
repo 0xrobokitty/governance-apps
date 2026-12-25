@@ -662,26 +662,19 @@ test("wraps an arbitrary-length numeric proposal ID at 390px", async ({
   await expectNoDocumentOverflow(page);
 });
 
-test("balances all six preview launcher apps across desktop rows", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+test("groups every released governance app by task on the launcher", async ({ page }) => {
   await page.goto("/");
-
-  const links = page.locator(
-    'a[href="/styfi"], a[href="/veyfi"], a[href="/teams"], a[href="/yeth"], a[href="/ybc"], a[href="/dao"]'
-  );
-  await expect(links).toHaveCount(6);
-  const rowCounts = await links.evaluateAll((elements) => {
-    const counts = new Map<number, number>();
-    for (const element of elements) {
-      const top = Math.round(element.getBoundingClientRect().top);
-      counts.set(top, (counts.get(top) ?? 0) + 1);
+  const nav = page.locator("main nav");
+  await expect(nav.getByRole("heading")).toHaveText(["Positions", "DAO", "Contributors", "Reports"]);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const app of ["styfi", "veyfi", "teams", "yeth", "ybc", "dao", "treasury"]) {
+      const link = nav.locator('a[href="/' + app + '"]');
+      await expect(link).toBeVisible();
+      await expectMinimumHitArea(link);
     }
-    return [...counts.values()];
-  });
-
-  expect(rowCounts).toEqual([3, 3]);
+    await expectNoDocumentOverflow(page);
+  }
 });
 
 async function expectNoDocumentOverflow(page: Page) {

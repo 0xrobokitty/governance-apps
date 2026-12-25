@@ -5,6 +5,7 @@ import type {
 
 export const daoCopy = {
   voters: {
+    jumpToVote: "Jump to vote",
     viewVotes: "View votes",
     title: "Votes", latest: "Latest vote per voter · snapshot data", table: "Proposal votes",
     voter: "Voter", choice: "Choice", date: "Last voted (UTC)", power: "Voting power",
@@ -153,7 +154,10 @@ export const daoCopy = {
   },
   board: {
     title: "Proposals",
-    description: "Review upcoming, active, and closed DAO decisions.",
+    search: "Search title, number or proposer",
+    clearSearch: "Clear search",
+    noMatches: (group: string) => `No matches in ${group}. Try another group or clear your search.`,
+    membershipVotes: "YBC membership votes →",
     available: (count: number) =>
       `${count} ${count === 1 ? "proposal is" : "proposals are"} available.`,
     loading: "Loading proposal data",
@@ -226,8 +230,6 @@ export const daoCopy = {
     actionsUnavailable: "The proposed actions could not be decoded. Review the script details before voting.",
     moreActions: (count: number) => `${count} more ${count === 1 ? "action" : "actions"} in the full script`,
     immutableContent: "Proposal content",
-    immutableContentDescription:
-      "The text recorded with this proposal.",
     contentWarnings: {
       unavailable: {
         title: "Immutable content could not be retrieved",
@@ -410,9 +412,8 @@ export const daoCopy = {
   },
   actions: {
     title: "Your action",
-    description:
-      "Eligibility comes from the current account and proposal facts.",
     loading: "Checking proposal actions",
+    eligibilityChanged: "This action is no longer available. Close this review to check your eligibility.",
     unavailable: "Proposal actions are unavailable. Try again.",
     voteTitle: "Vote",
     chooseDirection: "Choose Yea or Nay",
@@ -576,7 +577,7 @@ export const daoCopy = {
   } satisfies Record<DaoDisplayStatus, string>,
   proposalType: {
     signal: "Signal",
-    executable: "Executable",
+    executable: "Onchain actions",
   } satisfies Record<DaoProposalType, string>,
   debug: {
     title: "DAO Governance",

@@ -17,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { useAccount } from "wagmi";
 import { Badge } from "@/components/ui/Badge";
+import { VoteChoices } from "@/components/domain/VoteChoices";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { UtcTime } from "@/components/ui/UtcTime";
@@ -46,7 +47,7 @@ import { daoCopy } from "../../messages";
 type DialogAction = DaoActionType | null;
 
 export function DaoProposalActionPanel({ proposal }: { proposal: DaoProposal }) {
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
   const runtime = useDaoMockRuntime();
   const effectiveAddress = runtime
     ? runtime.account.connected ? runtime.account.address : null
@@ -70,6 +71,7 @@ export function DaoProposalActionPanel({ proposal }: { proposal: DaoProposal }) 
     <>
     {!runtime && accountQuery.data?.observation ? <p className="text-sm text-text-secondary">{daoCopy.feed.liveObserved}: <UtcTime timestamp={accountQuery.data.observation.timestamp} />. {daoCopy.feed.notSigning}</p> : null}
     <DaoProposalActionPanelView
+      key={[serializeDaoProposalRef(proposal.ref), effectiveAddress, chainId].join(":")}
       account={accountQuery.data ?? null}
       accountError={accountQuery.isError}
       accountLoading={effectiveAddress !== null && (accountQuery.isPending || accountQuery.isFetching)}
@@ -130,7 +132,6 @@ export function DaoProposalActionPanelView({
   const [acknowledgedOnchainRecord, setAcknowledgedOnchainRecord] =
     useState(false);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const voteGroupName = useId();
   const reasonCheck = validateDaoModerationReason(reason);
   const transactionBusy = [
     "simulating",
@@ -138,7 +139,20 @@ export function DaoProposalActionPanelView({
     "submitted",
     "mining",
   ].includes(txState.status);
-  const actionLocked = transactionBusy || daoActionIsPending(pendingAction);
+  const actionLocked = transactionBusy || txState.status === "pending" || daoActionIsPending(pendingAction);
+  const capabilities = account?.capabilities;
+  const stillEligible = dialogAction && {
+    vote: capabilities?.canVote,
+    execute: capabilities?.canExecute,
+    flag: capabilities?.canFlag,
+    retract: capabilities?.canRetract,
+    veto: capabilities?.canVeto,
+  }[dialogAction];
+  const reviewPaused = accountLoading ? daoCopy.actions.loading
+    : accountError ? daoCopy.actions.unavailable
+    : actionLocked ? daoCopy.actions.transaction.pending
+    : !stillEligible ? daoCopy.actions.eligibilityChanged
+    : null;
 
   const openDialog = (
     action: Exclude<DialogAction, null>,
@@ -154,7 +168,7 @@ export function DaoProposalActionPanelView({
 
   const submitDialog = () => {
     const action = dialogAction;
-    if (!action) return;
+    if (!action || reviewPaused) return;
     closeDialog();
     if (action === "vote" && direction) {
       void onVote(direction);
@@ -175,9 +189,6 @@ export function DaoProposalActionPanelView({
         <h3 className="text-balance text-xl font-bold">
           {daoCopy.actions.title}
         </h3>
-        <p className="text-pretty text-sm leading-6 text-text-secondary">
-          {daoCopy.actions.description}
-        </p>
       </div>
 
       <TransactionNotice
@@ -205,7 +216,6 @@ export function DaoProposalActionPanelView({
             account={account}
             actionLocked={actionLocked}
             direction={direction}
-            groupName={voteGroupName}
             onReview={(trigger) => openDialog("vote", trigger)}
             onSelect={setDirection}
           />
@@ -234,6 +244,7 @@ export function DaoProposalActionPanelView({
         acknowledgedContent={acknowledgedContent}
         acknowledgedOnchainRecord={acknowledgedOnchainRecord}
         action={dialogAction}
+        reviewPaused={reviewPaused}
         direction={direction}
         executionGuard={executionGuard}
         onAcknowledgedContent={setAcknowledgedContent}
@@ -254,14 +265,12 @@ function VoteAction({
   account,
   actionLocked,
   direction,
-  groupName,
   onReview,
   onSelect,
 }: {
   account: DaoAccountProposalState | null;
   actionLocked: boolean;
   direction: DaoVoteDirection | null;
-  groupName: string;
   onReview: (trigger: HTMLElement) => void;
   onSelect: (direction: DaoVoteDirection) => void;
 }) {
@@ -298,40 +307,7 @@ function VoteAction({
 
       {canVote ? (
         <>
-          <fieldset disabled={actionLocked} className="space-y-2">
-            <legend className="text-pretty text-xs font-bold text-text-secondary">
-              {daoCopy.actions.chooseDirection}
-            </legend>
-            <div className="grid grid-cols-2 gap-2">
-              {(["yea", "nay"] as const).map((choice) => (
-                <label
-                  key={choice}
-                  className={cn(
-                    "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-box border px-3 text-sm font-bold transition-[background-color,border-color,color,scale] duration-150 ease-out focus-within:ring-2 focus-within:ring-text-primary focus-within:ring-offset-2 focus-within:ring-offset-surface active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100",
-                    direction === choice
-                      ? "border-yearn-blue bg-blue-50 text-blue-950 dark:bg-blue-950/40 dark:text-blue-100"
-                      : "border-border bg-surface hover:bg-surface-secondary",
-                    actionLocked && "cursor-not-allowed opacity-50"
-                  )}
-                >
-                  <input
-                    type="radio"
-                    className="size-4 accent-yearn-blue"
-                    name={groupName}
-                    value={choice}
-                    checked={direction === choice}
-                    onChange={() => onSelect(choice)}
-                  />
-                  <span>
-                    {choice === "yea" ? daoCopy.actions.yea : daoCopy.actions.nay}
-                  </span>
-                  {direction === choice ? (
-                    <span className="sr-only">{daoCopy.actions.selected}</span>
-                  ) : null}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <VoteChoices disabled={actionLocked} labels={daoCopy.actions} direction={direction} onSelect={onSelect} />
           <Button
             className="w-full motion-reduce:transition-none motion-reduce:active:scale-100"
             disabled={direction === null || actionLocked}
@@ -398,7 +374,7 @@ function ExecuteAction({
   onReview: (trigger: HTMLElement) => void;
   proposal: DaoProposal;
 }) {
-  if (proposal.type === "signal") return null;
+  if (proposal.type === "signal" || (proposal.displayStatus !== "approved" && !account.capabilities.canExecute)) return null;
   return (
     <section className="space-y-3 border-t border-border pt-5">
       <Button
@@ -497,6 +473,7 @@ function ActionConfirmationDialog({
   acknowledgedContent,
   acknowledgedOnchainRecord,
   action,
+  reviewPaused,
   direction,
   executionGuard,
   onAcknowledgedContent,
@@ -513,6 +490,7 @@ function ActionConfirmationDialog({
   acknowledgedContent: boolean;
   acknowledgedOnchainRecord: boolean;
   action: DialogAction;
+  reviewPaused: string | null;
   direction: DaoVoteDirection | null;
   executionGuard: DaoExecutionGuard;
   onAcknowledgedContent: (checked: boolean) => void;
@@ -533,6 +511,7 @@ function ActionConfirmationDialog({
   const invalidContentConfirmationRequired =
     action === "vote" && proposal.content.state === "invalid";
   const confirmationBlocked =
+    reviewPaused !== null ||
     (action === "vote" && direction === null) ||
     (isReasonAction && reasonCheck.error !== null) ||
     (contentConfirmationRequired && !acknowledgedContent) ||
@@ -595,6 +574,7 @@ function ActionConfirmationDialog({
           />
         ) : null}
 
+        {reviewPaused ? <p role="status" className="text-sm font-bold">{reviewPaused}</p> : null}
         <div className="grid grid-cols-2 gap-3 border-t border-border pt-5">
           <Button
             variant="secondary"

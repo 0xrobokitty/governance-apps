@@ -183,7 +183,7 @@ describe("DAO proposal detail shell", () => {
       screen.getByRole("link", { name: "Active" })
     ).toHaveAttribute("href", "/dao?group=active");
     expect(screen.getAllByText("Voting").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Executable").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Onchain actions").length).toBeGreaterThan(0);
 
     expect(screen.getByText("Proposal #2", { exact: true })).toHaveClass("font-number", "text-text-secondary");
     expect(screen.queryByText("Proposal ID", { exact: true })).not.toBeInTheDocument();

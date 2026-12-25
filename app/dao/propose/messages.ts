@@ -7,7 +7,7 @@ export const daoProposeCopy = {
   landing: {
     title: "Prepare a proposal",
     description:
-      "Check your proposal eligibility, then prepare the forum topic and immutable proposal snapshot.",
+      "Check your eligibility before drafting a proposal.",
     eligibleTitle: "Your wallet can create a proposal",
     eligibleFacts: "Current proposal requirements are met.",
     eligibleBody:
@@ -107,7 +107,7 @@ export const daoProposeCopy = {
     step: "5",
     title: "Proposal eligibility",
     description:
-      "Eligibility comes from current wallet, network, blacklist, weight, cooldown, and shared-capacity facts.",
+      "Your wallet, network, voting weight, cooldown and remaining capacity determine whether you can submit.",
     connected: "Wallet",
     connectedValue: "Connected",
     disconnectedValue: "Disconnected",
@@ -158,7 +158,7 @@ export const daoProposeCopy = {
     confirmRequired: "Confirm the exact review before publication.",
     submissionSteps: "Submission steps",
     submissionStepsBody:
-      "Two actions are required: publish the immutable content, then create the onchain proposal.",
+      "Two actions are required. Publishing fixes the text. Creating the proposal requires your wallet.",
     current: "Current",
     upcoming: "Upcoming",
     complete: "Complete",
@@ -167,7 +167,7 @@ export const daoProposeCopy = {
       "Publishing stores and verifies the reviewed snapshot. The next step asks your wallet to create the onchain proposal.",
     proposeStep: "Create onchain proposal",
     proposeStepUpcoming:
-      "This action becomes available only after the immutable content is published.",
+      "Use your wallet to submit the published proposal.",
     proposeStepCurrent: "Content published — proposal not created yet",
     proposeStepBody:
       "Create the onchain proposal with the published content fingerprint. A wallet cancellation or revert does not require republishing.",

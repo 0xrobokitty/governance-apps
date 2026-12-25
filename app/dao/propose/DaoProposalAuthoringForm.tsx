@@ -947,11 +947,8 @@ function DaoFinalReview({
             >
               {daoProposeCopy.review.publishStep}
             </h3>
-            <p className="max-w-3xl text-pretty text-sm leading-6 text-text-secondary">
-              {daoProposeCopy.review.publishStepBody}
-            </p>
           </div>
-          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-box bg-surface-secondary p-3 text-sm leading-6">
+          <label className="flex min-h-11 cursor-pointer flex-wrap items-start gap-2 rounded-box text-sm leading-6 sm:flex-nowrap sm:bg-surface-secondary sm:p-3">
             <input
               type="checkbox"
               checked={confirmed}
@@ -959,7 +956,7 @@ function DaoFinalReview({
               className="mt-1 size-5 shrink-0 accent-yearn-blue focus:outline-none focus:ring-2 focus:ring-text-primary focus:ring-offset-2"
               onChange={(event) => onConfirm(event.target.checked)}
             />
-            <span>{daoProposeCopy.review.confirm}</span>
+            <span className="min-w-0 flex-[1_1_10rem] [overflow-wrap:anywhere]">{daoProposeCopy.review.confirm}</span>
           </label>
           {confirmationError ? (
             <p
@@ -1768,7 +1765,7 @@ function SubmissionStep({
   return (
     <li
       className={cn(
-        "flex min-h-24 items-start gap-3 rounded-box border p-4",
+        "flex min-h-24 min-w-0 flex-col items-start gap-2 rounded-box border p-3 [overflow-wrap:anywhere] sm:flex-row sm:gap-3 sm:p-4",
         status === "complete" &&
           "border-green-300 bg-green-50 dark:border-green-900 dark:bg-green-950/35",
         status === "current" &&

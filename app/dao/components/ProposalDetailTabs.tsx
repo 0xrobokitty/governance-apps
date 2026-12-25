@@ -145,8 +145,9 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
       }
       const target = document.getElementById(navigation.fragment);
       const panel = document.getElementById(PANEL_IDS[navigation.tab]);
-      if (target && !panels.contains(target)) return true;
-      if (!target || !panel?.contains(target)) return false;
+      const action = navigation.fragment === "dao-proposal-actions";
+      if (target && !panels.contains(target) && !action) return true;
+      if (!target || !(action ? root : panel)?.contains(target)) return false;
       const disclosure = target instanceof HTMLDetailsElement ? target : target.querySelector(":scope > details");
       if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
       target.scrollIntoView?.({ block: "start" });
@@ -166,7 +167,7 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
     // Content can resolve after route hydration. Observe only this proposal until
     // the requested heading exists, and stop on navigation or unmount.
     observer = new MutationObserver(scheduleScroll);
-    observer.observe(panels, { childList: true, subtree: true, attributes: true, attributeFilter: ["id"] });
+    observer.observe(navigation.fragment === "dao-proposal-actions" ? root : panels, { childList: true, subtree: true, attributes: true, attributeFilter: ["id"] });
     scheduleScroll();
     return () => {
       observer?.disconnect();
@@ -194,11 +195,6 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
         "--dao-detail-scroll-margin": "calc(var(--dao-header-height, 4rem) + var(--dao-detail-tabs-height, 3.5rem) + 1rem)",
       } as CSSProperties}
     >
-      {hasSidebar ? (
-        <div className="mb-5 min-w-0 lg:col-start-2 lg:row-start-2 lg:mb-0">
-          {sidebar}
-        </div>
-      ) : null}
       <div
         ref={stripRef}
         data-testid="dao-proposal-detail-tabs"
@@ -241,6 +237,11 @@ function ProposalDetailTabPanels({ voterCount, proposal, votes, details, sidebar
           </div>
         ))}
       </div>
+      {hasSidebar ? (
+        <div className="mt-5 min-w-0 lg:col-start-2 lg:row-start-2 lg:mt-0">
+          {sidebar}
+        </div>
+      ) : null}
     </div>
   );
 }
