@@ -212,6 +212,8 @@ proposal cards, chart details, and operator panel.
 
 ## 8. Proposal board
 
+Separate the member’s effective weight from the collective’s DAO voting power. A membership ballot starts with neither Yea nor Nay selected. Review identifies the change, affected member, direction and current weight. Changing the voter, target or proposal invalidates the selection. Show a queued proposal separately from a wallet signature request and keep repeat submissions disabled while the transaction is in progress.
+
 Each card should show:
 - addition vs expulsion
 - target account
@@ -329,7 +331,7 @@ Avoid:
 
 ## Shared app discovery
 
-The shared footer groups links to staking, governance, and contributor apps.
+The shared navigation groups positions, DAO voting, contributors and reports. The current app is highlighted.
 It includes the public governance-apps GitHub repository.
 Links stay within the current local, preview, or production environment.
 Destination links respect each app's release flag.

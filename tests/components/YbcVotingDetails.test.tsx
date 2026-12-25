@@ -70,6 +70,11 @@ describe("YBC voting detail regressions", () => {
     await user.click(within(screen.getByRole("article")).getByText("Details"));
     await user.click(screen.getByRole("button", { name: "Execute proposal" }));
     expect(executeProposal).toHaveBeenCalledWith(ready.id);
+    for (const status of ["simulating", "pending"] as const) {
+      rerender(<YbcPageContent data={data} executeProposal={executeProposal} proposalTxState={{ status }} />);
+      expect(screen.getByRole("button", { name: "Execute proposal" })).toBeDisabled();
+    }
+    expect(within(screen.getByRole("article")).getByText(/Check your wallet queue/)).toBeVisible();
     rerender(<YbcPageContent data={{ ...data, proposals: { ...data.proposals, items: [{ ...ready, phase: "executed" }] } }} executeProposal={executeProposal} />);
     const completion = screen.getByText("YBC-6 is executed. The proposal is now in History.").parentElement!;
     expect(completion).toHaveFocus();

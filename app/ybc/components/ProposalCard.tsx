@@ -1,5 +1,6 @@
 "use client";
 
+import { MembershipBallot } from "./MembershipBallot";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -7,7 +8,7 @@ import { AddressLink } from "@/components/ui/ExplorerLink";
 import { IconChevron } from "@/components/icons/IconChevron";
 import { TimelineStepper, type TimelineStep } from "@/components/ui/TimelineStepper";
 import { UtcTime } from "@/components/ui/UtcTime";
-import type { YbcProposalRecord, YbcVoteChoice } from "@/lib/clients/ybc";
+import type { YbcAccountPerspective, YbcProposalRecord, YbcVoteChoice } from "@/lib/clients/ybc";
 import { formatUtcDateTime } from "@/lib/date";
 import { cn } from "@/lib/cn";
 import { getYbcIdentity, type YbcIdentityMap } from "../identity";
@@ -17,12 +18,13 @@ import { ConnectedProposalVoters, ProposalVoters } from "./ProposalVoters";
 
 type ProposalCardProps = {
   proposal: YbcProposalRecord;
+  voter?: YbcAccountPerspective;
   identities: YbcIdentityMap;
   onRetract?: () => void;
   onVote?: (choice: YbcVoteChoice) => void;
   onExecute?: () => void;
   transactionPending?: boolean;
-  actionPending?: boolean;
+  actionPending?: string | null;
   actionError?: string | null;
   focused?: boolean;
   resolveVoterEns?: boolean;
@@ -33,7 +35,7 @@ const badgeVariantByPhase = {
   executed: "success", expired: "neutral", failed: "error", retracted: "neutral",
 } as const;
 
-export function ProposalCard({ proposal, identities, onRetract, onVote, onExecute, transactionPending = false, actionPending = false, actionError, focused = false, resolveVoterEns = false }: ProposalCardProps) {
+export function ProposalCard({ proposal, voter, identities, onRetract, onVote, onExecute, transactionPending = false, actionPending, actionError, focused = false, resolveVoterEns = false }: ProposalCardProps) {
   const copy = ybcCopy.proposal;
   const [isOpen, setIsOpen] = useState(focused);
   const [wasFocused, setWasFocused] = useState(focused);
@@ -56,7 +58,7 @@ export function ProposalCard({ proposal, identities, onRetract, onVote, onExecut
       className={cn("min-w-0 scroll-mt-24 first:rounded-t-box last:rounded-b-box", focused && "bg-yearn-blue/[0.03] ring-2 ring-inset ring-yearn-blue/30")}>
       <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)} role="article" aria-labelledby={headingId} className="group">
         <summary aria-label={copy.toggle(proposal.id, isOpen)}
-          className="grid min-w-0 cursor-pointer list-none gap-5 p-4 transition-[background-color] hover:bg-surface-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-text-primary motion-reduce:transition-none md:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)_1.25rem] lg:items-center [&::-webkit-details-marker]:hidden">
+          className="grid min-w-0 cursor-pointer list-none gap-3 p-4 transition-[background-color] hover:bg-surface-secondary/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-text-primary motion-reduce:transition-none md:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)_1.25rem] lg:items-center [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-number text-xs text-text-secondary">{proposal.id}</span>
@@ -70,7 +72,7 @@ export function ProposalCard({ proposal, identities, onRetract, onVote, onExecut
           </div>
           <div className="min-w-0 space-y-3 border-t border-border pt-3 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
             <p className="flex flex-wrap gap-x-1 text-xs text-text-secondary"><span className="font-bold text-text-primary">{timing.label}</span>{timing.timestamp !== null ? <UtcTime timestamp={timing.timestamp} /> : null}</p>
-            <ProposalVoteResults proposal={proposal} compact />
+            {proposal.phase !== "discussion" && <ProposalVoteResults proposal={proposal} compact />}
           </div>
           <span className="flex min-h-10 items-center gap-2 text-xs font-bold text-text-secondary lg:min-h-0">
             <span className="lg:sr-only">{copy.details}</span>
@@ -80,7 +82,11 @@ export function ProposalCard({ proposal, identities, onRetract, onVote, onExecut
         {isOpen ? <div className="space-y-6 border-t border-border p-4 md:p-6">
           <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-5">
-              <div className="space-y-4">
+              <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <div className="min-w-0"><dt className="mb-1 text-xs text-text-secondary">{copy.target}</dt><dd className="min-w-0 space-y-1"><p className="break-words text-sm font-bold [overflow-wrap:anywhere]">{target.label}</p><AddressLink address={target.address} variant="compact" /></dd></div>
+                <div className="min-w-0"><dt className="mb-1 text-xs text-text-secondary">{copy.proposer}</dt><dd className="min-w-0 space-y-1"><p className="break-words text-sm font-bold [overflow-wrap:anywhere]">{proposer.label}</p><AddressLink address={proposer.address} variant="compact" /></dd></div>
+              </dl>
+              <div className="space-y-4 border-t border-border pt-4">
                 <h4 className="text-base font-bold">{copy.results}</h4>
                 <ProposalVoteResults proposal={proposal} />
               </div>
@@ -88,21 +94,23 @@ export function ProposalCard({ proposal, identities, onRetract, onVote, onExecut
                 <h4 className="text-sm font-bold">{copy.yourAction}</h4>
                 <p className="text-sm leading-6 text-text-secondary" role="status">{getActionDescription(proposal)}</p>
                 {actionError ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{actionError}</p> : null}
-                {actionPending ? <p role="status" className="text-sm font-bold">{copy.pending}</p> : null}
+                {actionPending ? <p role="status" className="text-sm font-bold">{actionPending}</p> : null}
                 <div className="flex flex-wrap gap-3">
-                  {proposal.actions.canVote && onVote ? <>
-                    <Button disabled={transactionPending} onClick={() => onVote("yea")}>{copy.voteYea}</Button>
-                    <Button variant="secondary" disabled={transactionPending} onClick={() => onVote("nay")}>{copy.voteNay}</Button>
-                  </> : null}
+                  {proposal.actions.canVote && onVote && voter ? (
+                    <MembershipBallot
+                      key={`${voter.address}:${proposal.type}:${proposal.targetAccount}:${proposal.epoch}`}
+                      proposal={proposal}
+                      weight={voter.weight.effectiveWeight}
+                      targetLabel={target.label}
+                      disabled={transactionPending}
+                      onVote={onVote}
+                    />
+                  ) : null}
                   {proposal.actions.canRetract && onRetract ? <Button variant="secondary" disabled={transactionPending} onClick={onRetract}>{copy.retract}</Button> : null}
                   {proposal.actions.canExecute && onExecute ? <Button disabled={transactionPending} onClick={onExecute}>{copy.execute}</Button> : null}
                   {!canAct && proposal.actions.nextAction !== "none" ? <p className="text-sm text-text-secondary">{copy.actionsUnavailable}</p> : null}
                 </div>
               </div>
-              <dl className="grid min-w-0 gap-4 border-t border-border pt-4 sm:grid-cols-2">
-                <div className="min-w-0"><dt className="mb-1 text-xs text-text-secondary">{copy.target}</dt><dd className="min-w-0 space-y-1"><p className="break-words text-sm font-bold [overflow-wrap:anywhere]">{target.label}</p><AddressLink address={target.address} variant="compact" /></dd></div>
-                <div className="min-w-0"><dt className="mb-1 text-xs text-text-secondary">{copy.proposer}</dt><dd className="min-w-0 space-y-1"><p className="break-words text-sm font-bold [overflow-wrap:anywhere]">{proposer.label}</p><AddressLink address={proposer.address} variant="compact" /></dd></div>
-              </dl>
             </div>
             <div className="min-w-0 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
               <h4 className="text-base font-bold">{copy.timeline}</h4>

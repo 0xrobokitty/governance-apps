@@ -61,7 +61,12 @@ export function ProposalBoard({ data, identities, resolveVoterEns = false, id, c
   useEffect(() => {
     if (completionKey) completionRef.current?.focus();
   }, [completionKey]);
-  const transactionPending = ["signing", "submitted", "mining"].includes(proposalTxState?.status ?? "");
+  const status = proposalTxState?.status;
+  const transactionPending = ["simulating", "signing", "submitted", "mining", "pending"].includes(status ?? "");
+  const transactionLabel = status === "pending" ? copy.queued
+    : status === "simulating" ? copy.simulating
+    : status === "signing" ? copy.signing
+    : copy.confirming;
   const transactionError = proposalTxState?.status === "error" ? proposalTxState.errorMessage : null;
   const error = actionError ?? transactionError;
   const canCreateProposal = data.me.canPropose && Boolean(createProposal);
@@ -71,6 +76,7 @@ export function ProposalBoard({ data, identities, resolveVoterEns = false, id, c
     .toSorted((a, b) => b.timing.createdAt - a.timing.createdAt || b.id.localeCompare(a.id, undefined, { numeric: true }));
 
   const runAction = (action: () => void | Promise<void>, proposalId: string | null = null) => {
+    if (transactionPending) return;
     setActionError(null);
     setActionId(proposalId);
     setActionPhase(items.find((proposal) => proposal.id === proposalId)?.phase ?? null);
@@ -94,18 +100,19 @@ export function ProposalBoard({ data, identities, resolveVoterEns = false, id, c
         <div className="space-y-1"><h2 className="text-balance text-2xl font-bold">{copy.title}</h2><p className="text-sm leading-6 text-text-secondary">{copy.description}</p></div>
         <Button size="sm" variant="secondary" disabled={!canCreateProposal || transactionPending} aria-expanded={composerOpen} aria-controls="ybc-new-proposal" onClick={() => setComposerOpen(!composerOpen)}>{composerOpen ? copy.closeComposer : copy.newProposal}</Button>
       </div>
+      {transactionPending ? <p role="status" className="text-sm font-bold">{transactionLabel}</p> : null}
       {!canCreateProposal ? <p className="text-xs text-text-secondary">{copy.proposeDisabledBody}</p> : null}
       {composerOpen ? <Card id="ybc-new-proposal" className="min-w-0 space-y-4 shadow-none">
         <h3 className="text-lg font-bold">{copy.newProposal}</h3>
         <div className="flex min-w-0 flex-wrap items-start gap-5">
           <Tabs activeTab={proposalType} onChange={(type) => {
-            if (type !== "addition" && type !== "expulsion") return;
+            if (transactionPending || (type !== "addition" && type !== "expulsion")) return;
             setProposalType(type); setTargetAddress(""); setTargetError(null); setActionError(null); resetProposalTx?.();
-          }} aria-label={copy.typeLabel} tabs={[{ id: "addition", label: ybcCopy.proposal.types.addition }, { id: "expulsion", label: ybcCopy.proposal.types.expulsion }]} />
+          }} aria-label={copy.typeLabel} tabs={[{ id: "addition", disabled: transactionPending, label: ybcCopy.proposal.types.addition }, { id: "expulsion", disabled: transactionPending, label: ybcCopy.proposal.types.expulsion }]} />
           <div className="min-w-0 flex-1 space-y-3 sm:min-w-64">
             {proposalTargetRequired ? <div><label htmlFor="ybc-proposal-target" className="mb-1 block text-sm font-bold">{copy.targetLabel}</label>
               <input id="ybc-proposal-target" className="h-11 w-full rounded-box border border-border bg-surface px-3 font-number text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
-                value={targetAddress} onChange={(event) => { setTargetAddress(event.target.value); setTargetError(null); }} placeholder="0x..." spellCheck={false} autoComplete="off" aria-invalid={Boolean(targetError)} aria-describedby={targetError ? "ybc-target-error" : undefined} />
+                disabled={transactionPending} value={targetAddress} onChange={(event) => { setTargetAddress(event.target.value); setTargetError(null); }} placeholder="0x..." spellCheck={false} autoComplete="off" aria-invalid={Boolean(targetError)} aria-describedby={targetError ? "ybc-target-error" : undefined} />
             </div> : null}
             <p className="text-xs text-text-secondary">{copy.creationThreshold(getThresholdBps(data, proposalType) / 100)}</p>
             <Button size="sm" disabled={!canCreateProposal || transactionPending} isLoading={transactionPending && actionId === null} onClick={submitProposal}>{proposalType === "addition" ? copy.proposeAdditionCta : copy.proposeExpulsionCta}</Button>
@@ -127,16 +134,16 @@ export function ProposalBoard({ data, identities, resolveVoterEns = false, id, c
             tabs={GROUPS.map((value) => ({ id: value, label: copy.filters[value], badge: <span className="font-number text-xs tabular-nums">{counts[value]}</span> }))} />
         </div>
         <input type="search" aria-label={copy.search} placeholder={copy.search} value={search} onChange={(event) => setSearch(event.target.value)}
-          className="min-h-10 w-full min-w-0 rounded-box border border-border bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary sm:w-72" />
+          className="min-h-11 w-full min-w-0 rounded-box border border-border bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary sm:w-72" />
       </div>
       <div id={`ybc-panel-${group}`} role="tabpanel" aria-labelledby={`ybc-filter-${group}`} tabIndex={0} className="min-w-0 rounded-box focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary">
         <p className="sr-only" aria-live="polite">{copy.resultCount(visible.length)}</p>
         {visible.length ? <Card className="min-w-0 divide-y divide-border p-0 shadow-none">
-          {visible.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} identities={identities} resolveVoterEns={resolveVoterEns} focused={proposal.id === focusedProposalId}
+          {visible.map((proposal) => <ProposalCard key={proposal.id} voter={data.me} proposal={proposal} identities={identities} resolveVoterEns={resolveVoterEns} focused={proposal.id === focusedProposalId}
             onRetract={retractProposal ? () => runAction(() => retractProposal(proposal.id), proposal.id) : undefined}
             onVote={voteOnProposal ? (choice) => runAction(() => voteOnProposal(proposal.id, choice), proposal.id) : undefined}
             onExecute={executeProposal ? () => runAction(() => executeProposal(proposal.id), proposal.id) : undefined}
-            transactionPending={transactionPending} actionPending={transactionPending && actionId === proposal.id} actionError={actionId === proposal.id ? error : null} />)}
+            transactionPending={transactionPending} actionPending={transactionPending && actionId === proposal.id ? transactionLabel : null} actionError={actionId === proposal.id ? error : null} />)}
         </Card> : <Card className="space-y-2 shadow-none">
           <h3 className="text-lg font-bold">{!items.length ? copy.emptyTitle : query ? copy.noMatches : copy.emptyGroup[group]}</h3>
           <p className="text-sm text-text-secondary">{!items.length ? copy.emptyBody : copy.filterHint}</p>

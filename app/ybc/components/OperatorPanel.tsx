@@ -123,7 +123,7 @@ function UnlockedOperatorPanel({
                     : copy.operatorPanel.operations.removeMember;
 
                 return (
-                  <Card key={operation.id} className="bg-surface p-5">
+                  <div key={operation.id} className="border-t border-border pt-4">
                     <div className="flex h-full flex-col gap-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-base font-bold text-text-primary">
@@ -139,7 +139,7 @@ function UnlockedOperatorPanel({
                         <Button
                           type="button"
                           size="sm"
-                          variant={operation.id === "add-member" ? "primary" : "secondary"}
+                          variant="secondary"
                           onClick={() =>
                             void createProposal?.(
                               OPERATION_TO_PROPOSAL_TYPE[operation.id]
@@ -147,13 +147,11 @@ function UnlockedOperatorPanel({
                           }
                           disabled={!operation.enabled || !createProposal}
                         >
-                          {operation.enabled && createProposal
-                            ? operationCopy.cta
-                            : copy.operatorPanel.operationDisabled}
+                          {operationCopy.cta}
                         </Button>
                       </div>
                     </div>
-                  </Card>
+                  </div>
                 );
               })}
             </div>

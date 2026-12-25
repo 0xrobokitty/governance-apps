@@ -99,7 +99,7 @@ test.describe("touch help", () => {
       page.getByRole("button", { name: "About Available YBC voting power" }),
       page.getByRole("button", { name: "YBC share of DAO voting power: show breakdown" }),
       page.getByRole("button", { name: "About Total YBC weight" }),
-      page.getByRole("button", { name: "About YBC share", exact: true }),
+      page.getByRole("button", { name: "About Share of YBC weight", exact: true }),
       page.getByRole("button", { name: "About Position", exact: true }),
       page.getByRole("button", { name: /Stake in withdrawal streams/ }).first(),
     ];

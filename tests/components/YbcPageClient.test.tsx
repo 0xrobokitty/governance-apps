@@ -552,7 +552,7 @@ describe("YbcPageClient", () => {
     const active = screen.getByRole("article", { name: /YBC-7/i });
     expect(active).not.toHaveAttribute("open");
     expect(within(active).getAllByText("55% Yea")[0]).toBeVisible();
-    expect(within(active).getByText("Your vote is needed")).toBeVisible();
+    expect(within(active).getByText("You haven’t voted")).toBeVisible();
     expect(screen.queryByRole("article", { name: /YBC-4/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: ybcCopy.proposalBoard.newProposal }));
@@ -634,7 +634,19 @@ describe("YbcPageClient", () => {
     const voting = screen.getByRole("article", { name: /YBC-7/i });
     await user.click(within(voting).getByText("Details"));
     expect(within(voting).queryByText("No further actions are available.")).not.toBeInTheDocument();
-    await user.click(within(voting).getByRole("button", { name: "Vote yea" }));
+    const review = within(voting).getByRole("button", { name: "Review vote" });
+    expect(review).toBeDisabled();
+    await user.click(within(voting).getByRole("radio", { name: "Nay" }));
+    await user.click(review);
+    const first = await screen.findByRole("dialog", { name: "Confirm your vote" });
+    expect(within(first).getByText("Nay · Oppose this change")).toBeVisible();
+    await user.click(within(first).getByRole("button", { name: "Change vote" }));
+    expect(within(voting).getByText("You haven’t voted")).toBeVisible();
+    await user.click(within(voting).getByRole("radio", { name: "Yea" }));
+    await user.click(review);
+    const confirmation = await screen.findByRole("dialog", { name: "Confirm your vote" });
+    expect(within(confirmation).getByText("Yea · Support this change")).toBeVisible();
+    await user.click(within(confirmation).getByRole("button", { name: "Vote yea" }));
     expect(within(voting).getByText("You voted yea")).toBeVisible();
     expect(within(voting).getByText(/Your yea vote is recorded/)).toBeVisible();
     expect(within(voting).queryByRole("button", { name: "Vote yea" })).not.toBeInTheDocument();

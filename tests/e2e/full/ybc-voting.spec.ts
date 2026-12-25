@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { resetBridge, setYbcPerspective, waitForTestBridge } from "../utils";
 
-for (const width of [360, 1440]) {
+for (const width of [360, 568, 1440]) {
   test(`YBC voting and record at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await page.setViewportSize({ width, height: width === 568 ? 320 : 1000 });
     await page.goto("/ybc");
     await waitForTestBridge(page);
     await resetBridge(page);
@@ -12,12 +12,19 @@ for (const width of [360, 1440]) {
     const proposal = page.getByRole("article", { name: /YBC-7/ });
     await expect(proposal).not.toHaveAttribute("open");
     await expect(proposal.getByText("55% Yea").first()).toBeVisible();
-    await expect(proposal.getByText("Your vote is needed")).toBeVisible();
+    await expect(proposal.getByText("You haven’t voted")).toBeVisible();
     await proposal.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(proposal).toHaveAttribute("open", "");
     await expect(proposal.getByRole("region", { name: "Voting record" })).toBeVisible();
-    await proposal.getByRole("button", { name: "Vote nay", exact: true }).click();
+    await proposal.getByRole("radio", { name: "Nay" }).check();
+    await proposal.getByRole("button", { name: "Review vote" }).click();
+    const dialog = page.getByRole("dialog", { name: "Confirm your vote" });
+    await expect(dialog.getByText("Nay · Oppose this change")).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "Vote nay", exact: true });
+    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeInViewport();
+    await confirm.click();
     await expect(proposal.getByText("You voted nay")).toBeVisible();
     await expect(proposal.getByRole("button", { name: "Vote nay", exact: true })).toHaveCount(0);
     await expect(proposal.getByRole("table", { name: "Voting record" }).getByRole("rowgroup").getByRole("row")).toHaveCount(3);

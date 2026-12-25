@@ -14,6 +14,10 @@ remains limited to authorized wallets.
 The proposal board retains collapsed rows, lifecycle filters, voting records,
 precise threshold comparisons, and the existing transaction pipeline.
 
+## Reviewing a membership vote
+
+The header keeps the collective's DAO power separate from the current member's internal YBC weight. The key below the bar names each source of influence. Proposal rows identify the voting phase. A current member can select Yea or Nay and review the decision before submission. Neither option starts selected. The review identifies the proposal, target address, decision and current YBC weight. Changing the account or membership target clears that selection. Closing the review, changing a choice and filtering the list never submit a vote.
+
 ## Overview and member positions
 
 - Show available YBC voting power as members' own power plus the stYFIx and YBC pools.

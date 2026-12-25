@@ -46,7 +46,7 @@ describe("YBC member positions", () => {
     expect(document.querySelector("time")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Distribution" }));
     expect(screen.getByText("No voting weight yet")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /of YBC weight/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /:.*of YBC weight/ })).not.toBeInTheDocument();
   });
   it("does not turn unavailable DAO power into zero or the internal weight total", () => {
     const data = cloneYbcMockScenarioData("observer");

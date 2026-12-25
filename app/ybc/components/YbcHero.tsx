@@ -24,19 +24,27 @@ export function YbcHero({ data, power = data.governancePower, powerLoading = fal
     { kind: "nay" as const, label: copy.overview.other, value: shares.otherPower, share: shares.other },
   ] : [];
   return <section id="overview" className="border-b border-border bg-surface">
-    <div className="container mx-auto space-y-6 px-4 py-7 md:px-6 md:py-8">
+    <div className="container mx-auto space-y-4 px-4 py-6 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-balance text-2xl font-bold md:text-3xl">{copy.page.title}</h1>
+        <h1 className="text-balance text-2xl font-semibold tracking-tight md:text-3xl">{copy.page.title}</h1>
         <Tooltip side="bottom" align="start" className="md:[&>[role=tooltip]]:left-auto md:[&>[role=tooltip]]:right-0" content={copy.overview.roles[role].help}>
           <button type="button" onClick={event => event.currentTarget.focus()} onKeyDown={event => { if (event.key === "Escape") event.currentTarget.blur(); }} aria-label={`About ${copy.overview.roles[role].label.toLowerCase()} access`} className="inline-flex min-h-10 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary">
             <Badge variant="neutral"><span className="cursor-help underline decoration-dotted underline-offset-4">{copy.overview.roles[role].label}</span></Badge>
           </button>
         </Tooltip>
       </div>
-      <div>
+      <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+        <div className="min-w-0">
         <YbcHelp label={copy.overview.total}>{copy.overview.totalHelp}</YbcHelp>
-        <p className="break-words font-number text-4xl font-bold tabular-nums [overflow-wrap:anywhere]">{amount(available?.totalPower)}</p>
+        <p className="break-words font-number text-3xl font-semibold tabular-nums [overflow-wrap:anywhere]">{amount(available?.totalPower)}</p>
         {!available ? <p className="mt-2 text-xs text-text-secondary">{powerLoading || systemLoading ? copy.overview.loading : copy.overview.unavailable}</p> : null}
+        </div>
+        {data.me.isMember && (
+          <div className="min-w-0">
+            <YbcHelp label={copy.proposal.currentWeight}>{copy.memberOverview.weightHelp}</YbcHelp>
+            <p className="font-number text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]">{amount(data.me.weight.effectiveWeight)}</p>
+          </div>
+        )}
       </div>
       <div>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 text-sm text-text-secondary">
@@ -55,6 +63,16 @@ export function YbcHero({ data, power = data.governancePower, powerLoading = fal
             <VoteResultsBar segments={shares.segments} />
           </button>
         </Tooltip> : <div className="flex min-h-10 items-center"><VoteResultsBar segments={[]} /></div>}
+        {shares && (
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-secondary">
+            {breakdown.map(item => (
+              <li key={item.kind} className="flex min-w-0 items-center gap-2">
+                <span aria-hidden className={`h-2.5 w-4 shrink-0 rounded-sm ${voteSegmentClassName(item.kind)}`} />
+                <span>{item.label} · {item.share}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   </section>;

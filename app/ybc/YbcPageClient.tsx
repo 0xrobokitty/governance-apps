@@ -340,7 +340,7 @@ export function YbcPageContent({
       aria-busy={isRefreshing || undefined}
     >
       <YbcHero data={data} power={power} powerLoading={powerLoading} systemPower={systemPower} systemLoading={systemLoading} />
-      <main className="container mx-auto space-y-6 px-4 pb-10 pt-4 md:px-6">
+      <div className="container mx-auto space-y-6 px-4 pb-10 pt-4 md:px-6">
         <DataStatusNotice
           labels={copy.page}
           isRefreshing={isRefreshing}
@@ -364,7 +364,7 @@ export function YbcPageContent({
             } : undefined} />
           </div> : null}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

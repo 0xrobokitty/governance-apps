@@ -79,7 +79,7 @@ test("contains YBC identity and timestamp layouts at 360px", async ({
 
   const members = page.locator("#members");
   const proposals = page.locator("#proposals");
-  const statusTimestamp = page.locator('main > [role="status"] time');
+  const statusTimestamp = page.locator('main [role="status"] time');
   const memberAddress = "0x1111111111111111111111111111111111111111";
   const longEnsName = `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(
     63
